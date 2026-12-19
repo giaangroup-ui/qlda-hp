@@ -7,6 +7,8 @@ service cloud.firestore {
     function email() { return request.auth.token.email.lower(); }
     function isAdmin() { return signedIn() && request.auth.token.email_verified == true && email() == 'giaangroup@gmail.com'; }
     function isMember() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email()))); }
+    // Sếp: quản trị, hoặc người được anh bật quyền sếp (members/{email}.sep == true).
+    function isBoss() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email())) && get(/databases/$(database)/documents/members/$(email())).data.get('sep', false) == true); }
     function onlyKeys(ks) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(ks); }
 
     // Danh sách người được vào app: chỉ quản trị thêm/xóa; ai cũng xem được dòng của chính mình.
@@ -35,6 +37,18 @@ service cloud.firestore {
     match /inbox/{u}/{rest=**} {
       allow read, write: if isAdmin() || (isMember() && u == request.auth.uid);
     }
+    // Sếp giao việc cho người khác và xem việc của cả đội (không đọc hộp thư riêng).
+    match /inbox/{u}/tasks/{id} {
+      allow read, create, update: if isBoss();
+    }
+
+    // Nhật ký công việc: mỗi người tự ghi của mình; chính người đó và các sếp xem được; nhân viên khác không xem được.
+    match /nhatky/{id} {
+      allow read: if isBoss() || (isMember() && resource.data.uid == request.auth.uid);
+      allow create: if isMember() && request.resource.data.uid == request.auth.uid;
+      allow update: if isMember() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAdmin() || (isMember() && resource.data.uid == request.auth.uid);
+    }
 
     // Phòng chat và kho tài liệu: cả đội xem và gửi; sửa, xóa chỉ quản trị.
     match /chat/{id} {
@@ -48,11 +62,12 @@ service cloud.firestore {
 
     // Tệp đính kèm (lưu thành nhiều mảnh): cả đội xem; người gửi tạo; người gửi hoặc quản trị xóa.
     match /files/{id} {
-      allow read: if isMember();
+      // Tệp của nhật ký (scope 'nk') chỉ người gửi và sếp mở được; tệp chat, kho thì cả đội.
+      allow read: if isMember() && (resource.data.get('scope', '') != 'nk' || resource.data.owner == request.auth.uid || isBoss());
       allow create: if isMember() && request.resource.data.owner == request.auth.uid;
       allow delete: if isAdmin() || (isMember() && resource.data.owner == request.auth.uid);
       match /c/{n} {
-        allow read: if isMember();
+        allow read: if isMember() && (get(/databases/$(database)/documents/files/$(id)).data.get('scope', '') != 'nk' || get(/databases/$(database)/documents/files/$(id)).data.owner == request.auth.uid || isBoss());
         allow create, delete: if isAdmin() || (isMember() && get(/databases/$(database)/documents/files/$(id)).data.owner == request.auth.uid);
       }
     }

@@ -55,8 +55,8 @@
       fb.auth.onAuthStateChanged(async function (u) {
         if (!u) { showLogin(); return; }
         var email = String(u.email || '').toLowerCase(), admin = email === ADMIN && u.emailVerified;
-        var ok = admin;
-        if (!ok) { try { ok = (await fb.db.collection('members').doc(email).get()).exists; } catch (e) { ok = false; } }
+        var ok = admin, boss = admin;
+        if (!ok) { try { var md = await fb.db.collection('members').doc(email).get(); ok = md.exists; boss = ok && !!(md.data() || {}).sep; } catch (e) { ok = false; } }
         if (!ok) {
           var el = gateUI('<p style="margin:0;color:#cfe6dc;line-height:1.5">Tài khoản <b>' + esc(email) + '</b> chưa có trong danh sách đội. Bạn nhờ anh Gia Ân thêm email này ở trang Đội, mục Mời nhập đội, rồi đăng nhập lại.</p>' +
             '<button id="fb-out" style="' + btnStyle() + '">Đăng nhập tài khoản khác</button>');
@@ -65,7 +65,7 @@
         }
         var el2 = document.getElementById('fb-login'); if (el2) el2.remove();
         if (admin) seedIfEmpty(fb.db).catch(function () {});
-        resolve({ fb: fb, user: u, admin: admin, email: email });
+        resolve({ fb: fb, user: u, admin: admin, boss: boss, email: email });
       });
     });
   });
@@ -137,16 +137,18 @@
   /* ---------- các khả năng ---------- */
   var caps = {
     db: async function (a) { return a.fb.db; },
-    user: async function (a) { return { isOwner: async function () { return a.admin; }, id: async function () { return a.user.uid; }, email: a.email }; },
+    user: async function (a) { return { isOwner: async function () { return a.admin; }, isBoss: async function () { return a.boss; }, id: async function () { return a.user.uid; }, email: a.email }; },
     assets: async function (a) {
       var db = a.fb.db;
       return {
-        upload: async function (f) {
+        upload: async function (f, o) {
           f = await shrinkImage(f);
           if (f.size > MAXFILE) throw new Error('Bản độc lập nhận tệp tối đa 8 MB');
           var id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
           var s = b64(await f.arrayBuffer()), n = Math.ceil(s.length / CHUNK);
-          await db.collection('files').doc(id).set({ name: f.name.slice(0, 180), type: f.type || 'application/octet-stream', size: f.size, n: n, owner: a.user.uid, t: Date.now() });
+          var meta = { name: f.name.slice(0, 180), type: f.type || 'application/octet-stream', size: f.size, n: n, owner: a.user.uid, t: Date.now() };
+          if (o && o.scope === 'nk') meta.scope = 'nk';     // tệp của nhật ký công việc: chỉ người gửi và sếp mở được
+          await db.collection('files').doc(id).set(meta);
           for (var i = 0; i < n; i++) await db.collection('files').doc(id).collection('c').doc(String(i)).set({ i: i, d: s.slice(i * CHUNK, (i + 1) * CHUNK) });
           return { id: id, url: new URL('_blob/' + id, BASEURL).href, sizeBytes: f.size, contentType: f.type };
         },
