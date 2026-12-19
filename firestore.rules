@@ -85,6 +85,14 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Số lượt dùng trợ lý AI qua trạm Cloudflare: <uid>_<ngày> của từng người, team_<ngày> của cả đội. Chỉ được tăng từng 1.
+    match /aiuse/{id} {
+      function aiMine() { return id.matches(request.auth.uid + '_[0-9]{8}') || id.matches('team_[0-9]{8}'); }
+      allow read: if isAdmin() || (isMember() && aiMine());
+      allow create: if isMember() && aiMine() && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if isMember() && aiMine() && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+
     // Khóa Claude và số lượt dùng AI: chỉ quản trị đọc và ghi. Nhân viên không bao giờ đọc được.
     match /secret/{id} {
       allow read, write: if isAdmin();

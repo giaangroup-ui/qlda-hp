@@ -1,5 +1,6 @@
 /* QLDA Hợp Phát – bản độc lập: phần bổ sung
-   1) Trợ lý AI Claude bằng khóa riêng của quản trị (cổng nạp khóa trong Cài đặt).
+   1) Trợ lý AI Claude: qua trạm Cloudflare của công ty (cả đội dùng, khóa nằm trong trạm),
+      hoặc dự phòng bằng khóa riêng của quản trị (cổng nạp khóa trong Cài đặt).
    2) Báo "Có bản mới, chạm để cập nhật".
    3) Chấm công vào/ra theo vị trí công ty, bảng tháng, xuất CSV.
    Khóa Claude không bao giờ nằm trong mã này: quản trị dán trong Cài đặt, lưu ở Firestore secret/claude (chỉ quản trị đọc/ghi). */
@@ -16,6 +17,9 @@
   var H = null;            // các hàm của app, lấy từ window.__HP
   var A = null;            // { fb, user, admin, email }
   var CFG = null;          // cấu hình khóa Claude (chỉ quản trị)
+  var AIC = null;          // cấu hình trạm AI config/ai: url, model, moiNguoi, caDoi, bat (cả đội đọc, quản trị ghi)
+  var AI_MODELS = [['claude-opus-5-5', 'Claude Opus 5.5 (thông minh nhất)'], ['claude-sonnet-5-5', 'Claude Sonnet 5.5 (rẻ bằng nửa Opus)'], ['claude-haiku-5-5', 'Claude Haiku 5.5 (rẻ nhất, trả lời nhanh)']];
+  var AI_DEF = { model: 'claude-opus-5-5', moiNguoi: 30, caDoi: 200 };
   var USE_FB = true;       // dùng cơ chế dự phòng của máy chủ Claude
   var CC = Object.assign({}, DEF_CC), CCMINE = new Map(), CCSUB = null, CCAUTO = false;
   var UPD = { v: null, show: false }, CCLAST = '';
@@ -46,6 +50,41 @@
     return CFG;
   }
   function hasKey() { return !!(CFG && typeof CFG.key === 'string' && CFG.key.length > 20); }
+
+  /* Trạm AI Cloudflare: cả đội gọi bằng phiên đăng nhập, trạm giữ khóa Claude và đếm lượt */
+  async function loadAic() {
+    if (!A) return null;
+    try { var s = await db().collection('config').doc('ai').get(); AIC = s.exists ? s.data() : {}; } catch (e) { AIC = AIC || {}; }
+    return AIC;
+  }
+  function tramUrl() { var u = AIC && typeof AIC.url === 'string' ? AIC.url.trim().replace(/\/+$/, '') : ''; return /^https:\/\/[^\s\/?#]+$/.test(u) ? u : ''; }
+  function tramOn() { return !!(tramUrl() && AIC.bat !== false); }
+  function aiNgay() { return vnParts().ngay.replace(/-/g, ''); }
+  async function aiUse(id) { try { var s = await db().collection('aiuse').doc(id).get(); return s.exists ? (+s.data().n || 0) : 0; } catch (e) { return null; } }
+  async function callTram(body) {
+    var tk;
+    try { tk = await A.user.getIdToken(); } catch (e) { throw err('Chưa lấy được phiên đăng nhập. Bạn tải lại app rồi thử lại.'); }
+    var r;
+    try { r = await fetch(tramUrl() + '/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + tk }, body: JSON.stringify(body) }); }
+    catch (e) { throw err('Không kết nối được tới trạm AI. Bạn kiểm tra mạng rồi thử lại.'); }
+    var j = null; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) {
+      var e0 = (j && j.error) || {};
+      if (e0.type === 'hp') throw err(e0.message || 'Trạm AI chưa trả lời được.', r.status === 429 ? 'het_luot' : undefined);
+      throw apiErr(r.status, e0.message || '', true);
+    }
+    SETINFO.mine = null;
+    return j;
+  }
+  async function tramTest() {
+    if (!tramUrl()) return { ok: false, msg: 'Chưa có địa chỉ trạm.' };
+    try {
+      var r = await fetch(tramUrl() + '/kiem-tra'), j = null; try { j = await r.json(); } catch (e) {}
+      if (!r.ok || !j || !j.ok) return { ok: false, msg: 'Địa chỉ này không phải trạm AI của app (lỗi ' + r.status + '). Anh kiểm tra đã dán đúng mã vào Worker và bấm Deploy chưa.' };
+      if (!j.coKhoa) return { ok: false, msg: 'Trạm chạy rồi nhưng chưa có khóa Claude. Anh thêm khóa vào mục bí mật CLAUDE_KEY của Worker rồi bấm Deploy.' };
+      return { ok: true, msg: 'Trạm chạy tốt và đã có khóa Claude. Lần kiểm tra này không tốn tiền.' };
+    } catch (e) { return { ok: false, msg: 'Không kết nối được tới trạm. Anh kiểm tra lại địa chỉ.' }; }
+  }
   function usageRef() { return db().collection('secret').doc('use-' + vnParts().ngay.replace(/-/g, '')); }
   async function usedToday() { try { var s = await usageRef().get(); return s.exists ? (+s.data().n || 0) : 0; } catch (e) { return 0; } }
   async function takeTurn() {
@@ -54,7 +93,8 @@
     await usageRef().set({ n: FV().increment(1), ngay: vnParts().ngay }, { merge: true });
   }
 
-  async function callApi(body) {
+  async function callApi(body) { return tramOn() ? callTram(body) : callKey(body); }
+  async function callKey(body) {
     if (!hasKey()) throw err('Trợ lý AI chưa có khóa Claude. Anh vào Cài đặt để dán khóa.');
     await takeTurn();
     var h = { 'content-type': 'application/json', 'x-api-key': CFG.key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' };
@@ -78,10 +118,10 @@
     if (!r.ok) throw apiErr(r.status, (j && j.error && j.error.message) || '');
     return j;
   }
-  function apiErr(st, m) {
-    if (st === 401 || st === 403) return err('Khóa Claude không đúng hoặc đã bị thu hồi. Anh vào Cài đặt kiểm tra lại khóa.');
+  function apiErr(st, m, tram) {
+    if (st === 401 || st === 403) return err(tram ? 'Khóa Claude trong trạm AI không đúng hoặc đã bị thu hồi. Quản trị kiểm tra lại mục bí mật CLAUDE_KEY của Worker.' : 'Khóa Claude không đúng hoặc đã bị thu hồi. Anh vào Cài đặt kiểm tra lại khóa.');
     if (st === 429) return err('Claude đang giới hạn tốc độ vì gọi nhiều quá, anh thử lại sau ít phút.', 'rate_limited');
-    if (/credit|balance|billing/i.test(m)) return err('Tài khoản Claude của anh đã hết tiền nạp hoặc chạm hạn mức chi tiêu. Anh kiểm tra trong trang quản lý Claude Console.');
+    if (/credit|balance|billing/i.test(m)) return err(tram ? 'Tài khoản Claude của công ty đã hết tiền nạp hoặc chạm hạn mức chi tiêu. Quản trị kiểm tra trong Claude Console.' : 'Tài khoản Claude của anh đã hết tiền nạp hoặc chạm hạn mức chi tiêu. Anh kiểm tra trong trang quản lý Claude Console.');
     if (st === 404 && /model/i.test(m)) return err('Mã model trong Cài đặt không đúng. Anh để trống ô model để dùng mặc định.');
     if (st >= 500) return err('Máy chủ Claude đang bận, anh thử lại sau ít phút.');
     return err('Claude chưa trả lời được (lỗi ' + st + ').');
@@ -89,6 +129,13 @@
   function textOf(j) { return (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('').trim(); }
   function checkStop(j) { if (j.stop_reason === 'refusal') throw err('Trợ lý không thực hiện yêu cầu này. Anh thử diễn đạt lại.'); }
 
+  function sysText() {
+    if (!A || A.admin) return SYS;
+    var me = null, h = hp();
+    try { me = (h && h.people ? h.people() : []).find(function (u) { return u.uid === A.user.uid; }); } catch (e) {}
+    var ten = (me && me.ten) || A.email || 'thành viên';
+    return SYS + ' Người đang dùng app lúc này là ' + ten + ' (thành viên đội, không phải quản trị). Trong các chỉ dẫn bên dưới, chỗ nào nói "anh Gia Ân" thì hiểu là người đang dùng này và xưng hô theo tên của họ.';
+  }
   var SYS = 'Bạn là trợ lý AI trong app quản lý dự án của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (HP). Luôn trả lời bằng tiếng Việt, gọi quản trị là anh Gia Ân. Chỉ dùng dữ liệu app cung cấp, không bịa số liệu, ngày hay việc.';
 
   function makeAi() {
@@ -98,7 +145,7 @@
       var defs = tools.map(function (t) { return { name: t.name, description: t.description || '', input_schema: t.inputSchema || t.input_schema || { type: 'object', properties: {} } }; });
       var msgs = [{ role: 'user', content: String(prompt) }], j = null;
       for (var round = 0; round < 5; round++) {
-        var body = { max_tokens: 8000, system: SYS, messages: msgs, output_config: { effort: tools.length ? 'low' : 'medium' } };
+        var body = { max_tokens: 8000, system: sysText(), messages: msgs, output_config: { effort: tools.length ? 'low' : 'medium' } };
         if (defs.length) body.tools = defs;
         j = await callApi(body);
         checkStop(j);
@@ -119,7 +166,7 @@
       return { text: text };
     };
     ai.json = async function (prompt) {
-      var j = await callApi({ max_tokens: 12000, system: SYS + ' Trả lời CHỈ bằng một đối tượng JSON hợp lệ đúng cấu trúc được yêu cầu, không thêm chữ nào khác, không bọc trong dấu ```.', messages: [{ role: 'user', content: String(prompt) }], output_config: { effort: 'medium' } });
+      var j = await callApi({ max_tokens: 12000, system: sysText() + ' Trả lời CHỈ bằng một đối tượng JSON hợp lệ đúng cấu trúc được yêu cầu, không thêm chữ nào khác, không bọc trong dấu ```.', messages: [{ role: 'user', content: String(prompt) }], output_config: { effort: 'medium' } });
       checkStop(j);
       var s = textOf(j).replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
       var a = s.indexOf('{'), b = s.lastIndexOf('}');
@@ -131,7 +178,7 @@
 
   function applyAi() {
     var h = hp(); if (!h || !h.S) return;
-    h.S.ai = (A && A.admin && hasKey()) ? makeAi() : null;
+    h.S.ai = (A && (tramOn() || (A.admin && hasKey()))) ? makeAi() : null;
     h.S.aiTried = 1;
     try { h.showAi(); } catch (e) {}
   }
@@ -148,6 +195,8 @@
   /* Hàm cho app-shim: use('sample') gọi vào đây */
   async function sampleFor(a) {
     A = a;
+    await loadAic();
+    if (tramOn()) return makeAi();
     if (!a.admin) return null;
     await loadCfg();
     return hasKey() ? makeAi() : null;
@@ -704,19 +753,33 @@
   /* =====================================================================
      CÀI ĐẶT (chèn vào hộp Cài đặt của app)
      ===================================================================== */
-  var SETINFO = { used: null };
+  var SETINFO = { used: null, mine: null, team: null };
   function setHtml() {
     if (!A) return '';
     var ver = '<section><h3>Cập nhật app</h3><p class="mut sm" style="margin:0 0 8px">Khi có bản mới, app hiện dòng "Có bản mới, chạm để cập nhật" ở cuối màn hình. Bản hiện tại: ' + esc(UPD.v || 'chưa rõ') + '.</p><div class="seg"><button data-hpx="upd-check">Kiểm tra bản mới</button></div></section>';
-    if (!A.admin) return '<section><h3>Trợ lý AI</h3><p class="mut sm" style="margin:0">Trợ lý AI Claude chỉ chạy trên máy anh Gia Ân để giữ an toàn cho khóa. Trên máy bạn, Kiến Vàng vẫn giao và ghi việc theo cách cục bộ.</p></section>' + ver;
+    var lim1 = (AIC && +AIC.moiNguoi) || AI_DEF.moiNguoi, limT = (AIC && +AIC.caDoi) || AI_DEF.caDoi;
+    if (SETINFO.mine == null && tramOn()) aiUse(A.user.uid + '_' + aiNgay()).then(function (n) { if (n == null) return; SETINFO.mine = n; var m = $('#hpx-mine'); if (m) m.textContent = n; });
+    if (!A.admin) return '<section><h3>Trợ lý AI</h3><p class="mut sm" style="margin:0">' + (tramOn()
+      ? 'Trợ lý AI Claude đang bật cho cả đội. Hôm nay bạn đã dùng <span id="hpx-mine">' + (SETINFO.mine == null ? '…' : SETINFO.mine) + '</span>/' + lim1 + ' lượt.'
+      : 'Trợ lý AI đang tắt vì quản trị chưa bật trạm AI. Kiến Vàng vẫn giao và ghi việc theo cách cục bộ.') + '</p></section>' + ver;
+    if (SETINFO.team == null && tramUrl()) aiUse('team_' + aiNgay()).then(function (n) { if (n == null) return; SETINFO.team = n; var m = $('#hpx-team'); if (m) m.textContent = n; });
+    var tu = tramUrl() || (AIC && AIC.url) || '', tm = (AIC && AIC.model) || AI_DEF.model;
+    var tram = '<section class="hpx-set"><h3>Trợ lý AI Claude cho cả đội</h3>' +
+      '<p class="mut sm" style="margin:0 0 8px">' + (tramOn() ? 'Đang bật qua trạm. Hôm nay cả đội đã dùng <span id="hpx-team">' + (SETINFO.team == null ? '…' : SETINFO.team) + '</span>/' + limT + ' lượt.' : (tramUrl() ? 'Trạm đang tạm tắt.' : 'Chưa nối trạm. Anh dán địa chỉ trạm Cloudflare (dạng https://…workers.dev) rồi bấm Kiểm tra trạm.')) + '</p>' +
+      '<label class="hpx-f">Địa chỉ trạm<input id="hpx-tu" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://qlda-hp-ai.ten-anh.workers.dev" value="' + esc(tu) + '"></label>' +
+      '<label class="hpx-f">Mô hình Claude<select id="hpx-tm">' + AI_MODELS.map(function (m) { return '<option value="' + m[0] + '"' + (m[0] === tm ? ' selected' : '') + '>' + esc(m[1]) + '</option>'; }).join('') + '</select></label>' +
+      '<div class="hpx-g2"><label class="hpx-f">Lượt mỗi người mỗi ngày<input type="number" id="hpx-t1" min="1" max="1000" value="' + lim1 + '"></label><label class="hpx-f">Lượt cả đội mỗi ngày<input type="number" id="hpx-tt" min="1" max="5000" value="' + limT + '"></label></div>' +
+      '<label class="hpx-f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="hpx-tb" style="width:22px;min-height:22px;margin:0"' + (AIC && AIC.bat === false ? '' : ' checked') + '> Bật trợ lý AI cho cả đội</label>' +
+      '<div class="seg"><button data-hpx="ai-save">Lưu</button><button data-hpx="ai-test">Kiểm tra trạm</button></div>' +
+      '<p class="mut sm" id="hpx-ai-msg" style="margin:0">Khóa Claude nằm trong trạm, không nằm trong app. Mỗi lần trợ lý trả lời tính là một lượt, tiền tính vào tài khoản Claude của công ty; anh nên đặt hạn mức chi tiêu hằng tháng trong Claude Console.</p></section>';
     var k = hasKey(), lim = (CFG && +CFG.limit) || DEF_LIMIT, model = (CFG && CFG.model) || '';
-    var ai = '<section class="hpx-set"><h3>Trợ lý AI Claude</h3>' +
+    var ai = '<details class="hpx-set"><summary><b>Cách dự phòng: khóa Claude riêng trên máy anh</b></summary><p class="mut sm" style="margin:8px 0">Chỉ dùng khi chưa nối trạm. Khi trạm đang bật, app luôn đi qua trạm.</p>' +
       '<p class="mut sm" style="margin:0 0 8px">' + (k ? 'Đang bật · khóa kết thúc bằng …' + esc(CFG.key.slice(-4)) + ' · hôm nay đã dùng <span id="hpx-used">' + (SETINFO.used == null ? '…' : SETINFO.used) + '</span>/' + lim + ' lượt.' : 'Chưa có khóa. Trợ lý AI đang tắt, Kiến Vàng dùng cách cục bộ.') + '</p>' +
       '<label class="hpx-f">Khóa Claude (bắt đầu bằng sk-ant-)<input type="password" id="hpx-key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + (k ? 'Dán khóa mới để thay' : 'Dán khóa vào đây') + '"></label>' +
       '<label class="hpx-f">Giới hạn lượt gọi mỗi ngày<input type="number" id="hpx-lim" min="1" max="2000" value="' + lim + '"></label>' +
       '<details class="hpx-f"><summary>Nâng cao</summary><label class="hpx-f">Mã model (để trống là dùng Claude Sonnet mới nhất)<input id="hpx-model" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(model) + '" placeholder="' + DEF_MODEL + '"></label></details>' +
       '<div class="seg"><button data-hpx="key-save">Lưu</button><button data-hpx="key-test">Kiểm tra khóa</button>' + (k ? '<button data-hpx="key-del">Xóa khóa</button>' : '') + '</div>' +
-      '<p class="mut sm" id="hpx-key-msg" style="margin:0">Khóa chỉ lưu trong kho dữ liệu riêng của quản trị, không nằm trong mã app, chỉ máy anh dùng. Mỗi lượt gọi tính tiền vào tài khoản Claude của anh; anh nên đặt hạn mức chi tiêu hằng tháng trong Claude Console.</p></section>';
+      '<p class="mut sm" id="hpx-key-msg" style="margin:0">Khóa chỉ lưu trong kho dữ liệu riêng của quản trị, không nằm trong mã app, chỉ máy anh dùng. Mỗi lượt gọi tính tiền vào tài khoản Claude của anh; anh nên đặt hạn mức chi tiêu hằng tháng trong Claude Console.</p></details>';
     var cc = '<section class="hpx-set"><h3>Chấm công</h3>' +
       '<div class="hpx-g2"><label class="hpx-f">Vĩ độ<input id="hpx-lat" inputmode="decimal" value="' + esc(CC.lat) + '"></label><label class="hpx-f">Kinh độ<input id="hpx-lng" inputmode="decimal" value="' + esc(CC.lng) + '"></label>' +
       '<label class="hpx-f">Bán kính (m)<input id="hpx-r" type="number" min="20" max="2000" value="' + esc(CC.banKinh) + '"></label><label class="hpx-f">Cho phép trễ (phút)<input id="hpx-tre" type="number" min="0" max="120" value="' + esc(CC.choTre) + '"></label>' +
@@ -724,7 +787,7 @@
       '<div class="seg"><button data-hpx="cc-here">Lấy vị trí hiện tại làm tâm</button><button data-hpx="cc-save">Lưu cài đặt chấm công</button></div>' +
       '<p class="mut sm" id="hpx-cc-set-msg" style="margin:0">Tâm mặc định lấy theo bản đồ địa chỉ 275E Phạm Ngũ Lão sát vách. Khi anh đang ở công ty, bấm "Lấy vị trí hiện tại làm tâm" rồi Lưu để chính xác hơn.</p></section>';
     if (SETINFO.used == null && k) usedToday().then(function (n) { SETINFO.used = n; var m = $('#hpx-used'); if (m) m.textContent = n; });
-    return ai + cc + ver;
+    return tram + ai + cc + ver;
   }
   function setMsg(id, t) { var m = $(id); if (m) m.textContent = t; }
   async function keySave() {
@@ -741,6 +804,31 @@
     catch (e) { setMsg('#hpx-key-msg', 'Chưa lưu được. Anh kiểm tra đã dán luật bảo mật mới trong Firebase chưa.'); return; }
     await loadCfg(); SETINFO.used = null; applyAi(); toast('Đã lưu. Trợ lý AI Claude đang bật.');
     try { hp().rSet(); } catch (e) {}
+  }
+  async function aiSave() {
+    var u = String(($('#hpx-tu') || {}).value || '').trim().replace(/\/+$/, '');
+    if (u && !/^https:\/\/[^\s\/?#]+$/.test(u)) { setMsg('#hpx-ai-msg', 'Địa chỉ trạm chưa đúng dạng, phải bắt đầu bằng https:// và không có đường dẫn phía sau.'); return; }
+    var m = String(($('#hpx-tm') || {}).value || AI_DEF.model);
+    if (!AI_MODELS.some(function (x) { return x[0] === m; })) m = AI_DEF.model;
+    var d = { url: u, model: m, bat: !!($('#hpx-tb') || {}).checked, t: Date.now(),
+      moiNguoi: Math.max(1, Math.min(1000, parseInt(($('#hpx-t1') || {}).value, 10) || AI_DEF.moiNguoi)),
+      caDoi: Math.max(1, Math.min(5000, parseInt(($('#hpx-tt') || {}).value, 10) || AI_DEF.caDoi)) };
+    if (u && d.bat) {
+      setMsg('#hpx-ai-msg', 'Đang kiểm tra trạm…');
+      var old = AIC; AIC = Object.assign({}, AIC || {}, { url: u, bat: true });
+      var t = await tramTest(); AIC = old;
+      if (!t.ok) { setMsg('#hpx-ai-msg', t.msg + ' Em chưa lưu.'); return; }
+    }
+    try { await db().collection('config').doc('ai').set(d); }
+    catch (e) { setMsg('#hpx-ai-msg', 'Chưa lưu được. Anh thử lại sau ít phút.'); return; }
+    await loadAic(); SETINFO.team = null; SETINFO.mine = null; applyAi();
+    toast(tramOn() ? 'Đã lưu. Trợ lý AI Claude đang bật cho cả đội.' : 'Đã lưu cài đặt trạm AI.');
+    try { hp().rSet(); } catch (e) {}
+  }
+  async function aiTest() {
+    var u = String(($('#hpx-tu') || {}).value || '').trim().replace(/\/+$/, '');
+    var old = AIC; AIC = Object.assign({}, AIC || {}, { url: u, bat: true });
+    setMsg('#hpx-ai-msg', 'Đang kiểm tra…'); var t = await tramTest(); AIC = old; setMsg('#hpx-ai-msg', t.msg);
   }
   async function keyTest() {
     var key = String(($('#hpx-key') || {}).value || '').trim() || (CFG && CFG.key) || '';
@@ -782,6 +870,8 @@
     else if (k === 'cc-bang') ccOpen();
     else if (k === 'cc-x') $('#hpx-cc').hidden = true;
     else if (k === 'cc-csv') csv();
+    else if (k === 'ai-save') aiSave();
+    else if (k === 'ai-test') aiTest();
     else if (k === 'key-save') keySave();
     else if (k === 'key-test') keyTest();
     else if (k === 'key-del') keyDel();
@@ -836,8 +926,9 @@
     try { if (window.__fbMembers) A = await window.__fbMembers(); } catch (e) {}
     if (!A) return;
     var tries = 0; while (!hp() && tries++ < 100) await new Promise(function (r) { setTimeout(r, 100); });
+    if (AIC == null) await loadAic();
     if (A.admin && CFG == null) await loadCfg();
-    if (hp() && hp().S && !hp().S.ai && A.admin && hasKey()) applyAi();
+    if (hp() && hp().S && !hp().S.ai && (tramOn() || (A.admin && hasKey()))) applyAi();
     ccLoad();
   }
 
