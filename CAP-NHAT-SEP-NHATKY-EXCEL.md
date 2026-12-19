@@ -13,6 +13,11 @@
 - `mau-phan-cong.xlsx` (mới): mẫu chung có danh sách chọn gói, nhân sự, ưu tiên (không ghi tên dự án vì kho công khai). Trong app, nút "Tải file mẫu" tạo file có sẵn dự án hiện tại.
 - `firestore.rules`: CÓ ĐỔI. Thêm hàm isBoss(); sếp đọc, tạo, sửa inbox/{u}/tasks; collection nhatky (người ghi và sếp xem); tệp có scope 'nk' chỉ người gửi và sếp mở được.
 
+## Bổ sung trong cùng bản 2026-12-19.4
+- Nút "Gộp dự án" (chỉ quản trị) trên thanh đầu của dự án đang mở: chuyển việc, tệp trong kho, tin phòng dự án, nhật ký công việc và gói dịch vụ sang dự án chọn giữ lại, rồi xóa dự án đang mở.
+- Nhập từ Excel: đọc thêm sheet NhanSu, DuAn (tùy chọn) để tạo người, dự án còn thiếu; cột tùy chọn Trạng thái, Tiến độ %.
+- `firestore.rules`: thêm quyền quản trị sửa trường dự án của nhật ký khi gộp (không đổi chủ nhật ký). Bản luật trong thư mục này đã gồm thay đổi này.
+
 ## Thứ tự triển khai
 1. Dán `firestore.rules` mới vào Firebase Console > Firestore > Rules > Publish.
 2. Đẩy các tệp trên lên kho, nhánh main.

@@ -46,7 +46,8 @@ service cloud.firestore {
     match /nhatky/{id} {
       allow read: if isBoss() || (isMember() && resource.data.uid == request.auth.uid);
       allow create: if isMember() && request.resource.data.uid == request.auth.uid;
-      allow update: if isMember() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+      allow update: if (isMember() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid)
+        || (isAdmin() && request.resource.data.uid == resource.data.uid);   // quản trị chỉ đổi dự án khi gộp, không đổi chủ nhật ký
       allow delete: if isAdmin() || (isMember() && resource.data.uid == request.auth.uid);
     }
 

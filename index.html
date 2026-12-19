@@ -983,7 +983,7 @@ function rSheet(force){const sh=$('#sheet');if(!S.open){sh.hidden=true;$('#scrim
  <div style="overflow-x:auto"><table class="ft"><thead><tr><th>Gói</th><th>Phí</th><th>Thực hiện</th><th>Đã thu</th><th>Còn lại</th></tr></thead><tbody>${rs.map(x=>`<tr><td>${esc(x.n)}</td><td>${money(x.g.phi)}</td><td>${pctOf(x.g)}%</td><td>${money(x.g.thu)}</td><td>${money(Math.max(0,x.g.phi-x.g.thu))}</td></tr>`).join('')}</tbody><tfoot><tr><td>Tổng</td><td>${money(f.hd)}</td><td>${Math.round(f.ev/f.hd*100)}%</td><td>${money(f.thu)}</td><td>${money(Math.max(0,f.hd-f.thu))}</td></tr></tfoot></table></div>
  ${f.ev-f.thu>f.hd*.15?`<p class="lt">Phần đã thực hiện vượt tiền đã thu ${money(f.ev-f.thu)}. Anh có thể lập hồ sơ đề nghị thanh toán đợt tiếp.</p>`:''}`:`<p class="empty">Chưa có phí. Nhập phí tư vấn và tiền đã thu ở từng gói trong thẻ Gói dịch vụ, app sẽ tự tính giá trị thực hiện và công nợ.</p>`}
  else{const lg=Array.isArray(p.log)?p.log.slice().reverse():[];body=`<ul class="log">${lg.length?lg.map(l=>`<li>${esc(str(l.m))}<small>${l.t?new Date(+l.t).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}):''}</small></li>`).join(''):'<li class="mut">Chưa có thay đổi nào được ghi lại.</li>'}</ul>`}
- sh.innerHTML=`<div class="sh-top"><button class="btn line sm" id="close">‹ Đóng</button><span class="pill"><i class="hl ${h}" style="display:inline-block;margin-right:6px;vertical-align:-1px"></i>${HL[h]}</span><span class="sp"></span><button class="btn cor sm" id="del">Xóa</button></div>
+ sh.innerHTML=`<div class="sh-top"><button class="btn line sm" id="close">‹ Đóng</button><span class="pill"><i class="hl ${h}" style="display:inline-block;margin-right:6px;vertical-align:-1px"></i>${HL[h]}</span><span class="sp"></span>${S.owner&&window.HPX?'<button class="btn line sm" data-hpx="pj-merge">Gộp dự án</button>':''}<button class="btn cor sm" id="del">Xóa</button></div>
  <input class="big" id="f-ten" data-p="ten" value="${esc(p.ten)}" placeholder="Tên dự án" aria-label="Tên dự án">
  <div class="stabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-stab="${k}" aria-selected="${S.stab===k}">${l}</button>`).join('')}</div>${body}`;
  sh.scrollTop=sc}
@@ -1719,7 +1719,7 @@ use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=d
 use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
-window.__HP={S,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today};
+window.__HP={S,setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({open:S.open,opk:[...S.opk],stab:S.stab}));

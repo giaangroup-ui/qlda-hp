@@ -572,7 +572,7 @@
     tbl(daA, 'Tên dự án').forEach(function (o) {
       var ten = String(o[nrm('Tên dự án')] || '').trim(); if (!ten || matchProject(ten)) return;
       var tt = nrm(o[nrm('Trạng thái')]), pct = Math.max(0, Math.min(100, Math.round(+o[nrm('Tiến độ %')] || 0)));
-      XL.nd.push({ ten: ten, maDA: String(o[nrm('Mã DA')] || '').trim(), cdt: String(o[nrm('Chủ đầu tư')] || '').trim(), giaoTu: String(o[nrm('Giao từ')] || '').trim(), nhiemVu: String(o[nrm('Nhiệm vụ')] || '').trim(), goi: matchGoi(o[nrm('Gói dịch vụ')]) || '', chuTriTen: String(o[nrm('Chủ trì')] || '').trim(), bd: (parseDT(o[nrm('Ngày nhận')], '08:00') || '').slice(0, 10), han: (parseDT(o[nrm('Hạn')], '17:00') || '').slice(0, 10), pct: pct, xong: /hoan thanh/.test(tt) || pct >= 100, cho: /cho/.test(tt), phanVai: String(o[nrm('Phân vai')] || '').trim() });
+      XL.nd.push({ ten: ten, maDA: String(o[nrm('Mã DA')] || '').trim(), cdt: String(o[nrm('Chủ đầu tư')] || '').trim(), giaoTu: String(o[nrm('Giao từ')] || '').trim(), nhiemVu: String(o[nrm('Nhiệm vụ')] || '').trim(), goi: matchGoi(o[nrm('Gói dịch vụ')]) || '', chuTriTen: String(o[nrm('Chủ trì')] || '').trim(), bd: (parseDT(o[nrm('Ngày nhận')], '08:00') || '').slice(0, 10), han: (parseDT(o[nrm('Hạn')], '17:00') || '').slice(0, 10), pct: pct, xong: /hoan thanh/.test(tt) || pct >= 100, cho: /cho/.test(tt), phanVai: String(o[nrm('Phân vai')] || '').trim(), ghiChu: String(o[nrm('Ghi chú')] || '').trim() });
     });
   }
   function npFind(v) { var q = nrm(v); if (!q) return null; return (XL.np || []).find(function (p) { return nrm(p.ten) === q || nrm(p.hoTen) === q; }) || null; }
@@ -636,7 +636,7 @@
     });
     (XL.nd || []).forEach(function (p) {
       var id = slugId(p.ten, function (x) { return h.S.pj.has(x); }), ct = matchPerson(p.chuTriTen) || (npFind(p.chuTriTen) ? npId[npFind(p.chuTriTen).ten] : '') || '';
-      var gc = [p.giaoTu ? 'Giao từ: ' + p.giaoTu : '', p.nhiemVu ? 'Nhiệm vụ: ' + p.nhiemVu : '', p.phanVai ? 'Phân vai: ' + p.phanVai : '', p.cho ? 'Đang chờ chủ đầu tư' : ''].filter(Boolean).join('. ');
+      var gc = [p.giaoTu ? 'Giao từ: ' + p.giaoTu : '', p.nhiemVu ? 'Nhiệm vụ: ' + p.nhiemVu : '', p.phanVai ? 'Phân vai: ' + p.phanVai : '', p.cho ? 'Đang chờ chủ đầu tư' : '', p.ghiChu].filter(Boolean).join('. ');
       var d = { ten: p.ten, cdt: p.cdt, diaDiem: '', loai: '', trangThai: p.xong ? 'Hoàn thành' : 'Đang làm', chuTri: ct, mocTen: p.han ? 'Hạn dự án' : '', mocNgay: p.han, ghiChu: gc, goi: {}, maDA: p.maDA, giaoTu: p.giaoTu, tao: now, sua: now, log: [{ t: now, m: 'Tạo từ file Excel phân công' }] };
       if (p.goi) d.goi[p.goi] = { st: p.xong ? 'xong' : p.cho ? 'duyet' : 'lam', bd: p.bd, han: p.han, nguoi: ct, pct: p.xong ? 100 : p.pct, note: p.nhiemVu, viec: [] };
       h.S.pj.set(id, d); b.set(db().collection('projects').doc(id), d); ndId[p.ten] = id; n++;
@@ -653,6 +653,52 @@
     try { h.renderPeople(); } catch (e) {}
     $('#hpx-xl').hidden = true; XL.rows = [];
     toast((c.np || c.nd ? 'Đã tạo ' + [c.np ? c.np + ' người' : '', c.nd ? c.nd + ' dự án' : ''].filter(Boolean).join(', ') + '. ' : '') + 'Đã giao ' + done.length + ' việc từ file Excel');
+  }
+
+
+  /* =====================================================================
+     6) GỘP DỰ ÁN (chỉ quản trị): chuyển việc, tệp, phòng chat, nhật ký của dự án đang mở sang dự án khác rồi xóa dự án đang mở
+     ===================================================================== */
+  function mgOpen() {
+    var h = hp(); if (!A || !A.admin || !h.S.open) return;
+    var src = h.S.open, sp = h.S.pj.get(src); if (!sp) return;
+    var others = h.projects().filter(function (p) { return p.id !== src; });
+    var el = $('#hpx-mg');
+    if (!el) { el = document.createElement('div'); el.id = 'hpx-mg'; el.className = 'dlg'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); document.body.appendChild(el); }
+    el.hidden = false;
+    el.innerHTML = '<div class="box"><div class="sh-top"><h2>Gộp dự án</h2><span class="sp"></span><button class="btn line sm" data-hpx="mg-x">Đóng</button></div>' +
+      '<p class="sm">Gộp <b>' + esc(sp.ten) + '</b> vào dự án:</p>' +
+      '<label class="hpx-f">Dự án giữ lại<select id="hpx-mg-t">' + others.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.ten) + '</option>'; }).join('') + '</select></label>' +
+      '<p class="mut sm">Việc, tệp trong kho, tin nhắn phòng dự án, nhật ký công việc và các gói dịch vụ của "' + esc(sp.ten) + '" sẽ chuyển sang dự án giữ lại. Gói nào cả hai cùng có thì giữ trạng thái của dự án giữ lại và ghép danh mục việc. Sau đó dự án "' + esc(sp.ten) + '" bị xóa.</p>' +
+      '<div class="seg"><button class="btn cor" data-hpx="mg-go"' + (others.length ? '' : ' disabled') + '>Gộp và xóa dự án này</button></div></div>';
+  }
+  async function mgGo() {
+    var h = hp(), src = h.S.open, tgt = ($('#hpx-mg-t') || {}).value; if (!src || !tgt || src === tgt) return;
+    var sp = h.S.pj.get(src), tp = h.S.pj.get(tgt); if (!sp || !tp) return;
+    var btn = $('[data-hpx=mg-go]'); if (btn) { btn.disabled = true; btn.textContent = 'Đang gộp…'; }
+    var now = Date.now(), n = { viec: 0, tep: 0, tin: 0, nk: 0 };
+    try {
+      Array.from(h.S.tk.entries()).forEach(function (e) { if (e[1].duAn === src) { h.setTask(e[0], function (d) { d.duAn = tgt; }); n.viec++; } });
+      var b = db().batch(), k = 0;
+      h.S.kho.forEach(function (v, id) { if (v && v.duAn === src) { b.update(db().collection('kho').doc(id), { duAn: tgt }); v.duAn = tgt; n.tep++; k++; } });
+      h.S.cm.forEach(function (v, id) { if (v && v.room === 'p-' + src) { b.update(db().collection('chat').doc(id), { room: 'p-' + tgt }); v.room = 'p-' + tgt; n.tin++; k++; } });
+      var nks = await db().collection('nhatky').where('duAn', '==', src).get();
+      nks.forEach(function (d) { b.update(d.ref, { duAn: tgt, duAnTen: String(tp.ten || '') }); n.nk++; k++; });
+      var m = JSON.parse(JSON.stringify(tp)); m.goi = m.goi && typeof m.goi === 'object' ? m.goi : {};
+      Object.keys(sp.goi || {}).forEach(function (g) {
+        var a = sp.goi[g], c = m.goi[g];
+        if (!c || c.st === 'na') m.goi[g] = a;
+        else c.viec = (Array.isArray(c.viec) ? c.viec : []).concat(Array.isArray(a.viec) ? a.viec : []).slice(0, 80);
+      });
+      m.ghiChu = [String(m.ghiChu || ''), 'Gộp từ dự án "' + sp.ten + '"' + (sp.ghiChu ? ': ' + sp.ghiChu : '')].filter(Boolean).join(' | ').slice(0, 4000);
+      m.log = (Array.isArray(m.log) ? m.log : []).concat(Array.isArray(sp.log) ? sp.log : []).concat([{ t: now, m: 'Gộp dự án "' + sp.ten + '" vào dự án này' }]).sort(function (x, y) { return (x.t || 0) - (y.t || 0); }).slice(-40);
+      m.sua = now;
+      b.set(db().collection('projects').doc(tgt), m); b.delete(db().collection('projects').doc(src));
+      await b.commit();
+      h.S.pj.set(tgt, m); h.S.pj.delete(src);
+      $('#hpx-mg').hidden = true; try { h.openSheet(tgt); h.render(); } catch (e) {}
+      toast('Đã gộp vào ' + tp.ten + ': ' + n.viec + ' việc, ' + n.tep + ' tệp, ' + n.tin + ' tin nhắn, ' + n.nk + ' dòng nhật ký.');
+    } catch (e) { toast('Chưa gộp xong, anh kiểm tra luật bảo mật mới đã dán chưa rồi thử lại.'); if (btn) { btn.disabled = false; btn.textContent = 'Gộp và xóa dự án này'; } }
   }
 
   /* =====================================================================
@@ -729,7 +775,7 @@
      SỰ KIỆN, KHỞI ĐỘNG
      ===================================================================== */
   document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-hpx]'); if (!b) { if (e.target && (e.target.id === 'hpx-cc' || e.target.id === 'hpx-nk' || e.target.id === 'hpx-xl')) e.target.hidden = true; return; }
+    var b = e.target.closest && e.target.closest('[data-hpx]'); if (!b) { if (e.target && (e.target.id === 'hpx-cc' || e.target.id === 'hpx-nk' || e.target.id === 'hpx-xl' || e.target.id === 'hpx-mg')) e.target.hidden = true; return; }
     var k = b.getAttribute('data-hpx');
     if (k === 'cc-vao') punch('vao');
     else if (k === 'cc-ra') punch('ra');
@@ -743,6 +789,9 @@
     else if (k === 'cc-save') ccSave();
     else if (k === 'upd-check') checkVersion(true);
     else if (k === 'nk-open') nkOpen();
+    else if (k === 'pj-merge') mgOpen();
+    else if (k === 'mg-x') $('#hpx-mg').hidden = true;
+    else if (k === 'mg-go') mgGo();
     else if (k === 'xl-in') xlPick();
     else if (k === 'xl-tpl') xlTemplate();
     else if (k === 'xl-out') xlExport();
@@ -762,7 +811,7 @@
     else if (e.target.id === 'nkv-who') { NKV.who = e.target.value; nkView(); }
     else if (e.target.id === 'nkv-da') { NKV.da = e.target.value; nkView(); }
   });
-  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; ['#hpx-cc', '#hpx-nk', '#hpx-xl'].forEach(function (k) { var x = $(k); if (x && !x.hidden) x.hidden = true; }); });
+  document.addEventListener('keydown', function (e) { if (e.key !== 'Escape') return; ['#hpx-cc', '#hpx-nk', '#hpx-xl', '#hpx-mg'].forEach(function (k) { var x = $(k); if (x && !x.hidden) x.hidden = true; }); });
 
   var css = document.createElement('style');
   css.textContent = [
@@ -792,6 +841,6 @@
     ccLoad();
   }
 
-  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } } };
+  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { boot(); swWatch(); }); else { boot(); swWatch(); }
 })();
