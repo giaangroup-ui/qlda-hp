@@ -357,6 +357,12 @@ table.ft{width:100%;border-collapse:collapse;font-size:14.5px}
 .kho button[aria-pressed=true]{border-color:var(--g2);background:var(--lime);color:var(--g)}
 .hello{display:flex;align-items:center;gap:14px;background:var(--pan);border:1px solid var(--ln);border-radius:16px;padding:14px;margin-bottom:16px}
 .hello .cr{width:68px;height:68px;flex:none}
+.lk{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line,#ffffff22);color:var(--mut,#9bb);white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
+.lk.on{color:#0b2;border-color:#0b25;background:#0b21}
+.invmi{flex-wrap:wrap}.invmi>span{display:flex;flex-direction:column;flex:1 1 160px;min-width:0}.invmi small{color:var(--mut,#9bb);overflow-wrap:anywhere}.invmi select{min-height:40px;max-width:100%}
+#whoami{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:#000a}
+#whoami .wbox{background:var(--card,#10241d);color:inherit;border-radius:18px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 20px 60px #0008}
+#whoami form{display:grid;gap:8px;margin-top:10px}#whoami input,#whoami select{min-height:44px;font-size:16px}
 .claim{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px;margin-top:10px}
 .claim button{min-height:56px;border-radius:12px;border:1.5px solid var(--ln);background:var(--pan);text-align:left;padding:8px 12px;display:flex;align-items:center;gap:10px}
 .thread{display:grid;gap:10px;margin:10px 0}
@@ -775,16 +781,19 @@ html.calm *,html.calm *::before,html.calm *::after{animation:none!important;tran
   <div class="invite" id="xl-box" hidden><div><h3>Phân công bằng Excel</h3><p class="mut sm" style="margin:0">Tải file mẫu, điền việc, rồi nhập vào app để giao hàng loạt.</p></div><div class="seg" style="margin:0"><button class="btn neon sm" data-hpx="xl-in">Nhập từ Excel</button><button class="btn line sm" data-hpx="xl-tpl">Tải file mẫu</button><button class="btn line sm" data-hpx="xl-out">Xuất Excel</button></div></div>
   <div class="invite" id="nk-all" hidden><div><h3>Nhật ký công việc cả đội</h3><p class="mut sm" style="margin:0">Xem việc từng người tự ghi theo dự án, theo tuần hoặc tháng.</p></div><button class="btn neon sm" data-hpx="nk-open">Xem nhật ký</button></div>
   <div id="own-only">
-  <div class="invite" id="invite"><div><h3>Mời nhập đội</h3><p class="mut sm" style="margin:0">Thêm email Google của người trong đội, rồi gửi link app cho họ.</p></div><button class="btn neon sm" id="inv-open">Mời nhập đội</button></div>
+  <div class="invite" id="invite"><div><h3>Mời nhập đội</h3><p class="mut sm" style="margin:0">Gửi link app cho người trong đội. Ai đăng nhập Google là vào được và tự chọn tên mình.</p></div><button class="btn neon sm" id="inv-open">Mời nhập đội</button></div>
   <div class="invp" id="invp" hidden>
-   <form class="invadd" id="inv-add"><input type="email" id="inv-email" placeholder="email@gmail.com" autocomplete="off" aria-label="Email Google của người được mời" required><button class="btn sm">Thêm vào đội</button></form>
+   <h4 style="margin:4px 0 6px">Thành viên đã đăng nhập</h4>
    <ul class="invm" id="inv-list"><li class="mut sm">Đang tải danh sách…</li></ul>
+   <div id="inv-blk"></div>
+   <details style="margin:6px 0 10px"><summary class="mut sm">Thêm trước email của ai đó (không bắt buộc)</summary><form class="invadd" id="inv-add" style="margin-top:8px"><input type="email" id="inv-email" placeholder="email@gmail.com" autocomplete="off" aria-label="Email Google" required><button class="btn sm">Thêm</button></form></details>
    <p class="invl"><span>Link app</span><code id="inv-link"></code></p>
    <div class="st-act"><button class="btn sm" id="inv-copy">Chép link</button><button class="btn line sm" id="inv-msg">Chép lời mời gửi Zalo</button></div>
    <ol class="invs">
-    <li><b>Thêm email:</b> anh gõ email Google của người đó ở ô trên. Chỉ email có trong danh sách mới vào được app.</li>
-    <li><b>Đăng nhập:</b> người được mời mở link, bấm Đăng nhập bằng Google đúng email đó.</li>
-    <li><b>Điểm danh:</b> qua cổng Kiến Vàng, vào trang Đội, chọn đúng tên mình, rồi chọn linh vật trong Cài đặt.</li>
+    <li><b>Gửi link:</b> anh chép link hoặc lời mời ở trên, gửi qua Zalo.</li>
+    <li><b>Đăng nhập:</b> người nhận mở link, bấm Đăng nhập bằng Google. Không cần chờ anh thêm.</li>
+    <li><b>Chọn tên:</b> app hỏi ngay "Bạn là ai?", người đó chọn đúng tên mình (hoặc tạo tên mới nếu chưa có), rồi chọn linh vật trong Cài đặt.</li>
+    <li><b>Quản lý:</b> anh xem ai đã vào ở danh sách trên, gắn hoặc đổi tên cho họ, cho làm sếp, hoặc xóa khỏi đội. Người bị xóa không tự vào lại được cho tới khi anh bỏ chặn.</li>
     <li><b>Cài như ứng dụng:</b> iPhone, iPad mở link bằng Safari, bấm Chia sẻ rồi Thêm vào Màn hình chính. Điện thoại Android và máy tính mở bằng Chrome hoặc Edge, chọn Cài đặt ứng dụng.</li>
    </ol>
   </div>
@@ -961,7 +970,7 @@ function rTeam(){const W=weeks(8),pp=people();
  const lv=n=>n?'l'+Math.min(4,n):'';
  $('#heat').innerHTML=`<thead><tr><th>Nhân sự</th>${W.map((w,i)=>`<th>${i?fds(w):'Tuần này'}</th>`).join('')}</tr></thead><tbody>${pp.map(u=>`<tr><td>${esc(u.ten)}</td>${load(u.id,W).map(n=>`<td class="c ${lv(n)}">${n||''}</td>`).join('')}</tr>`).join('')}${(()=>{const r=load(null,W);return r.some(Boolean)?`<tr><td class="mut">Chưa phân công</td>${r.map(n=>`<td class="c ${n?'l1':''}">${n||''}</td>`).join('')}</tr>`:''})()}</tbody>`;
  const it=items().filter(x=>x.g.st!=='xong');const rows=pp.map(u=>({u,mine:it.filter(x=>x.g.nguoi===u.id).sort(dueSort),ct:projects().filter(p=>p.chuTri===u.id&&p.trangThai==='Đang làm').length}));
- $('#team').innerHTML=rows.map(({u,mine,ct})=>`<div class="card"><div class="crow"><button class="who2" data-person="${esc(u.id)}" aria-label="Mở việc và hộp thư của ${esc(u.ten)}">${crit(crOf(u.id),'cr')}<h3>${esc(u.ten||'Chưa đặt tên')}</h3></button>${u.id!==me()?`<button class="ib" data-call="${esc(u.id)}" aria-label="Gọi ${esc(u.ten)}" style="width:40px;height:40px">${ICO.call}</button>`:''}</div>${ct?`<div class="r">Chủ trì ${ct} dự án</div>`:''}<div class="load"><span><b>${tasks().filter(t=>t.nguoi===u.id&&!t.xong).length}</b>việc giao</span><span><b>${mine.filter(x=>x.g.st==='lam').length}</b>gói đang làm</span><span><b>${mine.filter(x=>x.g.st==='duyet').length}</b>chờ duyệt</span><span><b>${mine.filter(x=>x.g.st==='cho').length}</b>chưa làm</span><span class="w"><b>${mine.filter(x=>late(x.g)).length}</b>trễ</span></div><ul>${mine.slice(0,5).map(x=>`<li><button data-open="${esc(x.p.id)}" data-pk="${x.k}">${esc(x.n)} · ${esc(x.p.ten)}${x.g.han?` · <span class="${late(x.g)?'lt':''}">${dueTxt(x.g)}</span>`:''}</button></li>`).join('')}${mine.length>5?`<li class="mut">và ${mine.length-5} gói khác</li>`:''}${mine.length?'':'<li class="mut">Chưa được giao gói nào</li>'}</ul></div>`).join('')||'<p class="empty">Chưa có nhân sự.</p>';
+ $('#team').innerHTML=rows.map(({u,mine,ct})=>`<div class="card"><div class="crow"><button class="who2" data-person="${esc(u.id)}" aria-label="Mở việc và hộp thư của ${esc(u.ten)}">${crit(crOf(u.id),'cr')}<h3>${esc(u.ten||'Chưa đặt tên')}</h3></button>${u.uid?`<span class="lk on" title="Đã gắn tài khoản">${S.owner&&u.email?esc(u.email):'Đã gắn tài khoản'}</span>`:'<span class="lk">Chưa gắn tài khoản</span>'}${u.id!==me()?`<button class="ib" data-call="${esc(u.id)}" aria-label="Gọi ${esc(u.ten)}" style="width:40px;height:40px">${ICO.call}</button>`:''}</div>${ct?`<div class="r">Chủ trì ${ct} dự án</div>`:''}<div class="load"><span><b>${tasks().filter(t=>t.nguoi===u.id&&!t.xong).length}</b>việc giao</span><span><b>${mine.filter(x=>x.g.st==='lam').length}</b>gói đang làm</span><span><b>${mine.filter(x=>x.g.st==='duyet').length}</b>chờ duyệt</span><span><b>${mine.filter(x=>x.g.st==='cho').length}</b>chưa làm</span><span class="w"><b>${mine.filter(x=>late(x.g)).length}</b>trễ</span></div><ul>${mine.slice(0,5).map(x=>`<li><button data-open="${esc(x.p.id)}" data-pk="${x.k}">${esc(x.n)} · ${esc(x.p.ten)}${x.g.han?` · <span class="${late(x.g)?'lt':''}">${dueTxt(x.g)}</span>`:''}</button></li>`).join('')}${mine.length>5?`<li class="mut">và ${mine.length-5} gói khác</li>`:''}${mine.length?'':'<li class="mut">Chưa được giao gói nào</li>'}</ul></div>`).join('')||'<p class="empty">Chưa có nhân sự.</p>';
  if(S.pe&&!$('#pe-box').contains(document.activeElement))rPe()}
 function rPe(){const box=$('#pe-box');box.hidden=!S.pe;$('#pe-tog').textContent=S.pe?'Xong':'Sửa danh sách';if(!S.pe)return;
  box.innerHTML=people().map(u=>`<div class="pedit"><input data-pid="${esc(u.id)}" data-pf="ten" value="${esc(u.ten)}" aria-label="Tên"><select data-pid="${esc(u.id)}" data-pf="vaiTro" aria-label="Vai trò">${VT.map(v=>`<option${u.vaiTro===v?' selected':''}>${v}</option>`).join('')}</select><button class="btn cor sm" data-pdel="${esc(u.id)}" aria-label="Xóa ${esc(u.ten)}">✕</button></div>`).join('')+`<button class="btn line sm" id="pe-add" style="margin-bottom:20px">+ Thêm người</button>`}
@@ -1014,7 +1023,7 @@ function rSheet(force){const sh=$('#sheet');if(!S.open){sh.hidden=true;$('#scrim
  <div class="stabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-stab="${k}" aria-selected="${S.stab===k}">${l}</button>`).join('')}</div>${body}`;
  sh.scrollTop=sc}
 function refreshPk(k){const p=S.pj.get(S.open);if(!p)return;const h=document.querySelector(`#pk-${k} .pkh`);if(h)h.innerHTML=pkHead(p,k);const l=$('#sheet .metro');if(l)l.outerHTML=line({id:S.open,...p},true)}
-function renderBg(){rDash();rList();rGantt();rTeam();rCal();rNoDl();rMe();rPP();if(!$('#v-chat').hidden)rChat();else badge();if(!$('#v-vuon').hidden&&!GV.lines.length)rGarden()}
+function renderBg(){rWho();rDash();rList();rGantt();rTeam();rCal();rNoDl();rMe();rPP();if(!$('#v-chat').hidden)rChat();else badge();if(!$('#v-vuon').hidden&&!GV.lines.length)rGarden()}
 function render(){renderBg();rSheet();try{mbInit();rLaw()}catch(e){}}
 
 /* ---------- storage ---------- */
@@ -1213,7 +1222,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dayd')&&!$('#da
 /* ---------- đội & trang cá nhân ---------- */
 function rMe(){const box=$('#me-box');if(!box)return;
  if(S.owner||LOCAL()){box.innerHTML='';box.hidden=true;return}box.hidden=false;const mp=myPid();
- if(!mp){const free=people().filter(u=>!u.uid);box.innerHTML=`<div class="hello">${crit('kien')}<div><b>Chào bạn! Bạn là ai trong nhóm Hợp Phát?</b><p class="mut sm" style="margin:4px 0 0">Chọn tên của bạn một lần để có lịch riêng và hộp thư nhận việc. Người khác trong nhóm không xem được lịch của bạn, chỉ anh Gia Ân theo dõi được.</p></div></div><div class="claim">${free.map(u=>`<button data-claim="${esc(u.id)}">${crit(crOf(u.id),'cr sm')}<span><b>${esc(u.ten)}</b></span></button>`).join('')||'<p class="mut">Chưa có tên trống. Nhờ anh Gia Ân thêm bạn vào danh sách.</p>'}</div>`;return}
+ if(!mp){const free=people().filter(u=>!u.uid);box.innerHTML=`<div class="hello">${crit('kien')}<div><b>Chào bạn! Bạn là ai trong nhóm Hợp Phát?</b><p class="mut sm" style="margin:4px 0 0">Chọn tên của bạn một lần để có lịch riêng và hộp thư nhận việc. Người khác trong nhóm không xem được lịch của bạn, chỉ anh Gia Ân theo dõi được.</p></div></div><div class="claim">${free.map(u=>`<button data-claim="${esc(u.id)}">${crit(crOf(u.id),'cr sm')}<span><b>${esc(u.ten)}</b></span></button>`).join('')||'<p class="mut">Mọi tên đã có người chọn.</p>'}</div><p style="margin:8px 0 0"><button class="btn sm" data-whonew="1">Không thấy tên mình? Tạo tên mới</button></p>`;return}
  const open=tasks().filter(t=>!t.xong&&t.nguoi===mp);box.innerHTML=`<div class="hello">${crit(crOf(mp))}<div><b>Chào ${esc(firstName(mp))}! ${CR[crOf(mp)][0]} của bạn đây.</b><p class="mut sm" style="margin:4px 0 0">${open.length?`Bạn đang có ${open.length} việc chưa xong.`:'Hôm nay chưa có việc mới.'}</p></div><button class="btn neon sm" data-person="${esc(mp)}">Việc &amp; hộp thư</button></div>`}
 function rPP(){const box=$('#pp');if(!S.ppOpen){box.hidden=true;return}const pid=S.ppOpen,u=S.pp.get(pid);if(!u){box.hidden=true;return}box.hidden=false;$('#scrim').hidden=innerWidth<960;
  if(box.contains(document.activeElement)&&document.activeElement.matches('input,textarea')&&!S.ppForce)return;S.ppForce=0;
@@ -1227,7 +1236,27 @@ function rPP(){const box=$('#pp');if(!S.ppOpen){box.hidden=true;return}const pid
  ${S.owner&&u.uid?`<p class="mut sm">Đã gắn với tài khoản đăng nhập. <button class="btn line sm" data-unclaim="${esc(pid)}">Gỡ gắn tài khoản</button></p>`:S.owner?'<p class="mut sm">Người này chưa mở app. Khi anh chia sẻ app và họ chọn tên mình, việc đang chờ sẽ tự chuyển vào hộp thư riêng của họ.</p>':''}`;
  box.innerHTML=`<div class="sh-top"><button class="btn line sm" id="pp-x">‹ Đóng</button><span class="sp"></span></div><div class="crow" style="margin:14px 0 4px">${crit(crOf(pid),'cr')}<div><h2 style="margin:0;font-size:19px">${esc(u.ten)}</h2><span class="mut" style="font-size:12.5px">${CR[crOf(pid)][0]}</span></div></div><div class="stabs" role="tablist">${[['viec','Việc'],['nk','Nhật ký'],['thu','Hộp thư'],['lv','Linh vật & Zalo']].filter(x=>x[0]!=='nk'||mine||S.owner||S.boss).map(([k,l])=>`<button role="tab" data-pptab="${k}" aria-selected="${tb===k}">${l}</button>`).join('')}</div>${body}`;
  if(tb==='thu'){const th=box.querySelector('.thread');th?.lastElementChild?.scrollIntoView?.({block:'nearest'})}}
-function renderPeople(){rTeam();rCal();rMe();rPP();rDash();if(!$('#v-chat').hidden)rChat();else badge()}
+// Người mới đăng nhập: hiện ngay bảng "Bạn là ai?" để chọn tên còn trống hoặc tạo tên mới
+function rWho(){let w=$('#whoami');const need=S.db&&S.uidReady&&S.me&&!S.owner&&!LOCAL()&&S.srvP&&!myPid()&&!S.whoSkip;
+ if(!need){if(w)w.remove();return}
+ const free=people().filter(u=>!u.uid&&u.id!=='kien'&&u.id!=='gia-an');
+ if(!w){w=document.createElement('div');w.id='whoami';w.setAttribute('role','dialog');w.setAttribute('aria-modal','true');w.setAttribute('aria-labelledby','who-h');
+  w.innerHTML=`<div class="wbox"><div class="hello">${crit('kien')}<div><b id="who-h" tabindex="-1">Chào bạn! Bạn là ai trong nhóm Hợp Phát?</b><p class="mut sm" style="margin:4px 0 0">Chọn đúng tên của bạn một lần. App sẽ gắn tên này với tài khoản Google ${esc(str(S.user&&S.user.email))} để bạn nhận việc và có lịch riêng.</p></div></div>
+ <div class="claim" id="who-list"></div>
+ <details style="margin-top:12px"><summary><b>Không thấy tên mình? Tạo tên mới</b></summary><form id="who-new"><input id="who-ten" maxlength="60" placeholder="Họ tên, ví dụ Nguyễn Văn An" value="${esc(str(S.user&&S.user.name||''))}" aria-label="Họ tên" required><select id="who-vt" aria-label="Vai trò"><option>KTS</option><option>Chuyên viên</option></select><button class="btn neon">Tạo tên và vào app</button></form></details>
+ <p style="margin:12px 0 0;text-align:right"><button class="btn sm" id="who-later">Để sau</button></p></div>`;
+  document.body.appendChild(w);w.querySelector('#who-h').focus()}
+ const sig=free.map(u=>u.id+u.ten).join('|');const L=w.querySelector('#who-list');if(L.dataset.sig===sig)return;L.dataset.sig=sig;
+ L.innerHTML=free.map(u=>`<button data-claim="${esc(u.id)}">${crit(crOf(u.id),'cr sm')}<span><b>${esc(u.ten)}</b><small class="mut" style="display:block">${esc(u.chucDanh||u.vaiTro||'')}</small></span></button>`).join('')||'<p class="mut">Mọi tên trong danh sách đã có người chọn. Bạn tạo tên mới ở dưới nhé.</p>';
+ if(!free.length)w.querySelector('details').open=true}
+document.addEventListener('click',e=>{if(e.target.closest('#who-later')){S.whoSkip=1;rWho();return}if(e.target.closest('[data-whonew]')){S.whoSkip=0;rWho();const d=$('#whoami details');if(d)d.open=true}});
+document.addEventListener('submit',e=>{if(e.target.id!=='who-new')return;e.preventDefault();const ten=String($('#who-ten').value||'').trim().replace(/\s+/g,' ').slice(0,60);if(ten.length<2){toast('Bạn gõ họ tên giúp nhé',false);return}
+ if(people().some(u=>str(u.ten).toLowerCase()===ten.toLowerCase())){toast('Tên này đã có trong danh sách, bạn chọn ở trên nhé',false);return}
+ const vt=$('#who-vt').value==='Chuyên viên'?'Chuyên viên':'KTS';const base=ten.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||'nv';
+ const id=base+'-'+Math.random().toString(36).slice(2,6);const em=str(S.user&&S.user.email);
+ const d={ten,vaiTro:vt,thuTu:50+people().length,uid:S.me,email:em,linhVat:'',tao:Date.now(),tuTao:true};
+ S.db.collection('people').doc(id).set(d).then(()=>{S.pp.set(id,Object.assign({id},d));toast('Chào '+ten+'! Bạn đã vào đội.',false);syncSubs();renderPeople()},()=>toast('Chưa tạo được tên, bạn thử lại nhé',false))});
+function renderPeople(){rWho();rTeam();rCal();rMe();rPP();rDash();if(!$('#v-chat').hidden)rChat();else badge()}
 
 /* ---------- Kiến Vàng giao việc ---------- */
 const nrm=s=>str(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'d').toLowerCase();
@@ -1568,7 +1597,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(t.id==='g-in'){gateIn();return}
  if(t.id==='g-mute'){GA.muted=!GA.muted;t.textContent=GA.muted?'Bật tiếng':'Tắt tiếng';if(GA.muted){natureStop();piStop();try{TTS?.stop?.()}catch(_){}}else natureStart();return}
  if(t.id==='inv-open'){const p=$('#invp');p.hidden=!p.hidden;t.textContent=p.hidden?'Mời nhập đội':'Thu gọn';return}
- if(t.id==='inv-copy'||t.id==='inv-msg'){const link=$('#inv-link').textContent;const txt=t.id==='inv-copy'?link:`Mời bạn vào app QLDA Hợp Phát: ${link}\nBạn đăng nhập tài khoản Claude (chưa có thì tạo bằng Google), qua cổng Kiến Vàng rồi vào trang Đội chọn đúng tên mình nhé.`;
+ if(t.id==='inv-copy'||t.id==='inv-msg'){const link=$('#inv-link').textContent;const txt=t.id==='inv-copy'?link:`Mời bạn vào app QLDA Hợp Phát của nhóm Kiến trúc Hợp Phát: ${link}\nBạn chỉ cần mở link, bấm Đăng nhập bằng Google, rồi chọn đúng tên mình là xong. Trên iPhone mở bằng Safari, bấm Chia sẻ, Thêm vào Màn hình chính để dùng như ứng dụng.`;
   (navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>toast(t.id==='inv-copy'?'Đã chép link app':'Đã chép lời mời, anh dán vào Zalo',false),()=>toast('Máy chưa cho chép, anh giữ tay vào link để chép',false));return}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#gate').hidden)gateIn()});
 
@@ -1606,11 +1635,20 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#setd')&&!$('#se
 let MEM=null;
 function invLink(){return new URL('./',location.href).href}
 function rInv(){const l=$('#inv-link');if(l)l.textContent=invLink();const ul=$('#inv-list');if(!ul||!MEM)return;const L=[...MEM.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
- ul.innerHTML=L.length?L.map(([e,v])=>`<li><span>${esc(e)}${v&&v.sep?' · <b>Sếp</b>':''}</span><button data-memsep="${esc(e)}" aria-pressed="${String(!!(v&&v.sep))}">${v&&v.sep?'Bỏ quyền sếp':'Cho làm sếp'}</button><button data-memdel="${esc(e)}">Bỏ</button></li>`).join(''):'<li class="mut sm">Chưa có ai. Anh thêm email đầu tiên ở ô trên.</li>'}
-function memInit(){if(!S.owner||!S.db||MEM)return;MEM=new Map();try{S.db.collection('members').onSnapshot(s=>{MEM.clear();s.forEach(d=>MEM.set(d.id,d.data()));rInv()},()=>{})}catch(e){}}
+ const pOf=(e,v)=>people().find(u=>str(u.email).toLowerCase()===e||(v&&v.uid&&u.uid===v.uid));
+ ul.innerHTML=L.length?L.map(([e,v])=>{const p=pOf(e,v);return `<li class="invmi"><span><b>${esc(p?p.ten:(v&&v.ten)||e)}</b><small>${esc(e)}${v&&v.sep?' · Sếp':''}${p?'':' · chưa chọn tên'}</small></span>${v&&v.uid?`<select data-memlink="${esc(e)}" aria-label="Gắn tên cho ${esc(e)}"><option value="">${p?'Đổi tên…':'Gắn tên…'}</option>${people().map(u=>`<option value="${esc(u.id)}"${p&&p.id===u.id?' selected':''}>${esc(u.ten)}${u.uid&&(!p||p.id!==u.id)?' (đã gắn)':''}</option>`).join('')}</select>`:''}<button data-memsep="${esc(e)}" aria-pressed="${String(!!(v&&v.sep))}">${v&&v.sep?'Bỏ quyền sếp':'Cho làm sếp'}</button><button data-memdel="${esc(e)}">Xóa khỏi đội</button></li>`}).join(''):'<li class="mut sm">Chưa có ai đăng nhập. Anh gửi link cho cả đội.</li>';
+ const bk=$('#inv-blk');if(bk)bk.innerHTML=BLK&&BLK.size?`<h4 style="margin:10px 0 6px">Đã chặn</h4><ul class="invm">${[...BLK.keys()].sort().map(e=>`<li><span>${esc(e)}</span><button data-memunblk="${esc(e)}">Bỏ chặn</button></li>`).join('')}</ul>`:''}
+let BLK=null;function memInit(){if(!S.owner||!S.db||MEM)return;MEM=new Map();BLK=new Map();try{S.db.collection('members').onSnapshot(s=>{MEM.clear();s.forEach(d=>MEM.set(d.id,d.data()));rInv()},()=>{});S.db.collection('blocked').onSnapshot(s=>{BLK.clear();s.forEach(d=>BLK.set(d.id,d.data()));rInv()},()=>{})}catch(e){}}
+document.addEventListener('change',e=>{const s=e.target.closest('select[data-memlink]');if(!s||!S.owner)return;const em=s.dataset.memlink,pid=s.value,v=MEM.get(em)||{};if(!pid||!v.uid)return;const p=S.pp.get(pid);if(!p)return;
+ const go=()=>{const bt=S.db.batch();people().filter(u=>u.id!==pid&&(u.uid===v.uid||str(u.email).toLowerCase()===em)).forEach(u=>bt.set(S.db.collection('people').doc(u.id),{uid:'',email:''},{merge:true}));bt.set(S.db.collection('people').doc(pid),{uid:v.uid,email:em},{merge:true});bt.commit().then(()=>toast('Đã gắn '+em+' với tên '+p.ten,false),()=>toast('Chưa gắn được',false))};
+ if(p.uid&&p.uid!==v.uid){rInv();ask(`Tên ${p.ten} đang gắn với tài khoản khác. Chuyển sang ${em}?`,go)}else go()});
 document.addEventListener('submit',e=>{if(e.target.id!=='inv-add')return;e.preventDefault();const em=String($('#inv-email').value||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){toast('Email chưa đúng',false);return}
  S.db.collection('members').doc(em).set({email:em,t:Date.now()}).then(()=>{$('#inv-email').value='';toast('Đã thêm '+em+' vào đội',false)},()=>toast('Chưa thêm được, anh thử lại',false))});
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.memdel){const em=b.dataset.memdel;ask(`Bỏ ${em} khỏi đội? Người này sẽ không vào được app nữa.`,()=>S.db.collection('members').doc(em).delete().catch(()=>toast('Chưa bỏ được',false)));return}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.memdel){const em=b.dataset.memdel;if(em==='giaangroup@gmail.com'){toast('Đây là tài khoản quản trị',false);return}const v=MEM.get(em)||{};
+  ask(`Xóa ${em} khỏi đội? Người này không vào lại được app cho tới khi anh bỏ chặn. Tên trong danh sách được giữ lại, chỉ gỡ tài khoản.`,()=>{const bt=S.db.batch();bt.delete(S.db.collection('members').doc(em));bt.set(S.db.collection('blocked').doc(em),{email:em,t:Date.now()});
+   people().filter(u=>str(u.email).toLowerCase()===em||(v.uid&&u.uid===v.uid)).forEach(u=>bt.set(S.db.collection('people').doc(u.id),{uid:'',email:''},{merge:true}));
+   bt.commit().then(()=>toast('Đã xóa '+em+' khỏi đội',false),()=>toast('Chưa xóa được',false))});return}
+ if(b.dataset.memunblk){const em=b.dataset.memunblk;S.db.collection('blocked').doc(em).delete().then(()=>toast('Đã bỏ chặn '+em+'. Người này đăng nhập lại là vào được.',false),()=>toast('Chưa bỏ chặn được',false));return}
  if(b.dataset.memsep){const em=b.dataset.memsep,on=!(MEM.get(em)||{}).sep;S.db.collection('members').doc(em).set({sep:on},{merge:true}).then(()=>toast(on?em+' đã có quyền sếp: giao việc và xem nhật ký cả đội':'Đã bỏ quyền sếp của '+em,false),()=>toast('Chưa đổi được quyền',false));return}
  if(b.id==='inv-open'){memInit();rInv()}
  if(b.id==='fb-out'){ask('Đăng xuất khỏi app trên máy này?',()=>window.__fbSignOut&&window.__fbSignOut())}});
@@ -1689,12 +1727,12 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  if(t.dataset.calp){S.calP=t.dataset.calp;rCal();rNoDl();return}
  if(t.dataset.cald){S.calD=t.dataset.cald;if(S.calD.slice(0,7)!==S.calM){S.calM=S.calD.slice(0,7)}rCal();dbOpen();return}
  if(t.dataset.stageDay){stageOpen(t.dataset.stageDay);return}
- if(t.dataset.claim){const pid=t.dataset.claim;if(S.me){edit('people',pid,n=>{n.uid=S.me});syncSubs();rMe()}return}
+ if(t.dataset.claim){const pid=t.dataset.claim;if(S.me){edit('people',pid,n=>{n.uid=S.me;n.email=str(S.user&&S.user.email)});syncSubs();rMe()}return}
  if(t.dataset.zl){navigator.clipboard?.writeText(t.dataset.zl).then(()=>toast('Đã chép nội dung, anh dán vào Zalo',false),()=>toast('Chưa chép được, anh thử lại',false));return}
  if(t.dataset.tdel){const id=t.dataset.tdel,tk=S.tk.get(id);ask(`Xóa việc “${str(tk?.noiDung).slice(0,60)}”?`,()=>{delTask(id);renderPeople()});return}
  if(t.dataset.pptab){S.ppTab=t.dataset.pptab;S.ppForce=1;rPP();return}
  if(t.dataset.pick){const pid=S.ppOpen;if(pid&&(S.owner||pid===myPid())){edit('people',pid,n=>{n.linhVat=t.dataset.pick});S.ppForce=1;renderPeople()}return}
- if(t.dataset.unclaim){edit('people',t.dataset.unclaim,n=>{n.uid=''});S.ppForce=1;rPP();return}
+ if(t.dataset.unclaim){edit('people',t.dataset.unclaim,n=>{n.uid='';n.email=''});S.ppForce=1;rPP();return}
  if(t.dataset.sqrm){ST2.list.splice(+t.dataset.sqrm,1);if(!ST2.list.length)ST2.phase='ask';rStage();return}
  const id=t.id;
  if(id==='add')addProject();else if(id==='undo')undo();else if(id==='dlg-no')$('#dlg').hidden=true;
@@ -1795,7 +1833,7 @@ use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=d
 use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
-window.__HP={S,setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today};
+window.__HP={S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({open:S.open,opk:[...S.opk],stab:S.stab}));

@@ -56,16 +56,31 @@
         if (!u) { showLogin(); return; }
         var email = String(u.email || '').toLowerCase(), admin = email === ADMIN && u.emailVerified;
         var ok = admin, boss = admin;
-        if (!ok) { try { var md = await fb.db.collection('members').doc(email).get(); ok = md.exists; boss = ok && !!(md.data() || {}).sep; } catch (e) { ok = false; } }
+        var why = '';
         if (!ok) {
-          var el = gateUI('<p style="margin:0;color:#cfe6dc;line-height:1.5">Tài khoản <b>' + esc(email) + '</b> chưa có trong danh sách đội. Bạn nhờ anh Gia Ân thêm email này ở trang Đội, mục Mời nhập đội, rồi đăng nhập lại.</p>' +
+          // Ai có link và đăng nhập Google là vào được: lần đầu app tự ghi tên vào danh sách đội. Người bị quản trị chặn thì không vào được.
+          try {
+            if ((await fb.db.collection('blocked').doc(email).get()).exists) why = 'blocked';
+            else if (!u.emailVerified) why = 'unverified';
+            else {
+              var md = await fb.db.collection('members').doc(email).get();
+              if (!md.exists) { await fb.db.collection('members').doc(email).set({ email: email, uid: u.uid, ten: String(u.displayName || '').slice(0, 80), t: Date.now(), tuVao: true }); md = await fb.db.collection('members').doc(email).get(); }
+              ok = md.exists; boss = ok && !!(md.data() || {}).sep;
+            }
+          } catch (e) { ok = false; why = why || 'err'; }
+        }
+        if (!ok) {
+          var msg = why === 'blocked' ? 'Tài khoản <b>' + esc(email) + '</b> đã bị quản trị tạm khóa khỏi app. Bạn liên hệ anh Gia Ân nếu cần mở lại.'
+            : why === 'unverified' ? 'Tài khoản <b>' + esc(email) + '</b> chưa xác minh email. Bạn đăng nhập bằng tài khoản Google khác.'
+            : 'Chưa vào được app bằng tài khoản <b>' + esc(email) + '</b>. Bạn kiểm tra mạng rồi đăng nhập lại.';
+          var el = gateUI('<p style="margin:0;color:#cfe6dc;line-height:1.5">' + msg + '</p>' +
             '<button id="fb-out" style="' + btnStyle() + '">Đăng nhập tài khoản khác</button>');
           el.querySelector('#fb-out').onclick = function () { fb.auth.signOut(); };
           return;
         }
         var el2 = document.getElementById('fb-login'); if (el2) el2.remove();
         if (admin) seedIfEmpty(fb.db).catch(function () {});
-        resolve({ fb: fb, user: u, admin: admin, boss: boss, email: email });
+        resolve({ fb: fb, user: u, admin: admin, boss: boss, email: email, name: String(u.displayName || '') });
       });
     });
   });
@@ -137,7 +152,7 @@
   /* ---------- các khả năng ---------- */
   var caps = {
     db: async function (a) { return a.fb.db; },
-    user: async function (a) { return { isOwner: async function () { return a.admin; }, isBoss: async function () { return a.boss; }, id: async function () { return a.user.uid; }, email: a.email }; },
+    user: async function (a) { return { isOwner: async function () { return a.admin; }, isBoss: async function () { return a.boss; }, id: async function () { return a.user.uid; }, email: a.email, name: a.name }; },
     assets: async function (a) {
       var db = a.fb.db;
       return {

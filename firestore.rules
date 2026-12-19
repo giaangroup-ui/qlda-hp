@@ -1,18 +1,29 @@
 rules_version = '2';
 // QLDA Hợp Phát – luật bảo mật Firestore.
-// Quản trị: anh Gia Ân (giaangroup@gmail.com). Nhân viên: email có trong /members/{email}.
+// Quản trị: anh Gia Ân (giaangroup@gmail.com). Nhân viên: ai đăng nhập Google tự có dòng /members/{email}; người bị chặn nằm ở /blocked/{email}.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function email() { return request.auth.token.email.lower(); }
     function isAdmin() { return signedIn() && request.auth.token.email_verified == true && email() == 'giaangroup@gmail.com'; }
-    function isMember() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email()))); }
+    function notBlocked() { return !exists(/databases/$(database)/documents/blocked/$(email())); }
+    function isMember() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email())) && notBlocked()); }
     // Sếp: quản trị, hoặc người được anh bật quyền sếp (members/{email}.sep == true).
-    function isBoss() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email())) && get(/databases/$(database)/documents/members/$(email())).data.get('sep', false) == true); }
+    function isBoss() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email())) && notBlocked() && get(/databases/$(database)/documents/members/$(email())).data.get('sep', false) == true); }
     function onlyKeys(ks) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(ks); }
 
-    // Danh sách người được vào app: chỉ quản trị thêm/xóa; ai cũng xem được dòng của chính mình.
+    // Danh sách đội: ai đăng nhập Google (email đã xác minh, không bị chặn) tự ghi đúng dòng của mình lần đầu, không tự bật quyền sếp.
+    // Quản trị sửa, xóa mọi dòng. Ai cũng xem được dòng của chính mình.
     match /members/{e} {
+      allow read: if isAdmin() || (signedIn() && e == email());
+      allow create: if isAdmin() || (signedIn() && request.auth.token.email_verified == true && e == email() && notBlocked()
+        && request.resource.data.keys().hasOnly(['email', 'uid', 'ten', 't', 'tuVao'])
+        && request.resource.data.email == e && request.resource.data.uid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Danh sách chặn: chỉ quản trị ghi; người bị chặn đọc được dòng của mình để app báo rõ.
+    match /blocked/{e} {
       allow read: if isAdmin() || (signedIn() && e == email());
       allow write: if isAdmin();
     }
@@ -27,9 +38,13 @@ service cloud.firestore {
     // Nhân sự: quản trị toàn quyền; nhân viên chỉ nhận tên còn trống hoặc sửa linh vật, Zalo của chính mình.
     match /people/{id} {
       allow read: if isMember();
-      allow create, delete: if isAdmin();
-      allow update: if isAdmin() || (isMember() && onlyKeys(['uid', 'linhVat', 'zalo', 'sua']) && (
-        (resource.data.get('uid', '') == '' && request.resource.data.uid == request.auth.uid) ||
+      // Người mới chưa có tên trong danh sách được tự tạo một tên gắn với chính mình (vai trò KTS hoặc Chuyên viên).
+      allow create: if isAdmin() || (isMember() && request.resource.data.uid == request.auth.uid && request.resource.data.get('email', '') == email()
+        && request.resource.data.keys().hasOnly(['ten', 'vaiTro', 'thuTu', 'uid', 'email', 'linhVat', 'tao', 'tuTao', 'chucDanh'])
+        && request.resource.data.vaiTro in ['KTS', 'Chuyên viên']);
+      allow delete: if isAdmin();
+      allow update: if isAdmin() || (isMember() && onlyKeys(['uid', 'email', 'linhVat', 'zalo', 'sua']) && (
+        (resource.data.get('uid', '') == '' && request.resource.data.uid == request.auth.uid && request.resource.data.get('email', '') in ['', email()]) ||
         (resource.data.get('uid', '') == request.auth.uid && request.resource.data.get('uid', '') == request.auth.uid)));
     }
 
