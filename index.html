@@ -316,6 +316,31 @@ table.ft{width:100%;border-collapse:collapse;font-size:14.5px}
 @media(max-width:700px){.cd{min-height:66px;padding:3px}.cd .n{flex-direction:column;gap:0}.ev{font-size:0;height:6px;padding:0;border:0;border-radius:3px;background:var(--c,var(--g2))}.ev.dl{background:var(--amb)}.cd .hn{font-size:0;height:4px;background:var(--cor);border-radius:2px}.more{font-size:0}}
 .dayp{margin-top:16px;border:1px solid var(--ln);border-radius:14px;padding:14px}
 .dayp h3{margin-top:0}
+.cdav{display:none}
+.dbh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.dbc{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.dbc span{display:inline-flex;align-items:baseline;gap:5px;padding:5px 10px;border-radius:999px;background:var(--pan);font-size:13.5px;color:var(--mut)}
+.dbc b{font-size:16px;color:var(--ink)}.dbc .bad{background:var(--corB)}.dbc .bad b{color:var(--corT)}.dbc .warn{background:var(--ambB)}.dbc .warn b{color:var(--amb)}.dbc .ok b{color:var(--g2)}
+.dbk{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;font-size:14.5px;line-height:1.5}.dbk img{flex:none;margin-top:2px}
+.dbx{max-width:760px!important;padding:16px!important}
+.dlg#dayd{align-items:end;padding:0}
+#dayd .box{border-radius:18px 18px 0 0;max-height:92dvh}
+@media(min-width:760px){.dlg#dayd{align-items:center;padding:16px}#dayd .box{border-radius:16px}}
+.dbseg{margin:4px 0 6px}
+.dbseg button[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+.dbg{display:flex;align-items:center;gap:6px;margin:14px 0 4px;font-size:14.5px}.dbg span{margin-left:auto;font-weight:500;color:var(--mut);font-size:13px}
+.dbg.late{color:var(--corT)}.dbg.due{color:var(--amb)}
+.dbl{list-style:none;margin:0;padding:0}
+.dbr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 10px 10px 12px;margin:6px 0;border:1px solid var(--ln);border-left:4px solid var(--g2);border-radius:10px;background:var(--bg)}
+.dbr.late{border-left-color:var(--cor)}.dbr.due,.dbr.pri{border-left-color:var(--amb)}.dbr.done{border-left-color:var(--ln);opacity:.7}.dbr.done b{text-decoration:line-through}
+.dbr input[type=checkbox]{width:22px;height:22px;margin-top:2px}
+.dbm b{display:block;font-size:15px;line-height:1.35}.dbm small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.dbm .tsl{margin-top:6px;display:flex}
+.dbst{font-weight:600}.dbr.late .dbst{color:var(--corT)}.dbr.due .dbst,.dbr.pri .dbst{color:var(--amb)}
+.dba{display:flex;flex-direction:column;gap:6px}.dba button{min-height:36px;padding:0 10px;border-radius:999px;border:1.5px solid var(--ln);background:var(--bg);color:var(--ink);font-size:13px;white-space:nowrap}
+.dba button[aria-pressed=true]{background:var(--ambB);border-color:var(--amb)}
+.dbt{border-left:2px solid var(--ln);margin-left:46px}.dbtl{position:relative}.dbtm{position:absolute;left:-52px;top:12px;width:44px;text-align:right;font-size:13px;font-weight:600}.dbtm small{display:block;font-weight:400;color:var(--mut);font-size:11px}
+@media(max-width:700px){.cd .ev,.cd .more{display:none!important}.cdav{display:flex;flex-wrap:wrap;align-items:center;gap:1px;margin-top:auto;position:relative}.cdav img.cr.xs{width:18px;height:18px}.cdav i{font-style:normal;font-size:11px;color:var(--mut)}.cdav em{font-style:normal;font-size:11px;font-weight:700;margin-left:auto}.cdav.late::after,.cdav.pri::after{content:'';position:absolute;right:-1px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--cor)}.cdav.pri::after{background:var(--amb)}.dba{flex-direction:row;grid-column:2/4}.dbr{grid-template-columns:auto minmax(0,1fr)}}
+
 .fchips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px}
 .fchips button{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 6px;border:1.5px solid var(--ln);border-radius:999px;background:none}
 .fchips button[aria-pressed=true]{border-color:var(--g2);background:var(--lime);color:var(--g)}
@@ -738,6 +763,7 @@ html.calm *,html.calm *::before,html.calm *::after{animation:none!important;tran
   <div class="fchips" id="cal-f"></div>
   <div class="cal" id="cal"></div>
   <div class="dayp" id="dayp" hidden></div>
+  <div class="dlg" id="dayd" hidden role="dialog" aria-modal="true" aria-label="Bảng công tác trong ngày"></div>
   <h3 id="nodl-h" hidden>Việc chưa có hạn</h3><ul class="tl" id="nodl"></ul>
   <p class="mut sm" id="cal-priv" style="margin-top:16px"></p>
   <p class="mut sm">Ngày nghỉ lễ theo Điều 112 Bộ luật Lao động 2019 (Luật số 45/2019/QH14, Quốc hội thông qua ngày 20/11/2019, hiệu lực từ 01/01/2021): Tết Dương lịch, Tết Âm lịch 5 ngày, Giỗ Tổ Hùng Vương (10/3 âm lịch), 30/4, 1/5 và Quốc khánh 2 ngày. Ngày nghỉ Tết và ngày nghỉ liền kề Quốc khánh do Chính phủ thông báo hằng năm, nên lịch chỉ tô đỏ các ngày lễ chính. Anh nên đối chiếu thông báo chính thức và bản gốc trên vbpl.vn vì quy định có thể đã được sửa đổi.</p>
@@ -1126,13 +1152,63 @@ function rCal(){const el=$('#cal');if(!el)return;const [y,m]=S.calM.split('-').m
  if(S.owner)$('#cal-f').innerHTML=`<button data-calp="all" aria-pressed="${S.calP==='all'}">${crit('kien','cr xs')}Cả đội</button>`+pp.map(u=>`<button data-calp="${esc(u.id)}" aria-pressed="${S.calP===u.id}">${crit(crOf(u.id),'cr xs')}${esc(u.ten)}</button>`).join('');
  let h=['T2','T3','T4','T5','T6','T7','CN'].map(d=>`<div class="dw">${d}</div>`).join('');const td=today();
  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const s=ymd(d);const L=lunar(s),ho=holiday(s),it=calItems(s);const wd=(d.getDay()+6)%7;
-  h+=`<button class="cd${d.getMonth()!==m-1?' out':''}${wd>4?' we':''}${ho&&ho.off?' off':''}${s===td?' td':''}${s===S.calD?' sel':''}" data-cald="${s}" aria-label="${fd(s)}${ho?', '+esc(ho.t):''}${it.length?', '+it.length+' mục':''}"><span class="n"><b>${d.getDate()}</b><small>${L[0]===1?L[0]+'/'+L[1]:L[0]}</small></span>${ho?`<span class="hn">${esc(ho.t)}</span>`:''}${it.slice(0,3).map(x=>`<span class="ev${x.x?' x':''}${x.dl?' dl':''}" style="--c:${x.c||''}">${esc(x.txt)}</span>`).join('')}${it.length>3?`<span class="more">+${it.length-3}</span>`:''}</button>`}
+  h+=`<button class="cd${d.getMonth()!==m-1?' out':''}${wd>4?' we':''}${ho&&ho.off?' off':''}${s===td?' td':''}${s===S.calD?' sel':''}" data-cald="${s}" aria-label="${fd(s)}${ho?', '+esc(ho.t):''}${it.length?', '+it.length+' mục':''}"><span class="n"><b>${d.getDate()}</b><small>${L[0]===1?L[0]+'/'+L[1]:L[0]}</small></span>${ho?`<span class="hn">${esc(ho.t)}</span>`:''}${it.slice(0,3).map(x=>`<span class="ev${x.x?' x':''}${x.dl?' dl':''}" style="--c:${x.c||''}">${esc(x.txt)}</span>`).join('')}${it.length>3?`<span class="more">+${it.length-3}</span>`:''}${cdAv(s,it)}</button>`}
  el.innerHTML=h;rDay()}
-function rDay(){const s=S.calD,box=$('#dayp');if(!s){box.hidden=true;return}box.hidden=false;const L=lunar(s),ho=holiday(s),it=calItems(s);
+function rDay(){const s=S.calD,box=$('#dayp');if(!s){box.hidden=true;return}box.hidden=false;const L=lunar(s),ho=holiday(s),D=dayData(s),K=dayCount(D);
  const wd=pd(s).toLocaleDateString('vi-VN',{weekday:'long'});
- box.innerHTML=`<h3>${wd}, ${fd(s)} <span class="mut sm" style="font-weight:400">· âm lịch ${L[0]}/${L[1]}${L[3]?' (nhuận)':''}</span></h3>${ho?`<p class="lt" style="margin:0 0 8px">${esc(ho.t)}${ho.off?' · ngày nghỉ lễ':''}</p>`:''}
- <ul class="tl">${it.length?it.map(x=>x.k==='t'?`<li class="${x.x?'x':''}"><input type="checkbox" data-tdone="${esc(x.id)}"${x.x?' checked':''} aria-label="Hoàn thành"><span><b>${esc(str(x.t.noiDung))}</b><small>${crit(crOf(x.t.nguoi),'cr xs')} ${esc(pname(x.t.nguoi))}${x.t.duAn&&S.pj.get(x.t.duAn)?' · '+esc(S.pj.get(x.t.duAn).ten):''}${x.t.uuTien==='cao'?' · <span class="hi">ưu tiên</span>':''}</small></span><span></span>${!x.t.xong||x.t.pct?`<span class="tsl slr"><input type="range" class="sl" min="0" max="100" step="10" data-tpct="${esc(x.t.id)}" value="${x.t.xong?100:(+x.t.pct||0)}" style="--v:${x.t.xong?100:(+x.t.pct||0)}%" aria-label="Tiến độ việc"${!S.owner&&x.t.nguoi!==myPid()?' disabled':''}><output>${x.t.xong?100:(+x.t.pct||0)}%</output></span>`:''}</li>`:`<li><span></span><span><b>${esc(x.txt)}</b><small>Hạn nộp gói dịch vụ</small></span><button class="btn line sm" data-open="${esc(x.pid)}" data-pk="${x.gk}">Mở</button></li>`).join(''):'<li><span></span><span class="mut">Chưa có việc nào trong ngày này.</span><span></span></li>'}</ul>
- <div class="st-act">${S.owner?`<button class="btn neon sm" data-stage-day="${s}">${crit('kien','cr xs')} Giao việc cho ngày này</button>`:`<form class="addck" id="myadd" style="flex:1"><input id="myadd-t" placeholder="Thêm việc của tôi cho ngày này"><button class="btn sm">Thêm</button></form>`}</div>`}
+ box.innerHTML=`<div class="dbh"><h3 style="margin:0">${wd}, ${fd(s)} <span class="mut sm" style="font-weight:400">· âm lịch ${L[0]}/${L[1]}${L[3]?' (nhuận)':''}</span></h3><button class="btn neon sm" data-dbopen="1">Mở bảng công tác</button></div>${ho?`<p class="lt" style="margin:6px 0 0">${esc(ho.t)}${ho.off?' · ngày nghỉ lễ':''}</p>`:''}${dayChips(K)}<p class="dbk">${crit('kien','cr xs')}<span>${esc(daySum(s,D))}</span></p>`}
+/* ---------- bảng công tác theo ngày ---------- */
+const DBG={uu:'Mức gấp',nguoi:'Theo người',duan:'Theo dự án',gio:'Theo giờ'};
+function tSt(t,s){const td=today();if(t.xong)return 'done';if(t.han&&t.han<td)return 'late';if(t.han&&t.han===s)return 'due';return 'run'}
+function dayData(s){const it=calItems(s),T=it.filter(x=>x.k==='t').map(x=>x.t),td=today();
+ if(s===td)for(const t of tasks()){if(t.xong||!t.han||t.han>=td)continue;if(S.calP!=='all'&&t.nguoi!==S.calP)continue;if(!T.some(u=>u.id===t.id))T.push(t)}
+ return {T,G:it.filter(x=>x.k==='g'),s}}
+function dayCount(D){const c={run:0,late:0,due:0,pri:0,done:0};for(const t of D.T){const st=tSt(t,D.s);c[st]++;if(st!=='done'&&t.uuTien==='cao')c.pri++}c.all=D.T.length;c.goi=D.G.length;return c}
+function dayChips(K){return `<div class="dbc">${[['all','việc trong ngày',''],['late','trễ hạn','bad'],['due','đến hạn','warn'],['pri','ưu tiên','warn'],['done','đã xong','ok']].map(([k,l,c])=>`<span class="${K[k]&&c?c:''}"><b>${K[k]}</b>${l}</span>`).join('')}${K.goi?`<span class="warn"><b>${K.goi}</b>hạn nộp gói</span>`:''}</div>`}
+function tRank(t,s){const st=tSt(t,s);return (st==='late'?0:st==='due'?1:t.uuTien==='cao'&&st!=='done'?2:st==='run'?3:9)}
+function tSort(L,s){return L.slice().sort((a,b)=>tRank(a,s)-tRank(b,s)||(a.han&&b.han&&tSt(a,s)==='late'?a.han.localeCompare(b.han):0)||str(a.bd).localeCompare(str(b.bd))||str(a.noiDung).localeCompare(str(b.noiDung),'vi'))}
+function daySum(s,D){const K=dayCount(D);if(!K.all&&!K.goi)return 'Ngày này chưa có việc nào.'+((S.owner||S.boss)?' Bấm Giao việc để thêm việc cho ngày này.':'');
+ const open=D.T.filter(t=>!t.xong),late=D.T.filter(t=>tSt(t,s)==='late'),by={};for(const t of open)by[t.nguoi]=(by[t.nguoi]||0)+1;
+ const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0],first=tSort(open,s)[0];const nm=L=>[...new Set(L.map(t=>firstName(t.nguoi)))].slice(0,3).join(', ');
+ const a=[`Có ${open.length} việc đang chạy`+(K.done?`, ${K.done} việc đã xong`:'')+'.'];
+ if(late.length)a.push(`${late.length} việc trễ hạn chưa xong (${nm(late)}).`);if(K.due)a.push(`${K.due} việc đến hạn trong ngày.`);if(K.goi)a.push(`${K.goi} gói dịch vụ đến hạn nộp.`);
+ if(top&&top[1]>1)a.push(`${firstName(top[0])} đang nhiều việc nhất (${top[1]} việc).`);if(first)a.push(`Nên làm trước: ${str(first.noiDung).slice(0,70)} (${firstName(first.nguoi)}).`);return a.join(' ')}
+function dbRow(t,s){const st=tSt(t,s),can=S.owner||t.nguoi===myPid(),mg=S.owner||S.boss,pj=t.duAn&&S.pj.get(t.duAn),v=t.xong?100:(+t.pct||0);
+ const stt=st==='late'?`trễ ${-days(t.han)} ngày`:st==='due'?'đến hạn hôm nay':st==='done'?'đã xong':t.han?`hạn ${fds(t.han)}${days(t.han)>0?' · còn '+days(t.han)+' ngày':''}`:'chưa có hạn';
+ return `<li class="dbr ${st}${t.uuTien==='cao'&&st!=='done'?' pri':''}"><input type="checkbox" data-tdone="${esc(t.id)}"${t.xong?' checked':''}${can?'':' disabled'} aria-label="Hoàn thành ${esc(str(t.noiDung))}">
+ <div class="dbm"><b>${esc(str(t.noiDung))}</b><small>${crit(crOf(t.nguoi),'cr xs')} ${esc(pname(t.nguoi))}${pj?' · '+esc(pj.ten):''}${t.goi&&SVM[t.goi]?' · '+esc(SVM[t.goi][1]):''}${tmTxt(t)?' · '+esc(tmTxt(t)):''}</small><small class="dbst">${esc(stt)}${t.uuTien==='cao'&&st!=='done'?' · ưu tiên':''}</small>
+ <span class="tsl slr"><input type="range" class="sl" min="0" max="100" step="10" data-tpct="${esc(t.id)}" value="${v}" style="--v:${v}%" aria-label="Tiến độ"${can?'':' disabled'}><output>${v}%</output></span></div>
+ ${mg?`<div class="dba"><button data-dbpri="${esc(t.id)}" aria-pressed="${t.uuTien==='cao'}" title="Đổi mức ưu tiên">${t.uuTien==='cao'?'Bỏ ưu tiên':'Ưu tiên'}</button><button data-dbmv="${esc(t.id)}" title="Dời hạn thêm 1 ngày">Dời +1 ngày</button></div>`:''}</li>`}
+function dbRender(){const el=$('#dayd');if(!el||el.hidden)return;const s=S.calD,L=lunar(s),ho=holiday(s),D=dayData(s),K=dayCount(D),g=PREF('dbg','uu');
+ const wd=pd(s).toLocaleDateString('vi-VN',{weekday:'long'});const sc=el.querySelector('.box')?.scrollTop||0;
+ let body='';const T=tSort(D.T,s);
+ if(!T.length)body='<p class="mut">Chưa có việc nào trong ngày này.</p>';
+ else if(g==='uu'){for(const [k,l] of [['late','Trễ hạn, cần xử lý ngay'],['due','Đến hạn trong ngày'],['pri','Ưu tiên'],['run','Đang chạy'],['done','Đã xong']]){const G=T.filter(t=>{const st=tSt(t,s);return k==='pri'?(st==='run'&&t.uuTien==='cao'):k==='run'?(st==='run'&&t.uuTien!=='cao'):st===k});if(G.length)body+=`<h4 class="dbg ${k}">${l} <span>${G.length}</span></h4><ul class="dbl">${G.map(t=>dbRow(t,s)).join('')}</ul>`}}
+ else if(g==='nguoi'){const by=new Map();for(const t of T){if(!by.has(t.nguoi))by.set(t.nguoi,[]);by.get(t.nguoi).push(t)}for(const [pid,G] of [...by].sort((a,b)=>b[1].filter(t=>!t.xong).length-a[1].filter(t=>!t.xong).length))body+=`<h4 class="dbg">${crit(crOf(pid),'cr xs')} ${esc(pname(pid)||'Chưa rõ')} <span>${G.filter(t=>!t.xong).length}/${G.length}</span></h4><ul class="dbl">${G.map(t=>dbRow(t,s)).join('')}</ul>`}
+ else if(g==='duan'){const by=new Map();for(const t of T){const k=t.duAn&&S.pj.has(t.duAn)?t.duAn:'';if(!by.has(k))by.set(k,[]);by.get(k).push(t)}for(const [k,G] of by)body+=`<h4 class="dbg">${esc(k?S.pj.get(k).ten:'Việc chung')} <span>${G.filter(t=>!t.xong).length}/${G.length}</span></h4><ul class="dbl">${G.map(t=>dbRow(t,s)).join('')}</ul>`}
+ else{const T2=T.slice().sort((a,b)=>{const ha=isDT(a.bd)&&a.bd.slice(0,10)===s?a.bd.slice(11):isDT(a.bd)&&a.bd.slice(0,10)<s?'00:00':'99',hb=isDT(b.bd)&&b.bd.slice(0,10)===s?b.bd.slice(11):isDT(b.bd)&&b.bd.slice(0,10)<s?'00:00':'99';return ha.localeCompare(hb)});
+  body=`<ul class="dbl dbt">${T2.map(t=>{const a=isDT(t.bd)?(t.bd.slice(0,10)===s?t.bd.slice(11):t.bd.slice(0,10)<s?'từ trước':''):'',b=isDT(t.kt)?(t.kt.slice(0,10)===s?t.kt.slice(11):t.kt.slice(0,10)>s?'sau hôm nay':''):'';return `<li class="dbtl"><span class="dbtm">${esc(a||'—')}<small>${esc(b)}</small></span><ul class="dbl">${dbRow(t,s)}</ul></li>`}).join('')}</ul>`}
+ if(D.G.length)body+=`<h4 class="dbg due">Hạn nộp gói dịch vụ <span>${D.G.length}</span></h4><ul class="dbl">${D.G.map(x=>`<li class="dbr due"><span></span><div class="dbm"><b>${esc(x.txt)}</b><small>Hạn nộp gói dịch vụ</small></div><div class="dba"><button data-open="${esc(x.pid)}" data-pk="${x.gk}" data-dbclose="1">Mở</button></div></li>`).join('')}</ul>`;
+ el.innerHTML=`<div class="box dbx"><div class="sh-top"><button class="btn line sm" data-dbday="-1" aria-label="Ngày trước">‹</button><h2 style="margin:0;font-size:18px;flex:1;text-align:center">${wd}, ${fd(s)}<small class="mut" style="display:block;font-size:13px;font-weight:400">âm lịch ${L[0]}/${L[1]}${ho?' · '+esc(ho.t):''}</small></h2><button class="btn line sm" data-dbday="1" aria-label="Ngày sau">›</button><button class="btn line sm" data-dbx="1">Đóng</button></div>
+ ${dayChips(K)}<p class="dbk">${crit('kien','cr xs')}<span>${esc(daySum(s,D))}</span></p>${S.ai?`<div class="aibox" style="margin:0 0 10px"><div class="hd"><b><span class="spark"></span>Kiến Vàng phân tích ngày</b><button class="btn neon sm" data-dbai="1"${S.busy?' disabled':''}>Phân tích và xếp thứ tự</button></div><div class="aiout" id="db-ai"></div></div>`:''}
+ <div class="seg dbseg" role="group" aria-label="Cách xếp">${Object.entries(DBG).map(([k,l])=>`<button data-dbg="${k}" aria-pressed="${g===k}">${l}</button>`).join('')}</div>${body}
+ <div class="st-act" style="margin-top:14px">${S.owner||S.boss?`<button class="btn neon sm" data-stage-day="${s}" data-dbclose="1">${crit('kien','cr xs')} Giao việc cho ngày này</button>`:`<form class="addck" id="myadd" style="flex:1"><input id="myadd-t" placeholder="Thêm việc của tôi cho ngày này"><button class="btn sm">Thêm</button></form>`}</div></div>`;
+ const bx=el.querySelector('.box');if(bx)bx.scrollTop=sc}
+function dbOpen(){const el=$('#dayd');if(!el)return;el.hidden=false;dbRender();setTimeout(()=>el.querySelector('[data-dbx]')?.focus(),30)}
+function dbClose(){const el=$('#dayd');if(el)el.hidden=true}
+function cdAv(s,it){const T=s===today()?dayData(s).T.filter(t=>!t.xong):it.filter(x=>x.k==='t'&&!x.x).map(x=>x.t);if(!T.length&&!it.some(x=>x.k==='g'))return '';const ids=[...new Set(T.map(t=>t.nguoi))];const late=T.some(t=>tSt(t,s)==='late'),pri=T.some(t=>t.uuTien==='cao');
+ return `<span class="cdav${late?' late':pri?' pri':''}">${ids.slice(0,3).map(id=>crit(crOf(id),'cr xs')).join('')}${ids.length>3?`<i>+${ids.length-3}</i>`:''}${!ids.length?'<i>gói</i>':''}<em>${T.length||''}</em></span>`}
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(e.target.id==='dayd'){dbClose();return}if(!t)return;
+ if(t.dataset.dbopen){dbOpen();return}if(t.dataset.dbx){dbClose();return}
+ if(t.dataset.dbclose){dbClose()}
+ if(t.dataset.dbday){S.calD=addD(S.calD,+t.dataset.dbday);if(S.calD.slice(0,7)!==S.calM)S.calM=S.calD.slice(0,7);rCal();dbRender();return}
+ if(t.dataset.dbg){PSET('dbg',t.dataset.dbg);dbRender();return}
+ if(t.dataset.dbpri){setTask(t.dataset.dbpri,d=>{d.uuTien=d.uuTien==='cao'?'thuong':'cao'});renderPeople();dbRender();return}
+ if(t.dataset.dbmv){setTask(t.dataset.dbmv,d=>{if(isDT(d.kt)){d.kt=addD(d.kt.slice(0,10),1)+d.kt.slice(10);d.han=d.kt.slice(0,10)}else if(isD(d.han))d.han=addD(d.han,1);else d.han=addD(S.calD,1)});renderPeople();toast('Đã dời hạn thêm 1 ngày',false);dbRender();return}
+ if(t.dataset.dbai){const D=dayData(S.calD);aiText(`${BASE}\n\nBạn là Kiến Vàng. Đây là các việc đang chạy ngày ${fd(S.calD)} (hôm nay ${fd(today())}). Hãy tóm tắt tình hình trong 2 câu, nêu rủi ro trễ hạn, rồi đề xuất thứ tự làm hợp lý cho từng người (gạch đầu dòng ngắn, tối đa 8 dòng). Chỉ dùng dữ liệu bên dưới.\n${JSON.stringify(D.T.map(t=>({viec:str(t.noiDung),nguoi:pname(t.nguoi),duAn:t.duAn&&S.pj.get(t.duAn)?S.pj.get(t.duAn).ten:'',batDau:t.bd||'',ketThuc:t.kt||'',han:t.han||'',tienDo:(t.xong?100:(+t.pct||0))+'%',uuTien:t.uuTien==='cao',tinhTrang:tSt(t,S.calD)})))}\nHạn nộp gói: ${JSON.stringify(D.G.map(x=>x.txt))}`,$('#db-ai'));return}});
+document.addEventListener('change',e=>{if(e.target.closest&&e.target.closest('#dayd')&&(e.target.dataset.tpct||e.target.dataset.tdone))setTimeout(()=>{dbRender();rDay()},60)});
+document.addEventListener('submit',e=>{if(e.target.id==='myadd'&&e.target.closest('#dayd'))setTimeout(dbRender,60)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dayd')&&!$('#dayd').hidden)dbClose()});
 
 /* ---------- đội & trang cá nhân ---------- */
 function rMe(){const box=$('#me-box');if(!box)return;
@@ -1611,7 +1687,7 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  if(t.dataset.kvv){if(t.dataset.kvv==='replay'){stageClose();TTS?.stop?.();GV.playing=false;setTimeout(gPlay,80)}else{GV.playing=false;TTS?.stop?.()}return}
  if(t.dataset.person){const pid=t.dataset.person;if(pid==='kien'){if(S.owner)stageOpen();else toast('Kiến Vàng là trợ lý của anh Gia Ân',false);return}if(!S.owner&&pid!==myPid()){toast('Bạn chỉ xem được bảng việc của mình',false);return}S.ppOpen=pid;S.ppTab='viec';S.ppForce=1;rPP();return}
  if(t.dataset.calp){S.calP=t.dataset.calp;rCal();rNoDl();return}
- if(t.dataset.cald){S.calD=t.dataset.cald;if(S.calD.slice(0,7)!==S.calM){S.calM=S.calD.slice(0,7)}rCal();return}
+ if(t.dataset.cald){S.calD=t.dataset.cald;if(S.calD.slice(0,7)!==S.calM){S.calM=S.calD.slice(0,7)}rCal();dbOpen();return}
  if(t.dataset.stageDay){stageOpen(t.dataset.stageDay);return}
  if(t.dataset.claim){const pid=t.dataset.claim;if(S.me){edit('people',pid,n=>{n.uid=S.me});syncSubs();rMe()}return}
  if(t.dataset.zl){navigator.clipboard?.writeText(t.dataset.zl).then(()=>toast('Đã chép nội dung, anh dán vào Zalo',false),()=>toast('Chưa chép được, anh thử lại',false));return}

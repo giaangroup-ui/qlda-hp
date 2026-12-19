@@ -13,6 +13,11 @@
 - `mau-phan-cong.xlsx` (mới): mẫu chung có danh sách chọn gói, nhân sự, ưu tiên (không ghi tên dự án vì kho công khai). Trong app, nút "Tải file mẫu" tạo file có sẵn dự án hiện tại.
 - `firestore.rules`: CÓ ĐỔI. Thêm hàm isBoss(); sếp đọc, tạo, sửa inbox/{u}/tasks; collection nhatky (người ghi và sếp xem); tệp có scope 'nk' chỉ người gửi và sếp mở được.
 
+## Bản 2026-12-19.5: bảng công tác theo ngày ở trang Lịch
+- Bấm ô ngày mở bảng công tác: số việc, trễ hạn, đến hạn, ưu tiên, đã xong; Kiến Vàng tóm tắt ngày và gợi ý việc làm trước; xếp theo mức gấp, theo người, theo dự án, theo giờ; đánh dấu xong, kéo % ngay trong bảng; sếp đổi ưu tiên, dời hạn +1 ngày; có hạn nộp gói; chuyển ngày trước, sau.
+- Ô ngày trên điện thoại: thay vạch màu bằng linh vật người làm, số việc, chấm đỏ khi có việc trễ, chấm vàng khi có việc ưu tiên.
+- Chỉ đổi `index.html`, `sw.js` (v6), `version.json`. Không đổi `firestore.rules`.
+
 ## Bổ sung trong cùng bản 2026-12-19.4
 - Nút "Gộp dự án" (chỉ quản trị) trên thanh đầu của dự án đang mở: chuyển việc, tệp trong kho, tin phòng dự án, nhật ký công việc và gói dịch vụ sang dự án chọn giữ lại, rồi xóa dự án đang mở.
 - Nhập từ Excel: đọc thêm sheet NhanSu, DuAn (tùy chọn) để tạo người, dự án còn thiếu; cột tùy chọn Trạng thái, Tiến độ %.
