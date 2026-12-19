@@ -176,7 +176,10 @@
     },
     tts: async function () { return makeTTS(); },
     dictation: async function () { return null; },   // iPhone: dùng nút mic của bàn phím
-    sample: async function () { return null; }       // bản độc lập không gọi được trợ lý Claude
+    sample: async function (a) {                      // trợ lý Claude: chỉ máy quản trị, bằng khóa anh dán trong Cài đặt (xem hp-extra.js)
+      for (var i = 0; i < 100 && !window.HPX; i++) await new Promise(function (r) { setTimeout(r, 100); });
+      return window.HPX ? window.HPX.sampleFor(a) : null;
+    }
   };
 
   window.claude = {

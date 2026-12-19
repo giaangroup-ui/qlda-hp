@@ -1,11 +1,13 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
-const VER = 'qlda-hp-v2';
+const VER = 'qlda-hp-v3';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
-const SHELL = ['', 'index.html', 'app-shim.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
+const SHELL = ['', 'index.html', 'app-shim.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  // không tự chuyển: app hiện "Có bản mới, chạm để cập nhật", người dùng chạm thì mới chuyển (tin nhắn kind:'skip')
+  e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)));
 });
+self.addEventListener('message', e => { if (e.data && e.data.kind === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k !== 'qlda-blob').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
@@ -38,7 +40,7 @@ self.addEventListener('fetch', e => {
   if (!u.pathname.startsWith(BASE)) return;
   const rel = u.pathname.slice(BASE.length);
   if (rel.startsWith('_blob/')) { e.respondWith(blobFromPage(decodeURIComponent(rel.slice(6)))); return; }
-  if (e.request.mode === 'navigate' || rel === 'index.html' || rel === 'app-shim.js' || rel === 'firebase-config.js') {
+  if (e.request.mode === 'navigate' || rel === 'index.html' || rel === 'app-shim.js' || rel === 'hp-extra.js' || rel === 'firebase-config.js') {
     // ưu tiên mạng để luôn có bản mới, mất mạng thì dùng bản đã lưu
     e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(VER).then(ca => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match(BASE + 'index.html'))));
     return;

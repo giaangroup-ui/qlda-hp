@@ -63,6 +63,33 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Cấu hình chung (vd. chấm công: tọa độ công ty, bán kính, giờ làm): cả đội đọc, chỉ quản trị ghi.
+    match /config/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // Khóa Claude và số lượt dùng AI: chỉ quản trị đọc và ghi. Nhân viên không bao giờ đọc được.
+    match /secret/{id} {
+      allow read, write: if isAdmin();
+    }
+
+    // Chấm công: mỗi người tự chấm của mình, mã tài liệu là <ngày>_<uid>_<vao|ra>, giờ do máy chủ ghi.
+    // Chỉ nhận khi khoảng cách app đo được nằm trong bán kính quản trị đặt. Nhân viên xem của mình, quản trị xem hết.
+    match /chamcong/{id} {
+      function ccOk(docId) {
+        let d = request.resource.data;
+        return isMember() && d.uid == request.auth.uid && d.ts == request.time
+          && d.loai in ['vao', 'ra'] && d.ngay is string && d.kc is number
+          && d.kc <= get(/databases/$(database)/documents/config/chamcong).data.banKinh
+          && docId == d.ngay + '_' + d.uid + '_' + d.loai;
+      }
+      allow read: if isAdmin() || (isMember() && resource.data.uid == request.auth.uid);
+      allow create: if ccOk(id);
+      allow update: if isAdmin() || (ccOk(id) && resource.data.uid == request.auth.uid && resource.data.loai == 'ra');
+      allow delete: if isAdmin();
+    }
+
     // Đang online và chuông gọi.
     match /presence/{u} {
       allow read: if isMember();
