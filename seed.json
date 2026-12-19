@@ -1,0 +1,40 @@
+{
+ "people": {
+  "gia-an": {
+   "ten": "Gia Ân",
+   "vaiTro": "Chủ trì",
+   "thuTu": 1
+  },
+  "ba-thuyen": {
+   "ten": "Bá Thuyên",
+   "vaiTro": "KTS",
+   "thuTu": 2
+  },
+  "trung-toan": {
+   "ten": "Trung Toàn",
+   "vaiTro": "KTS",
+   "thuTu": 3
+  },
+  "tuong-vi": {
+   "ten": "Tường Vi",
+   "vaiTro": "KTS",
+   "thuTu": 4
+  },
+  "chau-thi-thi": {
+   "ten": "Châu Thi Thi",
+   "vaiTro": "Chuyên viên",
+   "thuTu": 5
+  },
+  "le-hang": {
+   "ten": "Lê Hằng",
+   "vaiTro": "Chuyên viên",
+   "thuTu": 6
+  },
+  "tieu-phung": {
+   "ten": "Tiểu Phụng",
+   "vaiTro": "Chuyên viên",
+   "thuTu": 7
+  }
+ },
+ "projects": {}
+}

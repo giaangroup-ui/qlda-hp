@@ -1,0 +1,77 @@
+rules_version = '2';
+// QLDA Hợp Phát – luật bảo mật Firestore.
+// Quản trị: anh Gia Ân (giaangroup@gmail.com). Nhân viên: email có trong /members/{email}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function email() { return request.auth.token.email.lower(); }
+    function isAdmin() { return signedIn() && request.auth.token.email_verified == true && email() == 'giaangroup@gmail.com'; }
+    function isMember() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email()))); }
+    function onlyKeys(ks) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(ks); }
+
+    // Danh sách người được vào app: chỉ quản trị thêm/xóa; ai cũng xem được dòng của chính mình.
+    match /members/{e} {
+      allow read: if isAdmin() || (signedIn() && e == email());
+      allow write: if isAdmin();
+    }
+
+    // Dự án: cả đội xem và cập nhật tiến độ; chỉ quản trị tạo hoặc xóa.
+    match /projects/{id} {
+      allow read: if isMember();
+      allow update: if isMember();
+      allow create, delete: if isAdmin();
+    }
+
+    // Nhân sự: quản trị toàn quyền; nhân viên chỉ nhận tên còn trống hoặc sửa linh vật, Zalo của chính mình.
+    match /people/{id} {
+      allow read: if isMember();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isMember() && onlyKeys(['uid', 'linhVat', 'zalo', 'sua']) && (
+        (resource.data.get('uid', '') == '' && request.resource.data.uid == request.auth.uid) ||
+        (resource.data.get('uid', '') == request.auth.uid && request.resource.data.get('uid', '') == request.auth.uid)));
+    }
+
+    // Hộp việc và hộp thư riêng: inbox/<uid> của ai người đó xem; quản trị xem hết. inbox/cho chỉ quản trị.
+    match /inbox/{u}/{rest=**} {
+      allow read, write: if isAdmin() || (isMember() && u == request.auth.uid);
+    }
+
+    // Phòng chat và kho tài liệu: cả đội xem và gửi; sửa, xóa chỉ quản trị.
+    match /chat/{id} {
+      allow read, create: if isMember();
+      allow update, delete: if isAdmin();
+    }
+    match /kho/{id} {
+      allow read, create: if isMember();
+      allow update, delete: if isAdmin();
+    }
+
+    // Tệp đính kèm (lưu thành nhiều mảnh): cả đội xem; người gửi tạo; người gửi hoặc quản trị xóa.
+    match /files/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.owner == request.auth.uid;
+      allow delete: if isAdmin() || (isMember() && resource.data.owner == request.auth.uid);
+      match /c/{n} {
+        allow read: if isMember();
+        allow create, delete: if isAdmin() || (isMember() && get(/databases/$(database)/documents/files/$(id)).data.owner == request.auth.uid);
+      }
+    }
+
+    // Tin pháp luật mới: cả đội xem, chỉ quản trị (hoặc tác vụ của quản trị) ghi.
+    match /lawNews/{id} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    // Đang online và chuông gọi.
+    match /presence/{u} {
+      allow read: if isMember();
+      allow write: if isMember() && u == request.auth.uid;
+    }
+    match /rings/{id} {
+      allow read: if isMember();
+      allow create: if isMember() && request.resource.data.by == request.auth.uid;
+      allow delete: if isAdmin();
+    }
+  }
+}
