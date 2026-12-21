@@ -19,7 +19,11 @@ service cloud.firestore {
       allow create: if isAdmin() || (signedIn() && request.auth.token.email_verified == true && e == email() && notBlocked()
         && request.resource.data.keys().hasOnly(['email', 'uid', 'ten', 't', 'tuVao'])
         && request.resource.data.email == e && request.resource.data.uid == request.auth.uid);
-      allow update, delete: if isAdmin();
+      // Tự xin quyền quản lý (xinQL) hoặc tự thôi quyền (sep = false). Không ai tự bật sep = true được; chỉ quản trị duyệt.
+      allow update: if isAdmin() || (signedIn() && e == email() && notBlocked()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['xinQL', 'sep'])
+        && request.resource.data.get('sep', false) == false);
+      allow delete: if isAdmin();
     }
 
     // Danh sách chặn: chỉ quản trị ghi; người bị chặn đọc được dòng của mình để app báo rõ.
@@ -41,11 +45,17 @@ service cloud.firestore {
       // Người mới chưa có tên trong danh sách được tự tạo một tên gắn với chính mình (vai trò KTS hoặc Chuyên viên).
       allow create: if isAdmin() || (isMember() && request.resource.data.uid == request.auth.uid && request.resource.data.get('email', '') == email()
         && request.resource.data.keys().hasOnly(['ten', 'vaiTro', 'thuTu', 'uid', 'email', 'linhVat', 'tao', 'tuTao', 'chucDanh'])
-        && request.resource.data.vaiTro in ['KTS', 'Chuyên viên']);
+        && request.resource.data.vaiTro in ['KTS', 'Kỹ sư', 'Chuyên viên', 'Thực tập sinh']);
       allow delete: if isAdmin();
-      allow update: if isAdmin() || (isMember() && onlyKeys(['uid', 'email', 'linhVat', 'zalo', 'sua']) && (
-        (resource.data.get('uid', '') == '' && request.resource.data.uid == request.auth.uid && request.resource.data.get('email', '') in ['', email()]) ||
-        (resource.data.get('uid', '') == request.auth.uid && request.resource.data.get('uid', '') == request.auth.uid)));
+      // Nhận tên còn trống: chỉ gắn uid, email của chính mình (và linh vật, Zalo).
+      // Tên đã gắn với mình: được tự sửa tên hiển thị (2–60 ký tự), linh vật, Zalo; không đổi được uid sang người khác.
+      allow update: if isAdmin() || (isMember() && request.resource.data.get('email', '') in ['', email()] && (
+        (resource.data.get('uid', '') == '' && request.resource.data.uid == request.auth.uid
+          && onlyKeys(['uid', 'email', 'linhVat', 'zalo', 'sua'])) ||
+        (resource.data.get('uid', '') == request.auth.uid && request.resource.data.get('uid', '') == request.auth.uid
+          && onlyKeys(['uid', 'email', 'linhVat', 'zalo', 'sua', 'ten', 'vaiTro'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['vaiTro']) || request.resource.data.vaiTro in ['KTS', 'Kỹ sư', 'Chuyên viên', 'Thực tập sinh'])
+          && request.resource.data.ten is string && request.resource.data.ten.size() >= 2 && request.resource.data.ten.size() <= 60)));
     }
 
     // Hộp việc và hộp thư riêng: inbox/<uid> của ai người đó xem; quản trị xem hết. inbox/cho chỉ quản trị.
