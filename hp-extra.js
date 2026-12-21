@@ -205,21 +205,55 @@
   /* =====================================================================
      2) BÁO BẢN MỚI
      ===================================================================== */
+  // Tự cập nhật: có bản mới thì app tự tải lại khi người dùng không đang gõ dở.
+  // Đang gõ thì chờ rảnh (kiểm tra mỗi 15 giây) hoặc lúc mở lại app; vẫn có nút "chạm để cập nhật" nếu muốn làm ngay.
   function updBar(on) {
     var el = $('#hpx-upd');
     if (!on) { if (el) el.remove(); return; }
     if (el) return;
     el = document.createElement('button');
     el.id = 'hpx-upd'; el.type = 'button';
-    el.textContent = 'Có bản mới, chạm để cập nhật';
-    el.onclick = doUpdate;
+    el.textContent = 'Có bản mới, app sẽ tự cập nhật khi bạn gõ xong. Chạm để cập nhật ngay';
+    el.onclick = function () { doUpdate(true); };
     document.body.appendChild(el);
   }
-  async function doUpdate() {
-    var el = $('#hpx-upd'); if (el) el.textContent = 'Đang cập nhật…';
+  function isBusy() {
     try {
-      var reg = await navigator.serviceWorker.getRegistration();
-      if (reg) { await reg.update().catch(function () {}); if (reg.waiting) { reg.waiting.postMessage({ kind: 'skip' }); setTimeout(function () { location.reload(); }, 1500); return; } }
+      var a = document.activeElement;
+      if (a && a.isContentEditable && String(a.textContent || '').trim()) return true;
+      var els = document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=number], input[type=url]');
+      for (var k = 0; k < els.length; k++) {
+        var e = els[k];
+        if (e.offsetParent === null && e !== a) continue;
+        if (String(e.value || '') !== String(e.defaultValue || '')) return true;
+      }
+      if (window.HPX && HPX._busy && HPX._busy()) return true;
+      if (window.speechSynthesis && speechSynthesis.speaking) return true;
+    } catch (e) {}
+    return false;
+  }
+  var PEND = false, RELOADING = false, PT = null;
+  function wantUpdate(v) {
+    if (v) UPD.nv = v;
+    PEND = true;
+    tryApply();
+    if (!PT) PT = setInterval(tryApply, 15000);
+  }
+  function tryApply() {
+    if (!PEND || RELOADING) return;
+    if (document.visibilityState === 'visible' && isBusy()) { updBar(true); return; }
+    doUpdate(false);
+  }
+  async function doUpdate(manual) {
+    if (RELOADING) return;
+    var last = +(sessionStorage.getItem('hpx-upd-t') || 0);
+    if (!manual && Date.now() - last < 60000) return;   // không tải lại liên tục
+    RELOADING = true;
+    var el = $('#hpx-upd'); if (el) el.textContent = 'Đang cập nhật…';
+    try { sessionStorage.setItem('hpx-upd-t', String(Date.now())); sessionStorage.setItem('hpx-upd-v', UPD.nv || ''); } catch (e) {}
+    try {
+      var reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      if (reg) { await reg.update().catch(function () {}); if (reg.waiting) { reg.waiting.postMessage({ kind: 'skip' }); setTimeout(function () { location.reload(); }, 1200); return; } }
     } catch (e) {}
     location.reload();
   }
@@ -228,24 +262,31 @@
       var r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
       var v = (await r.json()).v;
       if (UPD.v == null) { UPD.v = v; if (manual) toast('App đang ở bản mới nhất (' + v + ').'); return; }
-      if (v !== UPD.v) { updBar(true); return; }
+      if (v !== UPD.v) { wantUpdate(v); return; }
       if (manual) toast('App đang ở bản mới nhất (' + v + ').');
     } catch (e) { if (manual) toast('Chưa kiểm tra được bản mới, anh kiểm tra mạng.'); }
     try { var reg = await navigator.serviceWorker.getRegistration(); if (reg) reg.update().catch(function () {}); } catch (e) {}
   }
+  function doneNote() {
+    var v = ''; try { v = sessionStorage.getItem('hpx-upd-v') || ''; sessionStorage.removeItem('hpx-upd-v'); } catch (e) {}
+    if (!v) return;
+    var n = 0, t = setInterval(function () { var h = hp(); if ((h && h.toast) || ++n > 40) { clearInterval(t); if (h && h.toast) h.toast('Đã cập nhật app lên bản ' + v, false); } }, 500);
+  }
   function swWatch() {
+    doneNote();
     checkVersion(false);
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkVersion(false); });
-    setInterval(function () { checkVersion(false); }, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { if (PEND) tryApply(); else checkVersion(false); } else if (PEND && !isBusy()) doUpdate(false); });
+    addEventListener('focus', function () { if (!PEND) checkVersion(false); });
+    setInterval(function () { checkVersion(false); }, 5 * 60 * 1000);
     if (!('serviceWorker' in navigator)) return;
-    var hadCtl = !!navigator.serviceWorker.controller, reloading = false;
-    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtl && !reloading) { reloading = true; location.reload(); } });
+    var hadCtl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (hadCtl) wantUpdate(); });
     navigator.serviceWorker.getRegistration().then(function (reg) {
       if (!reg) return;
-      if (reg.waiting && navigator.serviceWorker.controller) updBar(true);
+      if (reg.waiting && navigator.serviceWorker.controller) wantUpdate();
       reg.addEventListener('updatefound', function () {
         var w = reg.installing; if (!w) return;
-        w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) updBar(true); });
+        w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) wantUpdate(); });
       });
     }).catch(function () {});
   }
@@ -756,7 +797,7 @@
   var SETINFO = { used: null, mine: null, team: null };
   function setHtml() {
     if (!A) return '';
-    var ver = '<section><h3>Cập nhật app</h3><p class="mut sm" style="margin:0 0 8px">Khi có bản mới, app hiện dòng "Có bản mới, chạm để cập nhật" ở cuối màn hình. Bản hiện tại: ' + esc(UPD.v || 'chưa rõ') + '.</p><div class="seg"><button data-hpx="upd-check">Kiểm tra bản mới</button></div></section>';
+    var ver = '<section><h3>Cập nhật app</h3><p class="mut sm" style="margin:0 0 8px">App tự cập nhật khi có bản mới: tự tải lại lúc bạn không gõ dở, rồi báo "Đã cập nhật". Bản hiện tại: ' + esc(UPD.v || 'chưa rõ') + '.</p><div class="seg"><button data-hpx="upd-check">Kiểm tra bản mới</button></div></section>';
     var lim1 = (AIC && +AIC.moiNguoi) || AI_DEF.moiNguoi, limT = (AIC && +AIC.caDoi) || AI_DEF.caDoi;
     if (SETINFO.mine == null && tramOn()) aiUse(A.user.uid + '_' + aiNgay()).then(function (n) { if (n == null) return; SETINFO.mine = n; var m = $('#hpx-mine'); if (m) m.textContent = n; });
     if (!A.admin) return '<section><h3>Trợ lý AI</h3><p class="mut sm" style="margin:0">' + (tramOn()
