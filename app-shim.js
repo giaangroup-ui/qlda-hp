@@ -55,7 +55,7 @@
       fb.auth.onAuthStateChanged(async function (u) {
         if (!u) { showLogin(); return; }
         var email = String(u.email || '').toLowerCase(), admin = email === ADMIN && u.emailVerified;
-        var ok = admin, boss = admin;
+        var ok = admin, boss = admin, lv = admin ? 4 : 1;
         var why = '';
         if (!ok) {
           // Ai có link và đăng nhập Google là vào được: lần đầu app tự ghi tên vào danh sách đội. Người bị quản trị chặn thì không vào được.
@@ -65,7 +65,7 @@
             else {
               var md = await fb.db.collection('members').doc(email).get();
               if (!md.exists) { await fb.db.collection('members').doc(email).set({ email: email, uid: u.uid, ten: String(u.displayName || '').slice(0, 80), t: Date.now(), tuVao: true }); md = await fb.db.collection('members').doc(email).get(); }
-              ok = md.exists; boss = ok && !!(md.data() || {}).sep;
+              ok = md.exists; var mdd = md.data() || {}; lv = !ok ? 0 : mdd.cap === 'qt' ? 3 : (mdd.cap === 'gs' || mdd.sep) ? 2 : 1; boss = ok && lv >= 2;
             }
           } catch (e) { ok = false; why = why || 'err'; }
         }
@@ -80,7 +80,7 @@
         }
         var el2 = document.getElementById('fb-login'); if (el2) el2.remove();
         if (admin) seedIfEmpty(fb.db).catch(function () {});
-        resolve({ fb: fb, user: u, admin: admin, boss: boss, email: email, name: String(u.displayName || '') });
+        resolve({ fb: fb, user: u, admin: admin, boss: boss, lv: lv, email: email, name: String(u.displayName || '') });
       });
     });
   });
@@ -152,7 +152,7 @@
   /* ---------- các khả năng ---------- */
   var caps = {
     db: async function (a) { return a.fb.db; },
-    user: async function (a) { return { isOwner: async function () { return a.admin; }, isBoss: async function () { return a.boss; }, id: async function () { return a.user.uid; }, email: a.email, name: a.name }; },
+    user: async function (a) { return { isOwner: async function () { return a.admin; }, isBoss: async function () { return a.boss; }, level: async function () { return a.lv || 1; }, id: async function () { return a.user.uid; }, email: a.email, name: a.name }; },
     assets: async function (a) {
       var db = a.fb.db;
       return {

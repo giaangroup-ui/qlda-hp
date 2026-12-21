@@ -9,7 +9,14 @@ service cloud.firestore {
     function notBlocked() { return !exists(/databases/$(database)/documents/blocked/$(email())); }
     function isMember() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email())) && notBlocked()); }
     // Sếp: quản trị, hoặc người được anh bật quyền sếp (members/{email}.sep == true).
-    function isBoss() { return isAdmin() || (signedIn() && exists(/databases/$(database)/documents/members/$(email())) && notBlocked() && get(/databases/$(database)/documents/members/$(email())).data.get('sep', false) == true); }
+    // Cấp quyền: 4 quản trị chính (anh Gia Ân), 3 Quản trị (giao việc cho cấp dưới, theo dõi toàn app),
+    // 2 Giám sát (xem, theo dõi, duyệt mọi dự án), 1 Thành viên. Chỉ quản trị chính cấp quyền.
+    function memD() { return get(/databases/$(database)/documents/members/$(email())).data; }
+    function lv() { return isAdmin() ? 4 : (!isMember() ? 0 : (memD().get('cap', '') == 'qt' ? 3 : ((memD().get('cap', '') == 'gs' || memD().get('sep', false) == true) ? 2 : 1))); }
+    function isBoss() { return lv() >= 2; }
+    // Cấp của người nhận việc, theo uid (caps/{uid} do quản trị chính ghi). Chưa có thì là Thành viên.
+    function rankOf(u) { return exists(/databases/$(database)/documents/caps/$(u)) ? get(/databases/$(database)/documents/caps/$(u)).data.get('r', 1) : 1; }
+    function canGive(u) { return u == 'cho' || rankOf(u) < lv(); }
     function onlyKeys(ks) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(ks); }
 
     // Danh sách đội: ai đăng nhập Google (email đã xác minh, không bị chặn) tự ghi đúng dòng của mình lần đầu, không tự bật quyền sếp.
@@ -21,9 +28,16 @@ service cloud.firestore {
         && request.resource.data.email == e && request.resource.data.uid == request.auth.uid);
       // Tự xin quyền quản lý (xinQL) hoặc tự thôi quyền (sep = false). Không ai tự bật sep = true được; chỉ quản trị duyệt.
       allow update: if isAdmin() || (signedIn() && e == email() && notBlocked()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['xinQL', 'sep'])
-        && request.resource.data.get('sep', false) == false);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['xinQL', 'xinCap', 'sep', 'cap'])
+        && request.resource.data.get('sep', false) == false && request.resource.data.get('cap', '') == ''
+        && request.resource.data.get('xinCap', '') in ['', 'gs', 'qt']);
       allow delete: if isAdmin();
+    }
+
+    // Bảng cấp theo uid để biết ai ở cấp nào: cả đội đọc, chỉ quản trị chính ghi.
+    match /caps/{u} {
+      allow read: if isMember();
+      allow write: if isAdmin();
     }
 
     // Danh sách chặn: chỉ quản trị ghi; người bị chặn đọc được dòng của mình để app báo rõ.
@@ -63,8 +77,11 @@ service cloud.firestore {
       allow read, write: if isAdmin() || (isMember() && u == request.auth.uid);
     }
     // Sếp giao việc cho người khác và xem việc của cả đội (không đọc hộp thư riêng).
+    // Giám sát xem và cập nhật việc của cấp dưới; chỉ Quản trị trở lên giao việc mới, và chỉ cho người dưới cấp mình.
     match /inbox/{u}/tasks/{id} {
-      allow read, create, update: if isBoss();
+      allow read: if isBoss();
+      allow update: if isBoss() && canGive(u);
+      allow create: if lv() >= 3 && canGive(u);
     }
 
     // Nhật ký công việc: mỗi người tự ghi của mình; chính người đó và các sếp xem được; nhân viên khác không xem được.
