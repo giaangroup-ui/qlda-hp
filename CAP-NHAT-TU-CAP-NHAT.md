@@ -10,3 +10,9 @@ Lưu ý: máy đang chạy bản cũ (trước 2026-12-21.2) vẫn cần một l
 
 ## Tệp đổi
 hp-extra.js, sw.js, version.json (2026-12-21.2). Không đổi luật Firestore so với 2026-12-21.1.
+
+# Bản 2026-12-21.3 — Kiến Vàng đi khắp màn hình
+- Kiến Vàng (nút gọi trợ lý) bò, bay đi tuần khắp màn hình, kể cả thanh bên và đầu trang; chỉ dừng ở chỗ trống, không đứng che nút bấm, ô lịch, thẻ dự án. Ghé việc trễ hạn thì nhắc rồi tự đi tiếp. Chạm vào vẫn mở trợ lý; người dùng chạm gần thì Kiến Vàng né.
+- Đi tuần cho quản trị và người có quyền Quản lý (những người thấy nút Kiến Vàng).
+- Trước đây máy bật "giảm hiệu ứng" (Windows tắt hiệu ứng động) làm Kiến Vàng và con bọ ở ô logo đứng yên. Nay chỉ dừng khi chọn trong app: Cài đặt › Chuyển động › Giảm chuyển động, hoặc nút "Cho Kiến Vàng nghỉ". Cờ "nghỉ" cũ được bỏ một lần để Kiến Vàng đi lại.
+- Tệp đổi: index.html, version.json (2026-12-21.3), sw.js (qlda-hp-v11). Luật Firestore như 2026-12-21.1.

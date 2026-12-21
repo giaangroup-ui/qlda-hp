@@ -249,7 +249,7 @@ table.ft{width:100%;border-collapse:collapse;font-size:14.5px}
 .wz ul{padding:0;margin:10px 0}
 .wz input[type=checkbox]{width:22px;height:22px;accent-color:var(--g2);margin-top:2px}
 .wz small{display:block;color:var(--mut);font-size:13.5px}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+html.calm *{transition:none!important}
 .fab{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));z-index:35;width:74px;height:74px;border-radius:50%;border:3px solid #fff;background:var(--neon);box-shadow:0 10px 26px rgba(0,40,30,.35);padding:0;display:grid;place-items:center}
 .fab .cr{width:52px;height:52px}
 .fab em{position:absolute;right:80px;bottom:20px;background:var(--g);color:#fff;font-size:13px;font-style:normal;padding:5px 11px;border-radius:999px;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.2)}
@@ -479,7 +479,7 @@ nav.tabs a{position:relative}
 .glog li .cr{width:36px;height:36px;flex:none}
 .glog li b{display:block;font-size:13px;color:var(--mut)}
 .glog li.now{background:var(--lime);color:var(--g);border-radius:10px;padding:4px 6px}
-@media(prefers-reduced-motion:reduce){.ring .cr,.ag img.cr,.gw i,.gf i,.ff,.pt,.sp,.mist,.ray,img.cr,#mybug img.cr{animation:none!important}.ag{transition:none!important}}
+html.calm .ring .cr,html.calm .ag img.cr,html.calm .gw i,html.calm .gf i,html.calm .ff,html.calm .pt,html.calm .sp,html.calm .mist,html.calm .ray,html.calm img.cr,html.calm #mybug img.cr{animation:none!important}html.calm .ag{transition:none!important}
 
 input.sl{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;border:0;padding:0;margin:0;cursor:pointer;touch-action:pan-y}
 input.sl::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(to right,var(--g2) var(--v,0%),var(--ln) var(--v,0%))}
@@ -669,7 +669,7 @@ html.calm *,html.calm *::before,html.calm *::after{animation:none!important;tran
 .fab.kvw.edgeR .kvsay{left:auto;right:0;transform:none}.fab.kvw.edgeR .kvsay::after{left:auto;right:22px}
 .fab.kvw.low .kvsay{bottom:auto;top:76px}.fab.kvw.low .kvsay::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:#fff}
 .kvrest{margin-left:auto;margin-right:8px;min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font-size:13px}
-@media(prefers-reduced-motion:reduce){.fab.kvw *{animation:none!important}}
+html.calm .fab.kvw *{animation:none!important}
 
 .scr{position:relative}
 .mcset{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:22px 0 0;font-size:13.5px;color:#cfe6dc}
@@ -1452,12 +1452,11 @@ function mbThoughts(){const v=location.hash.slice(1)||'dieu-hanh';const W=mbWho(
  if(T.length)c.push(S.owner?`Cả đội còn ${T.length} việc đang mở`:`${W.X} còn ${T.length} việc đang mở`);
  const P={lich:'Xem lịch tuần này nhé',chat:'Có ai nhắn gì không ta?',vuon:'Ra vườn hóng chuyện nào','du-an':'Dự án nào cần đẩy nhanh?','tien-do':'Gói nào đang chậm nhỉ?','nhan-su':'Ghé thăm cả đội nè','dieu-hanh':'Bảng tin hôm nay đây','tro-ly':'Soạn báo cáo tuần chưa ta?'};if(P[v])c.push(P[v]);
  return c}
-function mbInit(){const el=$('#mybug');if(!el)return;const W=mbWho();const cr=W.pid?crOf(W.pid):'kien',k=crKey(cr);
+function mbInit(){const el=$('#mybug');if(!el)return;const W=mbWho();if(!W.pid&&(S.owner||S.boss)){el.hidden=true;return}const cr=W.pid?crOf(W.pid):'kien',k=crKey(cr);
  if(el.dataset.k!==k){el.dataset.k=k;el.querySelector('.bd').innerHTML=crit(cr,'cr');el.classList.toggle('fly',GFLY.has(k))}
  el.hidden=false;if(MB.on)return;MB.on=true;
  el.addEventListener('click',e=>{if(e.target.closest('img'))mbThink(true)});
  setTimeout(()=>mbThink(true),600);MB.th=setInterval(()=>mbThink(true),9000);
- if(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){el.style.transform='translateX(6px)';return}
  MB.t=setTimeout(mbWalk,2500)}
 function mbLane(){const w=($('#hlane')?.clientWidth)||320;return [4,Math.max(40,w-56)]}
 function mbFit(){const el=$('#mybug'),t=el?.querySelector('.th');if(!t)return;const [a,b]=mbLane(),w=b+56;el.classList.toggle('r',MB.x>(a+b)/2);t.style.maxWidth=Math.max(120,Math.min(300,el.classList.contains('r')?MB.x-10:w-MB.x-66))+'px'}
@@ -1546,8 +1545,12 @@ async function mcPlay(){if(MC.on){mcStop();return}const L=mcScript();MC.on=true;
 
 /* ---------- Kiến Vàng đi tuần ---------- */
 const KV={x:0,y:0,tx:0,ty:0,mode:'idle',raf:0,t:null,rest:false,last:0,init:false,speed:60,onArrive:null};
+try{if(!localStorage.getItem('hp-kvrest-v2')){localStorage.removeItem('hp-kvrest');localStorage.setItem('hp-kvrest-v2','1')}}catch(e){}
 const kvRest=()=>{try{return localStorage.getItem('hp-kvrest')==='1'}catch(e){return false}};
-function kvBounds(){const W=innerWidth,H=innerHeight,desk=W>=960;const top=Math.max(70,($('header.top')?.getBoundingClientRect().bottom||70)+4);const bot=H-(desk?84:150);return {x0:desk?230:6,x1:W-80,y0:Math.min(top,bot-10),y1:bot}}
+// Kiến Vàng đi khắp màn hình (cả thanh bên, đầu trang); chỉ dừng ở chỗ trống, không đứng che nút bấm
+function kvBounds(){const W=innerWidth,H=innerHeight,desk=W>=960;return {x0:6,x1:Math.max(6,W-80),y0:8,y1:Math.max(8,H-(desk?84:96))}}
+function kvFree(x,y){const el=$('#fab');if(!el||!document.elementFromPoint)return true;const pe=el.style.pointerEvents;el.style.pointerEvents='none';let ok=true;try{for(const [dx,dy] of [[36,36],[12,14],[60,14],[12,62],[60,62]]){const e=document.elementFromPoint(x+dx,y+dy);if(e&&e.closest&&e.closest('button,a,input,select,textarea,label,summary,[role=button],[role=tab],[data-open],[data-cald],[data-person],[data-claim],.prow,.stn,iframe,video')){ok=false;break}}}catch(_){}el.style.pointerEvents=pe;return ok}
+function kvPick(b){for(let i=0;i<14;i++){const x=b.x0+Math.random()*(b.x1-b.x0),y=b.y0+Math.random()*(b.y1-b.y0);if(kvFree(x,y))return [x,y]}return [b.x1-6,b.y1]}
 function kvSet(){const el=$('#fab');el.style.setProperty('--kx',KV.x.toFixed(1)+'px');el.style.setProperty('--ky',KV.y.toFixed(1)+'px');const b=kvBounds();el.classList.toggle('edgeL',KV.x<b.x0+90);el.classList.toggle('edgeR',KV.x>innerWidth-170);el.classList.toggle('low',KV.y<150)}
 function kvPark(){const b=kvBounds();KV.x=b.x1-6;KV.y=b.y1;kvSet()}
 function kvGo(x,y,fly,cb){const b=kvBounds();KV.tx=Math.max(b.x0,Math.min(b.x1,x));KV.ty=Math.max(b.y0,Math.min(b.y1,y));const d=Math.hypot(KV.tx-KV.x,KV.ty-KV.y);
@@ -1565,12 +1568,12 @@ function kvSpots(){const out=[];const vis=e=>{if(!e||!e.offsetParent&&getCompute
  return out}
 const KVIDLE=['Kiến Vàng đi tuần đây ạ','Anh cần giao việc thì chạm vào em nha','Cả đội đang làm việc chăm chỉ','Để em xem có việc nào trễ không','Hôm nay mình đẩy nhanh dự án nào ạ?'];
 function kvNext(){clearTimeout(KV.t);if(KV.rest)return;KV.t=setTimeout(kvWander,2500+Math.random()*4500)}
-function kvWander(){if(KV.rest||document.hidden||!S.owner||!$('#stage').hidden){kvNext();return}const b=kvBounds();const sp=Math.random()<.45?kvSpots():[];
- if(sp.length){const s=sp[Math.floor(Math.random()*sp.length)];const right=s.r.right+8+72<innerWidth;const x=right?s.r.right+6:s.r.left-78;const y=s.above?s.r.top-80:s.r.top+s.r.height/2-40;kvGo(x,y,false,()=>kvSay(s.t,5000));return}
- const x=b.x0+Math.random()*(b.x1-b.x0),y=b.y0+Math.random()*(b.y1-b.y0);kvGo(x,y,Math.random()<.35,()=>{if(Math.random()<.4)kvSay(KVIDLE[Math.floor(Math.random()*KVIDLE.length)],3500)})}
-function kvFlee(cx,cy){if(KV.rest||!S.owner)return;const cxk=KV.x+36,cyk=KV.y+36;if(Math.hypot(cx-cxk,cy-cyk)>110)return;const b=kvBounds();
+function kvWander(){if(KV.rest||document.hidden||!(S.owner||S.boss)||!$('#stage').hidden){kvNext();return}const b=kvBounds();const sp=Math.random()<.45?kvSpots():[];
+ if(sp.length){const s=sp[Math.floor(Math.random()*sp.length)];const right=s.r.right+8+72<innerWidth;const x=right?s.r.right+6:s.r.left-78;const y=s.above?s.r.top-80:s.r.top+s.r.height/2-40;kvGo(x,y,false,()=>{kvSay(s.t,5000);if(!kvFree(KV.x,KV.y)){clearTimeout(KV.t);KV.t=setTimeout(kvWander,5500)}});return}
+ const [x,y]=kvPick(b);kvGo(x,y,Math.random()<.35,()=>{if(Math.random()<.4)kvSay(KVIDLE[Math.floor(Math.random()*KVIDLE.length)],3500)})}
+function kvFlee(cx,cy){if(KV.rest||!(S.owner||S.boss))return;const cxk=KV.x+36,cyk=KV.y+36;if(Math.hypot(cx-cxk,cy-cyk)>110)return;const b=kvBounds();
  let nx=KV.x+(cxk-cx>=0?1:-1)*(160+Math.random()*80),ny=KV.y+(cyk-cy>=0?1:-1)*(90+Math.random()*60);if(nx<b.x0||nx>b.x1)nx=KV.x-(nx-KV.x);if(ny<b.y0||ny>b.y1)ny=KV.y-(ny-KV.y);kvGo(nx,ny,true)}
-function kvApplyRest(){KV.rest=kvRest()||PREF('calm','0')==='1'||!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;const bt=$('#kv-rest');if(bt)bt.textContent=kvRest()?'Cho Kiến Vàng đi tuần':'Cho Kiến Vàng nghỉ';
+function kvApplyRest(){KV.rest=kvRest()||PREF('calm','0')==='1';const bt=$('#kv-rest');if(bt)bt.textContent=kvRest()?'Cho Kiến Vàng đi tuần':'Cho Kiến Vàng nghỉ';
  if(KV.rest){clearTimeout(KV.t);if(KV.raf){cancelAnimationFrame(KV.raf);KV.raf=0}$('#fab').classList.remove('fly','walk');kvGo(kvBounds().x1-6,kvBounds().y1,false)}else kvNext()}
 function kvInit(){if(KV.init)return;KV.init=true;kvPark();KV.tx=KV.x;KV.ty=KV.y;kvApplyRest();
  document.addEventListener('pointerdown',e=>{const t=e.target;if(!t||!t.closest||t.closest('#fab')||t.closest('#stage'))return;kvFlee(e.clientX,e.clientY)},{passive:true});
