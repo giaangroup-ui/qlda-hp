@@ -132,6 +132,42 @@
   }
 
   /* ---------- giọng đọc dùng giọng tiếng Việt của máy ---------- */
+  // Nói để nhập chữ: Web Speech API, tiếng Việt. Trả null nếu trình duyệt không có.
+  function makeDictation() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    var rec = null, fin = [], par = [], st = [], on = false;
+    function emit(L, v) { L.forEach(function (f) { try { f(v); } catch (e) {} }); }
+    function setOn(v) { on = v; emit(st, { state: v ? 'listening' : 'idle' }); }
+    return {
+      onFinal: function (f) { fin.push(f); }, onPartial: function (f) { par.push(f); }, onState: function (f) { st.push(f); },
+      start: function () {
+        return new Promise(function (res, rej) {
+          try { if (rec) try { rec.abort(); } catch (e) {} } catch (e) {}
+          rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+          var ok = false;
+          rec.onstart = function () { ok = true; setOn(true); res(); };
+          rec.onresult = function (ev) {
+            var inter = '';
+            for (var i = ev.resultIndex; i < ev.results.length; i++) {
+              var r = ev.results[i], t = (r[0] && r[0].transcript || '').trim();
+              if (!t) continue;
+              if (r.isFinal) emit(fin, { text: t }); else inter += (inter ? ' ' : '') + t;
+            }
+            if (inter) emit(par, { text: inter });
+          };
+          rec.onerror = function (e) {
+            var code = e && (e.error === 'not-allowed' || e.error === 'service-not-allowed') ? 'not_granted' : (e && e.error) || 'error';
+            if (!ok) { var x = new Error(code); x.code = code; rej(x); }
+            if (code === 'not_granted') setOn(false);
+          };
+          rec.onend = function () { rec = null; setOn(false); if (!ok) { var x = new Error('ended'); x.code = 'ended'; rej(x); } };
+          try { rec.start(); } catch (e) { var x = new Error('start'); x.code = 'start'; rej(x); }
+        });
+      },
+      stop: function () { try { if (rec) rec.stop(); } catch (e) {} return Promise.resolve(); }
+    };
+  }
   function makeTTS() {
     var sy = window.speechSynthesis; if (!sy || !window.SpeechSynthesisUtterance) return null;
     var lineCb = null, PITCH = { rounded: 1.12, airy: 1.3, glassy: 1.02, buttery: 0.86 };
@@ -192,7 +228,7 @@
       };
     },
     tts: async function () { return makeTTS(); },
-    dictation: async function () { return null; },   // iPhone: dùng nút mic của bàn phím
+    dictation: async function () { return makeDictation(); },   // nhận giọng tiếng Việt của trình duyệt (Safari dùng bộ nhận giọng của Apple); không có thì dùng mic bàn phím
     sample: async function (a) {                      // trợ lý Claude: chỉ máy quản trị, bằng khóa anh dán trong Cài đặt (xem hp-extra.js)
       for (var i = 0; i < 100 && !window.HPX; i++) await new Promise(function (r) { setTimeout(r, 100); });
       return window.HPX ? window.HPX.sampleFor(a) : null;

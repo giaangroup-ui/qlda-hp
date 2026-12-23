@@ -397,7 +397,7 @@ nav.tabs a{position:relative}
 .ricon.on::after,.onl::after{content:"";position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#2fa36b;border:2px solid var(--pan)}
 .onl{position:relative;display:inline-block}
 .thr{display:flex;flex-direction:column;min-width:0}
-.thr-h{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--ln)}.bmw{display:grid;gap:10px}.bm{border:1px solid var(--ln);border-radius:14px;padding:10px 12px;background:var(--card,#fff)}.bmh{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.bmr{display:grid;grid-template-columns:minmax(96px,150px) 1fr minmax(90px,140px) 28px;gap:8px;align-items:center;padding:4px 0}.bmr .slr{display:flex;align-items:center;gap:6px}.bmr .slr input{flex:1}.bmr output{min-width:40px;text-align:right;font-size:13px}.bmr select{font-size:13px;min-width:0}.bmn{font-size:14px}.bmadd{margin-top:6px;font-size:13px}.bmd{margin:8px 0}.bmd summary{cursor:pointer;font-weight:600;padding:4px 0}@media(max-width:560px){.bmr{grid-template-columns:1fr 28px}.bmr .slr{grid-column:1/2}.bmr select{grid-column:1/2}.bmr .rm{grid-row:1;grid-column:2}}.thr-h [data-rtg]{margin-left:auto;flex:none}.rtg{padding:10px 14px;border-bottom:1px solid var(--ln);background:var(--pan,#f6f8f7)}.rtg .tgc small{font-size:12px}.rtg select{max-width:220px}
+.thr-h{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--ln)}.bmw{display:grid;gap:10px}.bm{border:1px solid var(--ln);border-radius:14px;padding:10px 12px;background:var(--pan);color:var(--ink)}.bm b,.bmn,.bmr output{color:var(--ink)}.bmh .mut{color:var(--mut)}.bmr output{font-weight:600}.bmh{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.bmr{display:grid;grid-template-columns:minmax(96px,150px) 1fr minmax(90px,140px) 28px;gap:8px;align-items:center;padding:4px 0}.bmr .slr{display:flex;align-items:center;gap:6px}.bmr .slr input{flex:1}.bmr output{min-width:40px;text-align:right;font-size:13px}.bmr select{font-size:13px;min-width:0}.bmn{font-size:14px}.bmadd{margin-top:6px;font-size:13px}.bmd{margin:8px 0}.bmd summary{cursor:pointer;font-weight:600;padding:4px 0}@media(max-width:560px){.bmr{grid-template-columns:1fr 40px;row-gap:6px;padding:8px 0;border-top:1px solid var(--ln)}.bmr:first-of-type{border-top:0}.bmn{grid-column:1;grid-row:1;font-weight:600}.bmr .rm{grid-column:2;grid-row:1;justify-self:end}.bmr .slr{grid-column:1/3;grid-row:2}.bmr select{grid-column:1/3;grid-row:3}}.thr-h [data-rtg]{margin-left:auto;flex:none}.rtg{padding:10px 14px;border-bottom:1px solid var(--ln);background:var(--pan,#f6f8f7)}.rtg .tgc small{font-size:12px}.rtg select{max-width:220px}
 .thr-h b{flex:1;font:600 16px "Inter Tight",sans-serif}
 .thr-h .back{display:none}
 .msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;max-height:calc(min(72vh,720px) - 140px)}
@@ -605,6 +605,7 @@ main{padding-bottom:84px}
 .setd .who{display:flex;align-items:center;gap:10px;margin:0 0 10px}.setd .who img.cr{width:56px;height:56px}
 .ag .agb{display:block;width:100%;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ag .agb:focus-visible{outline:3px solid var(--neon);outline-offset:2px;border-radius:12px}
+.ag.pin{width:var(--w)}.ag.pin .agb{height:100%;border-radius:45%}.ag.pin.talk{width:var(--w)}.ag.pin.talk .agb{box-shadow:0 0 0 3px var(--neon),0 0 22px 6px rgba(200,241,105,.55);background:rgba(200,241,105,.14);animation:pinGlow 1.2s ease-in-out infinite alternate}.ag.pin .agb:hover{background:rgba(255,255,255,.12)}@keyframes pinGlow{to{box-shadow:0 0 0 3px var(--neon),0 0 30px 10px rgba(200,241,105,.75)}}html.calm .ag.pin .agb{animation:none!important}
 html.calm *,html.calm *::before,html.calm *::after{animation:none!important;transition:none!important}
 .ppg{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
 .ppg li{background:var(--pan);border:1px solid var(--ln);border-radius:12px;padding:8px 10px;font-size:14px}
@@ -1409,7 +1410,7 @@ function rStage(){const b=$('#st-body');const L=ST2.list;
  if(ST2.phase==='ask'){const vu=ST2.mode==='vuon';const chips=vu?KV_CHIPS.filter(c=>c[1].startsWith('vuon:')):S.giao?[...KV_CHIPS,['Kể chuyện vui','Kể chuyện vui đi em']]:KV_CHAT_CHIPS;const C=(ST2.chat||[]).slice(0,-1).slice(-8);
  if(C.length)h=`<div class="kvc">${C.map(m=>`<p class="${m.who==='me'?'u':'k'}">${esc(m.t)}</p>`).join('')}</div>`+h;
  h+=`<div class="say">${DIC?`<button class="mic${dicOn?' on':''}" id="st-mic" aria-label="${dicOn?'Dừng nghe':'Nói với Kiến Vàng'}"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<textarea id="st-in" placeholder="${vu?'Chủ đề cho cả vườn bàn':S.giao?'Nói chuyện hoặc giao việc, ví dụ: hôm nay có việc gì? Giao Thi Thi hoàn thiện hồ sơ PCCC trước thứ sáu':'Nói chuyện với Kiến Vàng, ví dụ: hôm nay em có việc gì? Kể chuyện vui đi'}"></textarea></div>
- <p class="st-hint">${DIC?'Bấm nút mic để nói, bấm lần nữa để dừng.':'Trên iPhone, anh chạm vào ô chữ rồi bấm biểu tượng mic trên bàn phím để nói.'}</p>
+ <p class="st-hint">${DIC?'Bấm nút mic rồi nói tự nhiên, nói xong ngừng một chút là em tự gửi. Bấm lần nữa để dừng.':'Trên iPhone, anh chạm vào ô chữ rồi bấm biểu tượng mic trên bàn phím để nói.'}</p>
  <div class="kvchips">${chips.map(c=>`<button data-kv="${esc(c[1])}">${esc(c[0])}</button>`).join('')}</div>
  ${vu&&GV.lines.length?`<div class="kvchips"><button data-kvv="replay">Nghe lại cuộc bàn</button><button data-kvv="stop">Dừng đọc</button></div>`:''}
  <div class="st-act"><button class="btn neon" id="st-go">${vu?'Cả vườn bàn ngay':'Gửi cho Kiến Vàng'}</button>${vu||!S.giao?'':'<button class="btn line" id="st-manual" style="color:#fff;border-color:rgba(230,245,200,.45)">Giao thủ công</button>'}</div>`}
@@ -1541,9 +1542,16 @@ function gardenScene(){const R=(i,m)=>((i*9301+49297)%233280)/233280*m;
  const SP=[[50,63],[58,66],[66,64],[47,74],[42,86],[38,93],[62,60],[71,66],[55,70],[44,80]];
  fx+=SP.map((p,i)=>`<b class="sp" style="left:${p[0]}%;top:${p[1]}%;--d:-${R(i+31,2.6).toFixed(2)}s"></b>`).join('');
  return `<img class="gbg" src="vuon.webp" alt="Khu vườn hoa có thác nước, suối, cây cầu và nhà nấm" decoding="async" draggable="false"><div class="ray"></div><div class="gw" style="clip-path:${stream};-webkit-clip-path:${stream}"><i></i><i></i></div><div class="gf" style="clip-path:${f1};-webkit-clip-path:${f1}"><i></i></div><div class="gf" style="clip-path:${f2};-webkit-clip-path:${f2}"><i></i></div><div class="mist" style="left:62%;top:40%"></div><div class="mist" style="left:57%;top:58.5%;width:9%"></div>${fx}`}
-function agents(){const pp=people().slice(0,12);let gi=0,fi=0;
- return [{id:'kien',ten:'Kiến Vàng',cr:'kien',x:47,y:98.5,fly:false},...pp.map(u=>{const cr=crOf(u.id),fly=GFLY.has(crKey(cr)),p=fly?GFL[fi++%GFL.length]:GG[gi++%GG.length];return {id:u.id,ten:nameTag(u.id),cr,x:p[0],y:p[1],fly}})]}
-function gBub(cur){return (cur?`<div class="gbub" role="status">${crit(cur.ai==='kien'?'kien':crOf(cur.ai),'cr')}<span><b>${esc(cur.ai==='kien'?'Kiến Vàng':pname(cur.ai))}</b>${esc(cur.noi)}</span></div>`:`<div class="gbub">${crit('kien','cr')}<span><b>Kiến Vàng</b>${S.ai?'Anh muốn cả vườn bàn chuyện gì ạ? Anh bấm Kiến Vàng ở góc phải để chọn hoặc nói chủ đề.':(S.owner?'Trợ lý AI đang tắt nên cả vườn chưa bàn chuyện được. Anh nối trạm AI trong Cài đặt để bật; bấm vào linh vật của ai để xem bảng việc của người đó nhé.':'Trợ lý AI đang tắt nên cả vườn chưa bàn chuyện được. Bạn bấm vào linh vật của mình để xem bảng việc nhé.')}</span></div>`)}
+// Các con vật vẽ sẵn trong tranh vườn (theo % của ảnh): tâm ngang, đỉnh đầu, chân, bề rộng.
+const GPAINT={queen:[7.5,31,59,14],ladybug:[21.5,22,39,11],ant:[19.8,41,58,10],stag:[33,36,56,13],butterfly:[40,6,27,13],bee:[46,20,45,16],dragonfly:[62.5,8,27,14],grass:[70,25,50,13],cricket:[90,22,41,13],spider:[93,4,18,10],mantis:[83,39,55,11],moth:[46,52,69,12],firefly:[70,52,70,12],caterpillar:[92.5,52,73,13],jewel:[17,59,75,13],scorpion:[37,60,79,14],centipede:[14,76,91,15],worm:[61,70,89,11]};
+// Linh vật nào ứng với con nào trong tranh (cả bản chỉ có đầu cũng gắn vào con toàn thân trong tranh).
+const GPMAP={b07:'queen',a07:'queen',a01:'bee',b01:'bee',a02:'ladybug',b02:'ladybug',b12:'ladybug',a03:'butterfly',b03:'butterfly',a04:'dragonfly',b04:'dragonfly',a05:'grass',b05:'grass',a06:'cricket',b06:'cricket',a08:'ant',a11:'stag',a12:'stag',b09:'stag',b10:'stag',a25:'spider',b17:'spider',a10:'mantis',b11:'mantis',a21:'mantis',b25:'mantis',b26:'mantis',a15:'moth',b14:'firefly',a29:'firefly',a24:'caterpillar',b21:'grass',a14:'jewel',a26:'scorpion',a27:'centipede',b24:'centipede',a28:'worm'};
+function agents(){const pp=people().slice(0,12);let gi=0,fi=0;const used=new Set();
+ const pin=(a)=>{const pk=GPMAP[crKey(a.cr)];if(!pk||used.has(pk))return a;used.add(pk);const q=GPAINT[pk];return {...a,x:q[0],y:q[2],top:q[1],w:q[3],pin:pk,fly:false}};
+ const L=[pin({id:'kien',ten:'Kiến Vàng',cr:'kien',x:47,y:98.5,fly:false})];
+ for(const u of pp){const cr=crOf(u.id),pk=GPMAP[crKey(cr)];if(pk&&!used.has(pk)){L.push(pin({id:u.id,ten:nameTag(u.id),cr}));continue}const fly=GFLY.has(crKey(cr)),p=fly?GFL[fi++%GFL.length]:GG[gi++%GG.length];L.push({id:u.id,ten:nameTag(u.id),cr,x:p[0],y:p[1],fly})}
+ return L}
+function gBub(cur){return (cur?`<div class="gbub" role="status">${crit(cur.ai==='kien'?'kien':crOf(cur.ai),'cr')}<span><b>${esc(cur.ai==='kien'?'Kiến Vàng':pname(cur.ai))}</b>${esc(cur.noi)}</span></div>`:`<div class="gbub">${crit('kien','cr')}<span><b>Kiến Vàng</b>${S.ai?'Anh muốn cả vườn bàn chuyện gì ạ? Anh bấm Kiến Vàng ở góc phải để chọn hoặc nói chủ đề.':(S.owner?'Trợ lý AI đang tắt, nhưng cả vườn vẫn bàn được bằng số liệu việc thật. Anh bấm Kiến Vàng, chọn một chủ đề hoặc nói chủ đề; bấm vào con vật của ai để xem bảng việc của người đó nhé.':'Trợ lý AI đang tắt nên cả vườn chưa bàn chuyện được. Bạn bấm vào linh vật của mình để xem bảng việc nhé.')}</span></div>`)}
 function agThought(id){if(id==='kien'){const L=tasks().filter(t=>!t.xong&&t.han&&days(t.han)<0).length;return L?`Có ${L} việc trễ hạn`:'Cả đội đang giữ nhịp'}
  const T=tasks().filter(t=>t.nguoi===id&&!t.xong);const g=items().filter(x=>x.g.nguoi===id&&x.g.st!=='xong'&&x.g.st!=='na');
  const c=[];if(T[0])c.push(cut(str(T[0].noiDung),26));if(g[0])c.push(g[0].n+' '+(+g[0].g.pct||0)+'%');if(T.length>1)c.push(`Còn ${T.length} việc`);if(!c.length)c.push('Đang chờ việc mới','Sẵn sàng nhận việc');return c[Math.floor(Math.random()*c.length)]}
@@ -1554,19 +1562,20 @@ function gMove(el,x,y,dur){const ox=parseFloat(el.style.left),oy=parseFloat(el.s
  clearTimeout(el._w);el._w=setTimeout(()=>el.classList.remove('walk'),d*1000)}
 function gTick(){const g=$('#garden');if(!g||!g.offsetParent||document.hidden)return;const st=g.querySelector('.gst');if(!st)return;
  const els=[...st.querySelectorAll('.ag:not(.talk)')];if(!els.length)return;
- for(let k=0;k<2;k++){const el=els[Math.floor(Math.random()*els.length)],h=GP[el.dataset.a];if(!h||el._t>Date.now())continue;
+ for(let k=0;k<2;k++){const el=els[Math.floor(Math.random()*els.length)],h=GP[el.dataset.a];if(!h||el._t>Date.now()||el.classList.contains('pin'))continue;
   const fly=el.classList.contains('fly'),rx=fly?7:3.2,ry=fly?5:1.1;gMove(el,Math.max(4,Math.min(96,h.x+(Math.random()*2-1)*rx)),Math.max(6,Math.min(99,h.y+(Math.random()*2-1)*ry)))}
  if(Math.random()<.45){const el=els[Math.floor(Math.random()*els.length)];if(el&&!el.querySelector('.th')){const t=document.createElement('span');t.className='th';t.textContent=agThought(el.dataset.a);el.appendChild(t);el._t=Date.now()+4200;setTimeout(()=>t.remove(),4000)}}}
-function rGarden(){const g=$('#garden');if(!g)return;const A=agents();const cur=GV.lines[GV.i];const key=A.map(a=>a.id+':'+a.cr+':'+a.ten).join('|');
+function rGarden(){const g=$('#garden');if(!g)return;const A=agents();const cur=GV.lines[GV.i];const key=A.map(a=>a.id+':'+a.cr+':'+a.ten+':'+(a.pin||'')).join('|');
  let st=g.querySelector('.gst');
- if(!st||st.dataset.k!==key){g.innerHTML=`<div class="gst">${gardenScene()}${A.map(a=>`<div class="ag${a.fly?' fly':''}" data-a="${a.id}" style="left:${a.x}%;top:${a.y}%;z-index:${Math.round(a.y)};--w:${a.id==='kien'?9.5:a.fly?6.4:7.4}%"><span class="nm">${esc(a.ten)}</span><span class="say" aria-hidden="true"><i></i><i></i><i></i></span><button class="agb bd" data-person="${a.id}" aria-label="Xem việc của ${esc(a.ten)}">${crit(a.cr,'cr')}</button></div>`).join('')}</div>`;
+ if(!st||st.dataset.k!==key){g.innerHTML=`<div class="gst">${gardenScene()}${A.map(a=>a.pin?`<div class="ag pin" data-a="${a.id}" data-pin="${a.pin}" style="left:${a.x}%;top:${a.y}%;height:${(a.y-a.top).toFixed(1)}%;z-index:${Math.round(a.y)};--w:${a.w}%"><span class="nm">${esc(a.ten)}</span><span class="say" aria-hidden="true"><i></i><i></i><i></i></span><button class="agb bd" data-person="${a.id}" aria-label="Xem việc của ${esc(a.ten)}"></button></div>`:`<div class="ag${a.fly?' fly':''}" data-a="${a.id}" style="left:${a.x}%;top:${a.y}%;z-index:${Math.round(a.y)};--w:${a.id==='kien'?9.5:a.fly?6.4:7.4}%"><span class="nm">${esc(a.ten)}</span><span class="say" aria-hidden="true"><i></i><i></i><i></i></span><button class="agb bd" data-person="${a.id}" aria-label="Xem việc của ${esc(a.ten)}">${crit(a.cr,'cr')}</button></div>`).join('')}</div>`;
   st=g.querySelector('.gst');st.dataset.k=key;GP={};A.forEach(a=>GP[a.id]={x:a.x,y:a.y});
   requestAnimationFrame(()=>{if(g.scrollWidth>g.clientWidth+4&&!g._sc){g._sc=1;g.scrollLeft=(g.scrollWidth-g.clientWidth)*.5}});
   if(!GT&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)GT=setInterval(gTick,2300)}
  A.forEach(a=>{const el=st.querySelector(`.ag[data-a="${a.id}"]`);if(!el)return;const on=!!(cur&&cur.ai===a.id);
-  if(on&&!el.classList.contains('talk')){el.classList.add('talk');el.querySelector('.th')?.remove();gMove(el,GSPOT[0],GSPOT[1],1.1);
-   if(g.scrollWidth>g.clientWidth+4){const sw=st.offsetWidth;g.scrollTo({left:Math.max(0,GSPOT[0]/100*sw-g.clientWidth/2),behavior:'smooth'})}}
-  else if(!on&&el.classList.contains('talk')){el.classList.remove('talk');const h=GP[a.id];gMove(el,h.x,h.y,1.4)}});
+  const pinned=el.classList.contains('pin');
+  if(on&&!el.classList.contains('talk')){el.classList.add('talk');el.querySelector('.th')?.remove();if(!pinned)gMove(el,GSPOT[0],GSPOT[1],1.1);const fx=pinned?a.x:GSPOT[0];
+   if(g.scrollWidth>g.clientWidth+4){const sw=st.offsetWidth;g.scrollTo({left:Math.max(0,fx/100*sw-g.clientWidth/2),behavior:'smooth'})}}
+  else if(!on&&el.classList.contains('talk')){el.classList.remove('talk');if(!pinned){const h=GP[a.id];gMove(el,h.x,h.y,1.4)}}});
  const gs=$('#gsay');if(gs)gs.innerHTML=gBub(cur);
  const lg=$('#glog');lg.innerHTML=GV.lines.map((l,i)=>`<li class="${i===GV.i?'now':''}">${crit(l.ai==='kien'?'kien':crOf(l.ai),'cr')}<span><b>${esc(l.ai==='kien'?'Kiến Vàng':pname(l.ai))}</b>${esc(l.noi)}</span></li>`).join('');
  $('#gkl').innerHTML=GV.kl.length?`<h3>Kiến Vàng chốt việc</h3><ul class="tl">${GV.kl.map(t=>`<li><span>${crit(crOf(t.nguoi),'cr xs')}</span><span><b>${esc(t.noiDung)}</b><small>${esc(pname(t.nguoi))}${t.han?' · hạn '+fd(t.han):''}${t.duAn&&S.pj.get(t.duAn)?' · '+esc(S.pj.get(t.duAn).ten):''}</small></span><span></span></li>`).join('')}</ul>${S.owner?'<button class="btn neon" id="g-give">Giao các việc này qua Kiến Vàng</button>':''}`:'';
@@ -1576,7 +1585,44 @@ async function gPlay(){if(!GV.lines.length)return;GV.playing=true;
  if(TTS){try{TTS.onLine?.(({id})=>{const k=+String(id).slice(1);if(isFinite(k))gStep(k)})}catch(e){}
   try{await TTS.speak(GV.lines.map((l,i)=>({text:l.noi,voice:l.ai==='kien'?'rounded':voiceOf(l.ai),language:'vi',id:'g'+i})))}catch(e){}GV.playing=false;return}
  for(let i=0;i<GV.lines.length&&GV.playing;i++){gStep(i);await new Promise(r=>setTimeout(r,Math.min(7000,1800+GV.lines[i].noi.length*45)))}GV.playing=false}
-async function gRun(topic){if(!S.ai||S.busy||!topic)return;GV={lines:[],i:-1,kl:[],playing:false};const A=agents();setBusy(true);$('#gstat').textContent='Các bạn linh vật đang bàn bạc…';
+// Không có trợ lý AI: cả vườn vẫn bàn bằng số liệu thật (việc, gói, hạn, tải) theo chủ đề.
+let DIC_AUTO=0;
+function gLocal(topic){const q=nrm(topic),A=agents().filter(a=>a.id!=='kien'&&a.id!=='gia-an'),td=today(),L=[],K=[];const say=(ai,noi)=>L.push({ai,noi});
+ const info=a=>{const T=tasks().filter(t=>t.nguoi===a.id&&!t.xong);const G=items().filter(x=>x.g.nguoi===a.id&&x.g.st!=='xong'&&x.g.st!=='na');
+  const nl=T.filter(t=>t.han&&days(t.han)<0).length+G.filter(x=>late(x.g)).length;const soon=[...T.filter(t=>t.han&&days(t.han)>=0&&days(t.han)<=7).map(t=>({n:str(t.noiDung),h:t.han})),...G.filter(x=>x.g.han&&days(x.g.han)>=0&&days(x.g.han)<=7).map(x=>({n:x.n+' · '+str(x.p.ten),h:x.g.han}))];
+  return {a,T,G,late:nl,soon,load:T.length+G.length}};
+ const I=A.map(info),lateT=(x)=>[...x.T.filter(t=>t.han&&days(t.han)<0).map(t=>str(t.noiDung)),...x.G.filter(y=>late(y.g)).map(y=>y.n+' · '+str(y.p.ten))];
+ const nm=a=>firstName(a.id)||a.ten;
+ const CT=/cai tien|quy trinh|toi uu/.test(q);
+ if(!CT&&/qua tai|tai viec|ai ranh|chia lai|ai trong/.test(q)){
+  const S2=[...I].sort((x,y)=>y.load-x.load);say('kien',`Cả vườn ơi, mình xem ai đang ôm nhiều việc nha. Tổng cộng ${I.reduce((s,x)=>s+x.load,0)} việc và gói đang mở.`);
+  for(const x of S2.filter(x=>x.load).slice(0,6))say(x.a.id,x.load?`Mình đang có ${x.T.length} việc và ${x.G.length} gói${x.late?`, trong đó ${x.late} cái trễ hạn`:''}.${x.load>=6?' Hơi nặng tay rồi đó.':x.load<=1?' Mình còn sức nhận thêm nè.':''}`:'Mình đang trống việc, sẵn sàng nhận.');
+  {const z=S2.filter(x=>!x.load).map(x=>nm(x.a));if(z.length)say('kien',`${z.join(', ')} đang trống việc, có thể nhận thêm.`)}const hi=S2[0],lo=S2[S2.length-1];
+  if(hi&&lo&&hi.load-lo.load>=3){const t=hi.T.find(t=>!t.xong);say('kien',`${nm(hi.a)} đang nhiều nhất (${hi.load}), ${nm(lo.a)} ít nhất (${lo.load}). Em đề nghị chuyển bớt một việc sang ${nm(lo.a)}, anh xem rồi quyết nha.`);if(t)K.push({nguoi:lo.a.id,noiDung:'Hỗ trợ '+firstName(hi.a.id)+': '+str(t.noiDung).slice(0,200),duAn:t.duAn&&S.pj.has(t.duAn)?t.duAn:'',goi:'',han:t.han||'',uuTien:'thuong'})}
+  else say('kien','Tải việc cả đội đang khá đều, chưa cần chia lại ạ.')}
+ else if(!CT&&/\b(han|kip|tre|deadline)\b/.test(q)){
+  const W=[];for(const x of I){for(const s of x.soon)W.push({x,...s});}W.sort((u,v)=>u.h.localeCompare(v.h));const LT=I.filter(x=>x.late);
+  say('kien',`Tuần này có ${W.length} việc, gói đến hạn${LT.length?`, và ${LT.reduce((s,x)=>s+x.late,0)} cái đã trễ`:''}. Từng bạn báo nhanh nha.`);
+  for(const x of LT.slice(0,4)){const l=lateT(x);say(x.a.id,`Mình đang trễ: ${l.slice(0,2).map(t=>cut(t,40)).join('; ')}. Mình xin dời hạn hoặc cần người phụ.`);K.push({nguoi:x.a.id,noiDung:'Chốt lại hạn mới và báo tiến độ: '+cut(l[0],120),duAn:'',goi:'',han:addD(td,2),uuTien:'cao'})}
+  for(const w of W.slice(0,5))if(!LT.includes(w.x))say(w.x.a.id,`${cut(w.n,46)} hạn ${fd(w.h)}, mình đang theo, kịp ạ.`);
+  say('kien',W.length||LT.length?`Em chốt: ${LT.length?'các bạn trễ hạn báo hạn mới trong 2 ngày, ':''}việc đến hạn tuần này ưu tiên làm trước, có vướng báo ngay trong nhóm dự án.`:'Tuần này chưa có việc nào sát hạn, cả vườn yên tâm ạ.')}
+ else if(CT){
+  const noH=tasks().filter(t=>!t.xong&&!t.han).length,noP=items().filter(x=>x.g.st!=='xong'&&!x.g.nguoi).length,duyet=items().filter(x=>x.g.st==='duyet').length,lateG=items().filter(x=>late(x.g));
+  const byG={};for(const x of lateG)byG[x.n]=(byG[x.n]||0)+1;const top=Object.entries(byG).sort((a,b)=>b[1]-a[1])[0];
+  say('kien','Mình góp ý cải tiến dựa trên số liệu thật của đội nha.');
+  const pick=[...I].sort((x,y)=>y.load-x.load);const sp=(i,t)=>{const x=pick[i%Math.max(1,pick.length)];if(x)say(x.a.id,t);else say('kien',t)};
+  if(top)sp(0,`Gói ${top[0]} đang trễ ở ${top[1]} dự án. Mình đề nghị lập danh mục hồ sơ mẫu cho gói này để làm nhanh hơn.`);
+  if(noH)sp(1,`Có ${noH} việc chưa ghi hạn. Việc nào cũng nên có hạn để Kiến Vàng nhắc đúng lúc.`);
+  if(noP)sp(2,`Có ${noP} gói chưa có người phụ trách. Giao người rõ ràng thì đỡ sót việc.`);
+  if(duyet)sp(3,`${duyet} gói đang chờ duyệt. Duyệt sớm giúp chuyển sang bước sau nhanh hơn.`);
+  sp(4,'Mỗi sáng mở app xem việc của mình, kéo % tiến độ khi làm xong một phần, cả đội sẽ thấy ngay.');
+  say('kien','Em chốt: thống nhất hồ sơ mẫu, ghi hạn cho mọi việc, giao người cho từng gói, quản lý duyệt trong ngày.')}
+ else{say('kien','Họp giao ban nha cả vườn! Mỗi bạn báo việc đang làm và chỗ vướng.');
+  const idle=[];for(const x of I.slice(0,10)){const c=x.T[0]?cut(str(x.T[0].noiDung),40):x.G[0]?x.G[0].n+' · '+str(x.G[0].p.ten)+' '+x.G[0].g.pct+'%':'';if(c)say(x.a.id,`Mình đang làm ${c}${x.load>1?`, còn ${x.load-1} việc khác`:''}.${x.late?` Vướng: ${x.late} cái trễ hạn.`:' Chưa vướng gì.'}`);else idle.push(nm(x.a))}
+  if(idle.length)say('kien',`${idle.join(', ')} chưa có việc mở, sẵn sàng nhận việc mới.`)
+  const lt=I.reduce((s,x)=>s+x.late,0);say('kien',lt?`Em chốt: còn ${lt} việc, gói trễ hạn, các bạn có tên báo hạn mới trong hôm nay. Ai cần phụ thì nhắn nhóm dự án.`:'Em chốt: cả đội đang đúng tiến độ, giữ nhịp nha!')}
+ GV.lines=L.slice(0,14);GV.kl=K.slice(0,6)}
+async function gRun(topic){if(!topic||S.busy)return;if(!S.ai){GV={lines:[],i:-1,kl:[],playing:false};gLocal(topic);const st=$('#gstat');if(st)st.textContent='Trợ lý AI đang tắt nên cả vườn bàn bằng số liệu việc thật của đội.';rGarden();if(GV.lines.length)gPlay();return}GV={lines:[],i:-1,kl:[],playing:false};const A=agents();setBusy(true);$('#gstat').textContent='Các bạn linh vật đang bàn bạc…';
  const ag=A.filter(a=>a.id!=='kien'&&a.id!=='gia-an').map(a=>({id:a.id,ten:pname(a.id),vaiTro:str(S.pp.get(a.id)?.vaiTro),linhVat:CR[a.cr][0],viecDangGiao:tasks().filter(t=>t.nguoi===a.id&&!t.xong).map(t=>str(t.noiDung)+(t.han?' (hạn '+fd(t.han)+')':'')).slice(0,8),goiDangLam:items().filter(x=>x.g.nguoi===a.id&&x.g.st!=='xong').map(x=>x.n+' · '+str(x.p.ten)+(x.g.han?' (hạn '+fd(x.g.han)+')':'')).slice(0,8)}));
  try{const r=await S.ai.json(`${BASE}\n\nĐây là "Vườn hoa": mỗi thành viên nhóm có một linh vật AI đại diện, nói thay cho tình hình công việc của người đó; Kiến Vàng là tiểu đội trưởng điều phối. Hãy viết một cuộc trò chuyện ngắn, tự nhiên, vui vẻ nhưng thực tế giữa các linh vật về chủ đề anh Gia Ân đưa ra. Mỗi linh vật chỉ nói về việc có trong dữ liệu của mình (không bịa việc, ngày, số liệu); thiếu dữ liệu thì nói là chưa có. Kiến Vàng mở đầu và chốt lại. 6 đến 12 lượt, mỗi lượt dưới 40 chữ, xưng hô thân mật như đồng đội. Trả về đúng JSON {"loi":[{"ai":"kien hoặc id thành viên","noi":"..."}],"ketLuan":[{"nguoi":"id thành viên","noiDung":"việc cụ thể bắt đầu bằng động từ","duAn":"id dự án hoặc rỗng","han":"YYYY-MM-DD hoặc rỗng"}]} — ketLuan tối đa 6 việc, có thể rỗng. Hôm nay ${fd(today())}.\nThành viên: ${JSON.stringify(ag)}\nDự án: ${JSON.stringify(projects().filter(p=>p.trangThai==='Đang làm').map(p=>({id:p.id,ten:p.ten,hoanThanh:prog(p)+'%'})))}\n\nChủ đề của anh Gia Ân: ${topic}`,{modelTier:'default'});
   const ids=new Set(A.map(a=>a.id));GV.lines=(Array.isArray(r?.loi)?r.loi:[]).filter(l=>l&&ids.has(l.ai)&&str(l.noi)).slice(0,14).map(l=>({ai:l.ai,noi:str(l.noi).slice(0,300)}));
@@ -1695,7 +1741,7 @@ try{if(!localStorage.getItem('hp-kvrest-v2')){localStorage.removeItem('hp-kvrest
 const kvRest=()=>{try{return localStorage.getItem('hp-kvrest')==='1'}catch(e){return false}};
 // Kiến Vàng đi khắp màn hình (cả thanh bên, đầu trang); chỉ dừng ở chỗ trống, không đứng che nút bấm
 function kvBounds(){const W=innerWidth,H=innerHeight,desk=W>=960;return {x0:6,x1:Math.max(6,W-80),y0:8,y1:Math.max(8,H-(desk?84:96))}}
-function kvFree(x,y){const el=$('#fab');if(!el||!document.elementFromPoint)return true;const pe=el.style.pointerEvents;el.style.pointerEvents='none';let ok=true;try{for(const [dx,dy] of [[36,36],[12,14],[60,14],[12,62],[60,62]]){const e=document.elementFromPoint(x+dx,y+dy);if(e&&e.closest&&e.closest('button,a,input,select,textarea,label,summary,[role=button],[role=tab],[data-open],[data-cald],[data-person],[data-claim],.prow,.stn,iframe,video')){ok=false;break}}}catch(_){}el.style.pointerEvents=pe;return ok}
+function kvFree(x,y){const el=$('#fab');if(!el||!document.elementFromPoint)return true;const pe=el.style.pointerEvents;el.style.pointerEvents='none';let ok=true;try{for(const [dx,dy,t] of [[36,36],[12,14],[60,14],[12,62],[60,62],[-50,-26,1],[36,-26,1],[120,-26,1],[36,-50,1]]){const e=document.elementFromPoint(x+dx,y+dy);if(e&&e.closest&&e.closest('button,a,input,select,textarea,label,summary,[role=button],[role=tab],[data-open],[data-cald],[data-person],[data-claim],.prow,.stn,iframe,video'+(t?',h1,h2,h3,h4,.bmh,.bmr,.thr-h':''))){ok=false;break}}}catch(_){}el.style.pointerEvents=pe;return ok}
 function kvPick(b){for(let i=0;i<14;i++){const x=b.x0+Math.random()*(b.x1-b.x0),y=b.y0+Math.random()*(b.y1-b.y0);if(kvFree(x,y))return [x,y]}return [b.x1-6,b.y1]}
 function kvSet(){const el=$('#fab');el.style.setProperty('--kx',KV.x.toFixed(1)+'px');el.style.setProperty('--ky',KV.y.toFixed(1)+'px');const b=kvBounds();el.classList.toggle('edgeL',KV.x<b.x0+90);el.classList.toggle('edgeR',KV.x>innerWidth-170);el.classList.toggle('low',KV.y<150)}
 function kvPark(){const b=kvBounds();KV.x=b.x1-6;KV.y=b.y1;kvSet()}
@@ -1996,7 +2042,7 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  else if(id==='st-go')agentGo();else if(id==='st-give')stageGive();
  else if(id==='st-again'||id==='st-more'){ST2.phase='ask';ST2.list=[];ST2.lead='Anh cần giao gì tiếp ạ?';rStage();setTimeout(()=>$('#st-in')?.focus(),50)}
  else if(id==='st-manual'||id==='st-addone'){ST2.list.push(tmFill({nguoi:(people().find(u=>u.id!=='gia-an'&&u.id!==myPid())||people()[0]||{}).id||'',noiDung:'',duAn:'',goi:'',han:ST2.day||'',uuTien:'thuong'}));ST2.phase='review';if(id==='st-manual')ST2.lead='Anh chọn người nhận và ghi việc cần giao nhé.';rStage()}
- else if(id==='st-mic'){if(!DIC)return;if(dicOn){DIC.stop().catch(()=>{})}else{S.dicT='st-in';DIC.start().catch(e=>{dicOn=false;if(e&&e.code==='not_granted'){DIC=null}rStage()})}}
+ else if(id==='st-mic'){if(!DIC)return;if(dicOn){DIC.stop().catch(()=>{})}else{S.dicT='st-in';DIC_AUTO=1;DIC.start().catch(e=>{dicOn=false;if(e&&e.code==='not_granted'){DIC=null}rStage()})}}
  else if(id==='pp-x'){S.ppOpen=null;$('#pp').hidden=true;if(!S.open)$('#scrim').hidden=true}
 else if(id==='wz-go')wizRun();else if(id==='wz-make')wizMake();
 });
@@ -2077,11 +2123,13 @@ use('db').then(db=>{if(!db){clearTimeout(timer);localMode();return}S.db=db;
  db.collection('lawNews').limit(300).onSnapshot(s=>{S.law.clear();for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')S.law.set(d.id,v)}try{rTv();rLaw()}catch(e){}},()=>{});
  db.collection('people').onSnapshot({includeMetadataChanges:true},s=>{if(snapOk('people',s)){ready();return}setFrom('people',s);ready();syncSubs();render()},dbErr)}catch(e){dbErr(e)}});
 use('user').then(async u=>{S.user=u;if(u){try{S.owner=!!(await u.isOwner())}catch{S.owner=false}try{S.boss=!!(u.isBoss&&await u.isBoss())}catch{S.boss=false}try{setLv(u.level?await u.level():(S.boss?2:1))}catch{setLv(S.boss?2:1)}try{S.me=await u.id()}catch{S.me=null}}S.uidReady=true;applyRole();syncSubs();render()});
-use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=document.getElementById(S.dicT||'st-in');if(el&&text)el.value=(el.value?el.value.trimEnd()+' ':'')+text});d.onPartial(({text})=>{const l=$('#st-lead');if(l&&text)l.textContent='… '+text});d.onState(({state})=>{dicOn=state==='listening';for(const k of ['cm-mic']){const b=document.getElementById(k);if(b)b.classList.toggle('on',dicOn&&S.dicT==='cm-t')}const m=$('#st-mic');if(m){m.classList.toggle('on',dicOn);m.setAttribute('aria-label',dicOn?'Dừng nghe':'Nói để giao việc')}if(!dicOn){const l=$('#st-lead');if(l&&ST2.phase==='ask')l.textContent=ST2.lead}})}catch(e){}if(!$('#stage').hidden&&ST2.phase==='ask')rStage();if(!$('#v-chat').hidden)rThread(true)});
+use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=document.getElementById(S.dicT||'st-in');if(el&&text)el.value=(el.value?el.value.trimEnd()+' ':'')+text});d.onPartial(({text})=>{const l=$('#st-lead');if(l&&text)l.textContent='… '+text});d.onState(({state})=>{dicOn=state==='listening';for(const k of ['cm-mic']){const b=document.getElementById(k);if(b)b.classList.toggle('on',dicOn&&S.dicT==='cm-t')}const m=$('#st-mic');if(m){m.classList.toggle('on',dicOn);m.setAttribute('aria-label',dicOn?'Dừng nghe':'Nói để giao việc')}if(!dicOn){const l=$('#st-lead');if(l&&ST2.phase==='ask')l.textContent=ST2.lead;
+ // Nói xong (ngừng nghe) thì gửi luôn cho Kiến Vàng, như nói chuyện với người thật
+ if(S.dicT==='st-in'&&DIC_AUTO&&ST2.phase==='ask'&&!$('#stage').hidden&&str($('#st-in')?.value).trim()){DIC_AUTO=0;setTimeout(()=>agentGo(),250)}DIC_AUTO=0}})}catch(e){}if(!$('#stage').hidden&&ST2.phase==='ask')rStage();if(!$('#v-chat').hidden)rThread(true)});
 use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
-window.__HP={S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today};
+window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({open:S.open,opk:[...S.opk],stab:S.stab}));

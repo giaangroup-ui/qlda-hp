@@ -27,3 +27,12 @@ LUẬT BẢO MẬT (firestore.rules) CÓ ĐỔI: phải dán luật mới vào F
 - Bay trên cả trang dự án mở to (z-index 45).
 
 Thử: /tmp/t/run38.js (+ hồi quy run25, 27, 29, 31, 32, 33, 35, 36, 37).
+
+# Bản 2026-12-23.3 (sw qlda-hp-v19) — sửa màu khung bộ môn
+- Khung "Tiến độ các bộ môn" dùng màu nền, chữ theo giao diện (tối/sáng), không còn nền trắng chữ trắng.
+- Trên điện thoại: tên bộ môn và nút × một dòng, thanh kéo một dòng, chọn người làm một dòng.
+- Kiến Vàng chọn chỗ đứng sao cho bóng nói không che tiêu đề, khung bộ môn, đầu nhóm chat.
+- Luật bảo mật không đổi so với bản 2026-12-23.2.
+- Vườn hoa AI: mỗi người gắn vào con vật vẽ sẵn trong tranh ứng với linh vật của mình (GPAINT tọa độ theo % ảnh, GPMAP linh vật → con trong tranh); nhãn tên đặt trên đầu con đó, bấm vào con đó mở bảng việc; không còn đầu linh vật cắt rời chồng lên tranh. Kiến Vàng gắn vào con kiến chúa đội vương miện. Ai có linh vật không có trong tranh (hoặc trùng con đã có người) thì vẫn hiện linh vật toàn thân đứng trên đất. Khi đang nói trong buổi bàn, con trong tranh sáng viền thay vì chạy ra giữa.
+- Vườn hoa: 4 hộp chủ đề (Họp giao ban, Ai đang quá tải?, Kịp hạn tuần này?, Cải tiến quy trình) và "Cả vườn bàn ngay" chạy được cả khi chưa nối trạm AI: gLocal() dựng cuộc bàn từ số liệu thật (việc, gói, hạn, tải), Kiến Vàng chốt; có đề xuất việc để anh duyệt giao.
+- Mic: app-shim dictation dùng Web Speech API tiếng Việt (vi-VN, có chữ tạm khi đang nói). Nút mic hiện ở ô viết cho Kiến Vàng, phòng chat, vườn. Ở hộp Kiến Vàng, nói xong ngừng là tự gửi, Kiến Vàng trả lời bằng giọng. Trình duyệt không có nhận giọng thì vẫn dùng mic bàn phím.
