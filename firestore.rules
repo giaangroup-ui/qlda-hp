@@ -18,6 +18,11 @@ service cloud.firestore {
     function rankOf(u) { return exists(/databases/$(database)/documents/caps/$(u)) ? get(/databases/$(database)/documents/caps/$(u)).data.get('r', 1) : 1; }
     function canGive(u) { return u == 'cho' || rankOf(u) < lv(); }
     function onlyKeys(ks) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(ks); }
+    // Thẻ nhân sự của người đang đăng nhập (who/{uid}.pid, chính người đó ghi, kiểm theo people/{pid}.uid).
+    function myPidR() { return exists(/databases/$(database)/documents/who/$(request.auth.uid)) ? get(/databases/$(database)/documents/who/$(request.auth.uid)).data.pid : '__none__'; }
+    // Người tham gia dự án: tên nằm trong danh sách thamGia đã lưu của dự án.
+    function inProj(d) { return isMember() && myPidR() in d.thamGia; }
+    function seeProj(id) { return isBoss() || inProj(get(/databases/$(database)/documents/projects/$(id)).data); }
 
     // Danh sách đội: ai đăng nhập Google (email đã xác minh, không bị chặn) tự ghi đúng dòng của mình lần đầu, không tự bật quyền sếp.
     // Quản trị sửa, xóa mọi dòng. Ai cũng xem được dòng của chính mình.
@@ -46,11 +51,32 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Dự án: cả đội xem và cập nhật tiến độ; chỉ quản trị tạo hoặc xóa.
+    // Dự án: quản trị, giám sát xem và cập nhật mọi dự án; thành viên chỉ dự án mình tham gia.
+    // Thêm/bỏ người tham gia hoặc đổi chủ trì: quản trị chính, Quản trị, hoặc chủ trì của dự án. Chỉ quản trị chính tạo hoặc xóa dự án.
     match /projects/{id} {
-      allow read: if isMember();
-      allow update: if isMember();
+      allow read: if isBoss() || inProj(resource.data);
+      allow update: if (isBoss() || inProj(resource.data))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['thamGia', 'chuTri']) || lv() >= 3 || resource.data.get('chuTri', '') == myPidR());
       allow create, delete: if isAdmin();
+      // Nhóm chat và kho tài liệu của dự án: chỉ người thấy dự án.
+      match /msgs/{m} {
+        allow read: if seeProj(id);
+        allow create: if seeProj(id) && request.resource.data.room == 'p-' + id;
+        allow update, delete: if isAdmin();
+      }
+      match /kho/{k} {
+        allow read: if seeProj(id);
+        allow create: if seeProj(id) && request.resource.data.duAn == id;
+        allow update, delete: if lv() >= 3;
+      }
+    }
+
+    // Ánh xạ tài khoản -> thẻ nhân sự, để luật biết ai tham gia dự án nào.
+    match /who/{u} {
+      allow read: if isAdmin() || (signedIn() && u == request.auth.uid);
+      allow write: if isAdmin() || (isMember() && u == request.auth.uid
+        && request.resource.data.keys().hasOnly(['pid']) && request.resource.data.pid is string
+        && get(/databases/$(database)/documents/people/$(request.resource.data.pid)).data.get('uid', '') == request.auth.uid);
     }
 
     // Nhân sự: quản trị toàn quyền; nhân viên chỉ nhận tên còn trống hoặc sửa linh vật, Zalo của chính mình.
@@ -93,13 +119,16 @@ service cloud.firestore {
       allow delete: if isAdmin() || (isMember() && resource.data.uid == request.auth.uid);
     }
 
-    // Phòng chat và kho tài liệu: cả đội xem và gửi; sửa, xóa chỉ quản trị.
+    // Phòng chung và kho tài liệu chung: cả đội xem và gửi; sửa, xóa chỉ quản trị.
+    // Tin nhắn, tệp theo dự án nằm trong projects/{id}/msgs, projects/{id}/kho (bản cũ còn sót ở đây chỉ quản trị, giám sát đọc).
     match /chat/{id} {
-      allow read, create: if isMember();
+      allow read: if isBoss() || (isMember() && resource.data.room == 'chung');
+      allow create: if isAdmin() || (isMember() && request.resource.data.room == 'chung');
       allow update, delete: if isAdmin();
     }
     match /kho/{id} {
-      allow read, create: if isMember();
+      allow read: if isBoss() || (isMember() && resource.data.duAn == '');
+      allow create: if isAdmin() || (isMember() && request.resource.data.duAn == '');
       allow update, delete: if isAdmin();
     }
 

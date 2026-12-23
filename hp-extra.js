@@ -12,7 +12,7 @@
   var DEF_LIMIT = 60;
   var TZ = 'Asia/Ho_Chi_Minh';
   // Tọa độ gần đúng của 275B Phạm Ngũ Lão (lấy theo số 275E sát vách). Quản trị chỉnh lại trong Cài đặt.
-  var DEF_CC = { lat: 10.76778, lng: 106.69172, banKinh: 100, gioVao: '08:00', gioRa: '17:00', choTre: 5, diaChi: '275B Phạm Ngũ Lão, P. Bến Thành, TP.HCM' };
+  var DEF_CC = { lat: 10.76778, lng: 106.69172, banKinh: 100, gioVao: '08:00', gioRa: '17:00', choTre: 10, choSom: 10, gioTrua: '12:00', diaChi: '275B Phạm Ngũ Lão, P. Bến Thành, TP.HCM' };
 
   var H = null;            // các hàm của app, lấy từ window.__HP
   var A = null;            // { fb, user, admin, email }
@@ -321,11 +321,37 @@
   }
   function recTime(r) { if (!r) return null; var t = r.ts && r.ts.toDate ? r.ts.toDate() : new Date(+r.t || 0); return t; }
   function recGio(r) { var t = recTime(r); return t ? vnParts(t).gio : ''; }
+  // Tính lại từ giờ thật mỗi lần hiện, nên các dòng cũ cũng được sửa. Quy tắc:
+  // vào đến hết 8:10 là đúng giờ, sau 8:10 tính trễ phần vượt 8:10; vào sau 12:00 là vào buổi chiều (nửa ngày, không tính trễ);
+  // ra từ 16:50 trở đi là đủ giờ, trước 16:50 tính về sớm phần thiếu so với 16:50.
+  function ccMin(r) { var t = recTime(r); return t ? vnParts(t).min : null; }
+  function ccLech(loai, m) {
+    if (m == null) return { lech: 0, chieu: false };
+    var vao = hm2min(CC.gioVao), ra = hm2min(CC.gioRa), trua = hm2min(CC.gioTrua || '12:00');
+    var cho = Math.max(0, +CC.choTre || 0), som = Math.max(0, CC.choSom == null ? 10 : +CC.choSom || 0);
+    if (loai === 'vao') {
+      if (trua != null && m >= trua) return { lech: 0, chieu: true };
+      return { lech: vao == null ? 0 : Math.max(0, m - vao - cho), chieu: false };
+    }
+    return { lech: ra == null ? 0 : Math.max(0, ra - som - m), chieu: false };
+  }
+  function recJ(r) { return r ? ccLech(r.loai, ccMin(r)) : { lech: 0, chieu: false }; }
+  function recBad(r) { return !!r && recJ(r).lech > 0; }
   function recNote(r) {
     if (!r) return '';
-    if (r.loai === 'vao') return r.lech > 0 ? 'trễ ' + r.lech + ' phút' : 'đúng giờ';
-    return r.lech > 0 ? 'về sớm ' + r.lech + ' phút' : 'đủ giờ';
+    var j = recJ(r);
+    if (r.loai === 'vao') return j.chieu ? 'vào buổi chiều, tính nửa ngày' : (j.lech > 0 ? 'trễ ' + j.lech + ' phút' : 'đúng giờ');
+    return j.lech > 0 ? 'về sớm ' + j.lech + ' phút' : 'đủ giờ';
   }
+  // Ngày công: vào buổi sáng là 1 ngày (nếu ra trước giờ trưa thì nửa ngày); vào buổi chiều hoặc chỉ có giờ ra là nửa ngày.
+  function ccCong(x) {
+    var trua = hm2min(CC.gioTrua || '12:00');
+    if (!x.vao) return x.ra ? 0.5 : 0;
+    if (recJ(x.vao).chieu) return 0.5;
+    if (x.ra && trua != null && ccMin(x.ra) != null && ccMin(x.ra) < trua) return 0.5;
+    return 1;
+  }
+  function soVn(n) { return String(n).replace('.', ','); }
   function ccCard() {
     var box = $('#cc-card'); if (!box || !A) return;
     var n = vnParts().ngay, uid = A.user.uid;
@@ -346,6 +372,12 @@
     if (!A) return;
     var info = myInfo(), now = new Date(), p = vnParts(now), id = p.ngay + '_' + info.uid + '_' + loai;
     if (loai === 'vao' && CCMINE.has(id)) { ccMsg('Bạn đã chấm công vào hôm nay lúc ' + recGio(CCMINE.get(id)) + '.'); return; }
+    if (loai === 'vao' && !punch.ok && ccLech('vao', p.min).chieu) {
+      var h0 = hp(), go = function () { punch.ok = true; punch('vao').then(function () { punch.ok = false; }, function () { punch.ok = false; }); };
+      var q = 'Bây giờ là ' + p.gio + ', đã qua ' + (CC.gioTrua || '12:00') + '. Chấm công vào lúc này sẽ ghi là vào buổi chiều, tính nửa ngày công. Bạn vẫn chấm?';
+      if (h0 && h0.ask) { h0.ask(q, go); return; }
+      if (!window.confirm(q)) return;
+    }
     ccMsg('Đang lấy vị trí một lần…');
     var pos;
     try { pos = await getPos(); }
@@ -358,8 +390,7 @@
       ccMsg('Bạn đang cách công ty khoảng ' + kc + ' m (GPS sai số ±' + sai + ' m), ngoài bán kính ' + R + ' m nên chưa ghi nhận. ' + (kc - sai <= R ? 'GPS trong nhà có thể lệch vài chục mét, bạn ra gần cửa sổ rồi bấm lại.' : ''));
       return;
     }
-    var lech = 0, mark = hm2min(loai === 'vao' ? CC.gioVao : CC.gioRa), cho = +CC.choTre || 0;
-    if (mark != null) lech = loai === 'vao' ? Math.max(0, p.min - mark - cho) : Math.max(0, mark - p.min);
+    var lech = ccLech(loai, p.min).lech;
     var rec = { uid: info.uid, email: info.email, pid: info.pid, ten: info.ten, ngay: p.ngay, loai: loai, t: now.getTime(), ts: FV().serverTimestamp(), kc: kc, sai: sai, lech: lech, dungGio: lech === 0 };
     try {
       await db().collection('chamcong').doc(id).set(rec);
@@ -398,25 +429,25 @@
     var G = grouped(), people = new Map();
     TB.rows.forEach(function (r) { people.set(r.uid, r.ten || r.email); });
     var sum = new Map();
-    G.forEach(function (x) { var s = sum.get(x.uid) || { ten: x.ten, ngay: 0, tre: 0, som: 0 }; s.ngay++; if (x.vao && x.vao.lech > 0) s.tre++; if (x.ra && x.ra.lech > 0) s.som++; sum.set(x.uid, s); });
+    G.forEach(function (x) { var s = sum.get(x.uid) || { ten: x.ten, ngay: 0, tre: 0, som: 0, chieu: 0 }; s.ngay += ccCong(x); if (recBad(x.vao)) s.tre++; if (x.vao && recJ(x.vao).chieu) s.chieu++; if (recBad(x.ra)) s.som++; sum.set(x.uid, s); });
     el.innerHTML = '<div class="box hpx-tb"><div class="sh-top"><h2>Bảng chấm công</h2><span class="sp"></span><button class="btn line sm" data-hpx="cc-x">Đóng</button></div>' +
       '<div class="hpx-row"><label>Tháng <input type="month" id="hpx-m" value="' + esc(TB.m) + '"></label>' +
       (A.admin ? '<label>Người <select id="hpx-who"><option value="all">Cả đội</option>' + Array.from(people.entries()).map(function (e) { return '<option value="' + esc(e[0]) + '"' + (TB.who === e[0] ? ' selected' : '') + '>' + esc(e[1]) + '</option>'; }).join('') + '</select></label>' : '') +
       '<button class="btn sm" data-hpx="cc-csv"' + (G.length ? '' : ' disabled') + '>Xuất CSV</button></div>' +
-      (sum.size ? '<ul class="hpx-sum">' + Array.from(sum.values()).map(function (s) { return '<li><b>' + esc(s.ten) + '</b>: ' + s.ngay + ' ngày công, trễ ' + s.tre + ' lần, về sớm ' + s.som + ' lần</li>'; }).join('') + '</ul>' : '') +
-      '<div class="hpx-tw"><table class="hpx-t"><thead><tr><th>Ngày</th>' + (A.admin ? '<th>Người</th>' : '') + '<th>Vào</th><th>Ra</th><th>Giờ</th></tr></thead><tbody>' +
+      (sum.size ? '<ul class="hpx-sum">' + Array.from(sum.values()).map(function (s) { return '<li><b>' + esc(s.ten) + '</b>: ' + soVn(s.ngay) + ' ngày công, trễ ' + s.tre + ' lần, về sớm ' + s.som + ' lần' + (s.chieu ? ', vào buổi chiều ' + s.chieu + ' lần' : '') + '</li>'; }).join('') + '</ul>' : '') +
+      '<div class="hpx-tw"><table class="hpx-t"><thead><tr><th>Ngày</th>' + (A.admin ? '<th>Người</th>' : '') + '<th>Vào</th><th>Ra</th><th>Giờ</th><th>Công</th></tr></thead><tbody>' +
       (G.length ? G.map(function (x) {
         return '<tr><td>' + wd(x.ngay) + ' ' + fdv(x.ngay) + '</td>' + (A.admin ? '<td>' + esc(x.ten) + '</td>' : '') +
-          '<td>' + (x.vao ? esc(recGio(x.vao)) + '<small class="' + (x.vao.lech > 0 ? 'hpx-bad' : '') + '">' + esc(recNote(x.vao)) + '</small>' : '–') + '</td>' +
-          '<td>' + (x.ra ? esc(recGio(x.ra)) + '<small class="' + (x.ra.lech > 0 ? 'hpx-bad' : '') + '">' + esc(recNote(x.ra)) + '</small>' : '–') + '</td><td>' + hours(x) + '</td></tr>';
-      }).join('') : '<tr><td colspan="5" class="mut">Chưa có lượt chấm công nào trong tháng này.</td></tr>') +
-      '</tbody></table></div><p class="mut sm">Giờ làm: vào ' + esc(CC.gioVao) + ', ra ' + esc(CC.gioRa) + ', cho phép trễ ' + (+CC.choTre || 0) + ' phút. Chỉ ghi nhận khi ở trong bán kính ' + (+CC.banKinh || 100) + ' m quanh công ty.' + (A.admin ? '' : ' Bạn chỉ xem được giờ công của mình.') + '</p></div>';
+          '<td>' + (x.vao ? esc(recGio(x.vao)) + '<small class="' + (recBad(x.vao) ? 'hpx-bad' : (recJ(x.vao).chieu ? 'hpx-warn' : '')) + '">' + esc(recNote(x.vao)) + '</small>' : '–') + '</td>' +
+          '<td>' + (x.ra ? esc(recGio(x.ra)) + '<small class="' + (recBad(x.ra) ? 'hpx-bad' : '') + '">' + esc(recNote(x.ra)) + '</small>' : '–') + '</td><td>' + hours(x) + '</td><td>' + soVn(ccCong(x)) + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="mut">Chưa có lượt chấm công nào trong tháng này.</td></tr>') +
+      '</tbody></table></div><p class="mut sm">Giờ làm: vào ' + esc(CC.gioVao) + ', ra ' + esc(CC.gioRa) + '. Vào trong ' + (+CC.choTre || 0) + ' phút đầu là đúng giờ, quá thì tính trễ phần vượt; về sớm trong ' + (CC.choSom == null ? 10 : +CC.choSom || 0) + ' phút cuối không tính, sớm hơn thì tính phần thiếu. Vào sau ' + esc(CC.gioTrua || '12:00') + ' là vào buổi chiều, tính nửa ngày. Chỉ ghi nhận khi ở trong bán kính ' + (+CC.banKinh || 100) + ' m quanh công ty.' + (A.admin ? '' : ' Bạn chỉ xem được giờ công của mình.') + '</p></div>';
   }
   function csv() {
     var G = grouped(), q = function (s) { s = String(s == null ? '' : s); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-    var L = [['Ngày', 'Người', 'Email', 'Giờ vào', 'Ghi chú vào', 'Cách công ty lúc vào (m)', 'Giờ ra', 'Ghi chú ra', 'Cách công ty lúc ra (m)', 'Số giờ'].map(q).join(',')];
+    var L = [['Ngày', 'Người', 'Email', 'Giờ vào', 'Ghi chú vào', 'Cách công ty lúc vào (m)', 'Giờ ra', 'Ghi chú ra', 'Cách công ty lúc ra (m)', 'Số giờ', 'Ngày công'].map(q).join(',')];
     G.forEach(function (x) {
-      L.push([x.ngay, x.ten, (x.vao || x.ra || {}).email, x.vao ? recGio(x.vao) : '', recNote(x.vao), x.vao ? x.vao.kc : '', x.ra ? recGio(x.ra) : '', recNote(x.ra), x.ra ? x.ra.kc : '', hours(x)].map(q).join(','));
+      L.push([x.ngay, x.ten, (x.vao || x.ra || {}).email, x.vao ? recGio(x.vao) : '', recNote(x.vao), x.vao ? x.vao.kc : '', x.ra ? recGio(x.ra) : '', recNote(x.ra), x.ra ? x.ra.kc : '', hours(x), soVn(ccCong(x))].map(q).join(','));
     });
     var blob = new Blob(['\ufeff' + L.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cham-cong-' + TB.m + '.csv';
@@ -770,8 +801,11 @@
     try {
       Array.from(h.S.tk.entries()).forEach(function (e) { if (e[1].duAn === src) { h.setTask(e[0], function (d) { d.duAn = tgt; }); n.viec++; } });
       var b = db().batch(), k = 0;
-      h.S.kho.forEach(function (v, id) { if (v && v.duAn === src) { b.update(db().collection('kho').doc(id), { duAn: tgt }); v.duAn = tgt; n.tep++; k++; } });
-      h.S.cm.forEach(function (v, id) { if (v && v.room === 'p-' + src) { b.update(db().collection('chat').doc(id), { room: 'p-' + tgt }); v.room = 'p-' + tgt; n.tin++; k++; } });
+      // Tệp và tin nhắn của dự án nằm trong projects/{id}/kho, projects/{id}/msgs: chép sang dự án đích rồi xóa bản cũ.
+      var mv = [];
+      h.S.kho.forEach(function (v, id) { if (v && v.duAn === src) { var d = Object.assign({}, v, { duAn: tgt }); b.set(db().collection('projects').doc(tgt).collection('kho').doc(id), d); mv.push(db().collection('projects').doc(src).collection('kho').doc(id)); h.S.kho.set(id, d); n.tep++; k++; } });
+      h.S.cm.forEach(function (v, id) { if (v && v.room === 'p-' + src) { var d = Object.assign({}, v, { room: 'p-' + tgt }); b.set(db().collection('projects').doc(tgt).collection('msgs').doc(id), d); mv.push(db().collection('projects').doc(src).collection('msgs').doc(id)); h.S.cm.set(id, d); n.tin++; k++; } });
+      mv.forEach(function (r) { b.delete(r); });
       var nks = await db().collection('nhatky').where('duAn', '==', src).get();
       nks.forEach(function (d) { b.update(d.ref, { duAn: tgt, duAnTen: String(tp.ten || '') }); n.nk++; k++; });
       var m = JSON.parse(JSON.stringify(tp)); m.goi = m.goi && typeof m.goi === 'object' ? m.goi : {};
@@ -782,6 +816,7 @@
       });
       m.ghiChu = [String(m.ghiChu || ''), 'Gộp từ dự án "' + sp.ten + '"' + (sp.ghiChu ? ': ' + sp.ghiChu : '')].filter(Boolean).join(' | ').slice(0, 4000);
       m.log = (Array.isArray(m.log) ? m.log : []).concat(Array.isArray(sp.log) ? sp.log : []).concat([{ t: now, m: 'Gộp dự án "' + sp.ten + '" vào dự án này' }]).sort(function (x, y) { return (x.t || 0) - (y.t || 0); }).slice(-40);
+      m.thamGia = (Array.isArray(m.thamGia) ? m.thamGia : []).concat((Array.isArray(sp.thamGia) ? sp.thamGia : []).filter(function (x) { return !(m.thamGia || []).includes(x); }));
       m.sua = now;
       b.set(db().collection('projects').doc(tgt), m); b.delete(db().collection('projects').doc(src));
       await b.commit();
@@ -823,7 +858,8 @@
       '<p class="mut sm" id="hpx-key-msg" style="margin:0">Khóa chỉ lưu trong kho dữ liệu riêng của quản trị, không nằm trong mã app, chỉ máy anh dùng. Mỗi lượt gọi tính tiền vào tài khoản Claude của anh; anh nên đặt hạn mức chi tiêu hằng tháng trong Claude Console.</p></details>';
     var cc = '<section class="hpx-set"><h3>Chấm công</h3>' +
       '<div class="hpx-g2"><label class="hpx-f">Vĩ độ<input id="hpx-lat" inputmode="decimal" value="' + esc(CC.lat) + '"></label><label class="hpx-f">Kinh độ<input id="hpx-lng" inputmode="decimal" value="' + esc(CC.lng) + '"></label>' +
-      '<label class="hpx-f">Bán kính (m)<input id="hpx-r" type="number" min="20" max="2000" value="' + esc(CC.banKinh) + '"></label><label class="hpx-f">Cho phép trễ (phút)<input id="hpx-tre" type="number" min="0" max="120" value="' + esc(CC.choTre) + '"></label>' +
+      '<label class="hpx-f">Bán kính (m)<input id="hpx-r" type="number" min="20" max="2000" value="' + esc(CC.banKinh) + '"></label><label class="hpx-f">Vào trễ không tính (phút)<input id="hpx-tre" type="number" min="0" max="120" value="' + esc(CC.choTre) + '"></label>' +
+      '<label class="hpx-f">Về sớm không tính (phút)<input id="hpx-som" type="number" min="0" max="120" value="' + esc(CC.choSom == null ? 10 : CC.choSom) + '"></label><label class="hpx-f">Mốc buổi chiều<input id="hpx-trua" type="time" value="' + esc(CC.gioTrua || '12:00') + '"></label>' +
       '<label class="hpx-f">Giờ vào<input id="hpx-gv" type="time" value="' + esc(CC.gioVao) + '"></label><label class="hpx-f">Giờ ra<input id="hpx-gr" type="time" value="' + esc(CC.gioRa) + '"></label></div>' +
       '<div class="seg"><button data-hpx="cc-here">Lấy vị trí hiện tại làm tâm</button><button data-hpx="cc-save">Lưu cài đặt chấm công</button></div>' +
       '<p class="mut sm" id="hpx-cc-set-msg" style="margin:0">Tâm mặc định lấy theo bản đồ địa chỉ 275E Phạm Ngũ Lão sát vách. Khi anh đang ở công ty, bấm "Lấy vị trí hiện tại làm tâm" rồi Lưu để chính xác hơn.</p></section>';
@@ -891,11 +927,11 @@
     catch (e) { setMsg('#hpx-cc-set-msg', 'Chưa lấy được vị trí, anh bật định vị cho app rồi thử lại.'); }
   }
   async function ccSave() {
-    var lat = parseFloat($('#hpx-lat').value), lng = parseFloat($('#hpx-lng').value), r = parseInt($('#hpx-r').value, 10), tre = parseInt($('#hpx-tre').value, 10) || 0, gv = $('#hpx-gv').value, gr = $('#hpx-gr').value;
+    var lat = parseFloat($('#hpx-lat').value), lng = parseFloat($('#hpx-lng').value), r = parseInt($('#hpx-r').value, 10), tre = parseInt($('#hpx-tre').value, 10) || 0, som = parseInt(($('#hpx-som') || {}).value, 10), trua = ($('#hpx-trua') || {}).value || '12:00', gv = $('#hpx-gv').value, gr = $('#hpx-gr').value;
     if (!(lat > 8 && lat < 24 && lng > 102 && lng < 110)) { setMsg('#hpx-cc-set-msg', 'Tọa độ chưa đúng (phải nằm trong Việt Nam).'); return; }
     if (!(r >= 20 && r <= 2000)) { setMsg('#hpx-cc-set-msg', 'Bán kính từ 20 đến 2000 m.'); return; }
     if (hm2min(gv) == null || hm2min(gr) == null) { setMsg('#hpx-cc-set-msg', 'Anh nhập giờ vào và giờ ra.'); return; }
-    var d = { lat: lat, lng: lng, banKinh: r, choTre: Math.max(0, Math.min(120, tre)), gioVao: gv, gioRa: gr, diaChi: CC.diaChi || DEF_CC.diaChi };
+    var d = { lat: lat, lng: lng, banKinh: r, choTre: Math.max(0, Math.min(120, tre)), choSom: Math.max(0, Math.min(120, isNaN(som) ? 10 : som)), gioTrua: hm2min(trua) == null ? '12:00' : trua, gioVao: gv, gioRa: gr, diaChi: CC.diaChi || DEF_CC.diaChi };
     try { await db().collection('config').doc('chamcong').set(d); CC = Object.assign({}, DEF_CC, d); toast('Đã lưu cài đặt chấm công'); ccCard(); }
     catch (e) { setMsg('#hpx-cc-set-msg', 'Chưa lưu được. Anh kiểm tra đã dán luật bảo mật mới trong Firebase chưa.'); }
   }
@@ -959,7 +995,7 @@
     '.hpx-tb{max-width:820px!important}.hpx-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:6px 0 12px}.hpx-row label{font-size:14px}.hpx-row input,.hpx-row select{display:block;min-height:44px;margin-top:4px;padding:0 10px;border:1.5px solid var(--ln);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}',
     '.hpx-sum{margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.6}',
     '.hpx-nkf{border:1px solid var(--ln);border-radius:14px;padding:14px;margin:0 0 16px;background:var(--pan)}.hpx-day{margin:16px 0 6px;font-size:14.5px}.hpx-nkl{list-style:none;margin:0;padding:0}.hpx-nki{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--ln);padding:8px 0}.hpx-nki small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.hpx-tep a{margin-right:10px}.hpx-sums{margin-bottom:8px;font-size:14px}.hpx-badt{color:var(--corT)}',
-    '.hpx-tw{overflow-x:auto}.hpx-t{width:100%;border-collapse:collapse;font-size:14px}.hpx-t th,.hpx-t td{border:1px solid var(--ln);padding:6px 8px;text-align:left;vertical-align:top}.hpx-t th{background:var(--pan)}.hpx-t small{display:block;color:var(--mut);font-size:12.5px}.hpx-t small.hpx-bad{color:var(--corT)}'
+    '.hpx-tw{overflow-x:auto}.hpx-t{width:100%;border-collapse:collapse;font-size:14px}.hpx-t th,.hpx-t td{border:1px solid var(--ln);padding:6px 8px;text-align:left;vertical-align:top}.hpx-t th{background:var(--pan)}.hpx-t small{display:block;color:var(--mut);font-size:12.5px}.hpx-t small.hpx-bad{color:var(--corT)}.hpx-t small.hpx-warn{color:#b26a00}'
   ].join('\n');
   document.head.appendChild(css);
 
