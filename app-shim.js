@@ -144,13 +144,14 @@
       start: function () {
         return new Promise(function (res, rej) {
           try { if (rec) try { rec.abort(); } catch (e) {} } catch (e) {}
-          rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = true; rec.maxAlternatives = 1;
+          // Mỗi lần bấm là một câu (continuous = false): Safari trên iPhone bắt câu ngắn chuẩn hơn và tự dừng khi ngừng nói.
+          rec = new SR(); rec.lang = 'vi-VN'; rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
           var ok = false;
           rec.onstart = function () { ok = true; setOn(true); res(); };
           rec.onresult = function (ev) {
             var inter = '';
             for (var i = ev.resultIndex; i < ev.results.length; i++) {
-              var r = ev.results[i], t = (r[0] && r[0].transcript || '').trim();
+              var r = ev.results[i], best = r[0]; for (var j = 1; j < r.length; j++) if (r[j] && (r[j].confidence || 0) > ((best && best.confidence) || 0)) best = r[j]; var t = (best && best.transcript || '').trim();
               if (!t) continue;
               if (r.isFinal) emit(fin, { text: t }); else inter += (inter ? ' ' : '') + t;
             }
