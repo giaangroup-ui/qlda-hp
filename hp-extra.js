@@ -1053,7 +1053,6 @@
     else if (k === 'push-on') pushOn();
     else if (k === 'push-test') pushTest();
     else if (k === 'push-off') pushOff();
-    else if (k === 'push-later') { var d = $('#hpx-pask'); if (d) d.remove(); try { localStorage.setItem('hp-pask-' + (A.user && A.user.uid), '0'); } catch (e) {} }
     else if (k === 'upd-check') checkVersion(true);
     else if (k === 'nk-open') nkOpen();
     else if (k === 'pj-merge') mgOpen();
@@ -1095,15 +1094,15 @@
     '.hpx-sum{margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.6}',
     '.hpx-nkf{border:1px solid var(--ln);border-radius:14px;padding:14px;margin:0 0 16px;background:var(--pan)}.hpx-day{margin:16px 0 6px;font-size:14.5px}.hpx-nkl{list-style:none;margin:0;padding:0}.hpx-nki{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--ln);padding:8px 0}.hpx-nki small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.hpx-tep a{margin-right:10px}.hpx-sums{margin-bottom:8px;font-size:14px}.hpx-badt{color:var(--corT)}',
     '.hpx-tw{overflow-x:auto}.hpx-t{width:100%;border-collapse:collapse;font-size:14px}.hpx-t th,.hpx-t td{border:1px solid var(--ln);padding:6px 8px;text-align:left;vertical-align:top}.hpx-t th{background:var(--pan)}.hpx-t small{display:block;color:var(--mut);font-size:12.5px}.hpx-t small.hpx-bad{color:var(--corT)}.hpx-t small.hpx-warn{color:#b26a00}',
-    '.hpx-push{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(200,241,105,.12);border:1px solid var(--ln)}.hpx-push p{margin:4px 0 8px;font-size:13.5px;line-height:1.45}.hpx-push .btn,.hpx-set .seg .btn{margin-right:6px;margin-bottom:6px}',
-    '.hpx-pask{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:58;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:var(--bg,#0e1816);color:var(--ink,#fff);border:1px solid var(--ln);box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:520px;margin:0 auto}.hpx-pask span{font-size:14px;line-height:1.45;color:var(--mut)}.hpx-pask div{display:flex;gap:8px;margin-top:4px}'
+    '.hpx-push{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(200,241,105,.12);border:1px solid var(--ln)}.hpx-push p{margin:4px 0 8px;font-size:13.5px;line-height:1.45}.hpx-push .btn,.hpx-set .seg .btn{margin-right:6px;margin-bottom:6px}'
   ].join('\n');
   document.head.appendChild(css);
 
   /* =====================================================================
      NHẮC CHẤM CÔNG BẰNG THÔNG BÁO ĐIỆN THOẠI (Web Push mặc định qua qlda-push)
-     Mỗi máy bấm "Bật nhắc" một lần để cho phép thông báo; đăng ký lưu trên Supabase.
+     Mặc định bật: lần chạm đầu trên máy sẽ hỏi quyền thông báo gốc, không hiện banner.
      Lịch 07:45 và 16:45 (Thứ 2 – Thứ 7) do pg_cron trên Supabase gửi tự động.
+     Khi app đang mở, máy cũng tự nhắc trong app đúng hai mốc đó.
      ===================================================================== */
   var PUSH_API = 'https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-push';
   var DEFAULT_VAPID = 'BBmVjIB2_YFZohtVP7EZzfksGxw4-5O0Bl3tFtraQJg40UVtHZOFiRk8_Ga0bTJR-YA7XbTkx9c6N02d5vdzC4s';
@@ -1153,6 +1152,24 @@
     pushUi();
     pushAsk();
     if (pushOk() && Notification.permission === 'granted' && !pushOptOut()) pushToken(false);
+    else pushAutoArm();
+  }
+  function pushAutoKey() { return 'hp-push-auto-' + ((A && A.user && A.user.uid) || ''); }
+  function pushAutoArm() {
+    if (!A || !pushOk() || pushOptOut()) return;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+    try { if (localStorage.getItem(pushAutoKey()) === '1') return; } catch (e) {}
+    var done = false;
+    var go = function () {
+      if (done) return;
+      done = true;
+      try { document.removeEventListener('pointerdown', go, true); } catch (e) {}
+      try { document.removeEventListener('click', go, true); } catch (e) {}
+      try { localStorage.setItem(pushAutoKey(), '1'); } catch (e) {}
+      pushToken(true);
+    };
+    document.addEventListener('pointerdown', go, { once: true, capture: true });
+    document.addEventListener('click', go, { once: true, capture: true });
   }
   function pushState() {
     if (!PUSH.vapid) PUSH.vapid = DEFAULT_VAPID;
@@ -1185,7 +1202,7 @@
     if (st === 'chuabat' || st === 'loi') btns = '<button type="button" class="btn neon sm" data-hpx="push-on">🔔 Bật nhắc trên máy này</button>';
     if (st === 'bat') btns = '<button type="button" class="btn neon sm" data-hpx="push-test">🧪 Thử thông báo</button><button type="button" class="btn line sm" data-hpx="push-off">Tắt trên máy này</button>';
     return '<section class="hpx-set"><h3>Nhắc chấm công trên điện thoại</h3>' +
-      '<p class="mut sm" style="margin:0 0 8px">Đã kích hoạt mặc định. Máy sẽ tự nhắc chấm công lúc 07:45 và 16:45 (Thứ 2 – Thứ 7), kể cả khi không mở app.</p>' +
+      '<p class="mut sm" style="margin:0 0 8px">Đã bật mặc định · Tự chủ động nhắc chấm công lúc 07:45 và 16:45 (Thứ 2 – Thứ 7)</p>' +
       '<p class="mut sm" style="margin:0 0 8px">' + esc(pushDeviceMsg(st)) + '</p>' +
       (btns ? '<div class="seg">' + btns + '</div>' : '') + '</section>';
   }
@@ -1197,13 +1214,8 @@
       (st === 'chuabat' || st === 'loi' ? '<button type="button" class="btn neon sm" data-hpx="push-on">Bật nhắc</button>' : '') +
       (st === 'bat' ? '<button type="button" class="btn line sm hpx-light" data-hpx="push-test">Thử thông báo</button><button type="button" class="btn line sm hpx-light" data-hpx="push-off">Tắt trên máy này</button>' : '');
   }
-  // Lần đầu mở app từ màn hình chính: mời bật nhắc ngay (iPhone bắt buộc người dùng bấm thì mới hỏi quyền)
   function pushAsk() {
-    if (!A || pushState() !== 'chuabat' || $('#hpx-pask')) return;
-    var k = 'hp-pask-' + (A.user && A.user.uid); try { if (localStorage.getItem(k) === '0') return; } catch (e) {}
-    var d = document.createElement('div'); d.id = 'hpx-pask'; d.className = 'hpx-pask'; d.setAttribute('role', 'dialog');
-    d.innerHTML = '<b>Cho app nhắc bạn chấm công nhé?</b><span>Đúng 07:45 và 16:45 (Thứ 2 – Thứ 7) điện thoại báo như tin Zalo, kể cả khi không mở app.</span><div><button type="button" class="btn neon sm" data-hpx="push-on">Bật nhắc</button><button type="button" class="btn line sm" data-hpx="push-later">Để sau</button></div>';
-    document.body.appendChild(d);
+    var d = $('#hpx-pask'); if (d) d.remove();
   }
   async function pushToken(ask) {
     if (!pushOk() || !A) return false;
@@ -1225,7 +1237,7 @@
     } catch (e) { PUSH.st = 'loi'; pushUi(); return false; }
   }
   async function pushOn() {
-    var d = $('#hpx-pask'); if (d) d.remove();
+    pushAsk();
     pushSetOptOut(false);
     var ok = await pushToken(true);
     if (ok) { toast('Đã bật nhắc chấm công lúc 07:45 và 16:45'); pushTest(); }
@@ -1260,6 +1272,79 @@
     await pushLocalNote();
   }
 
+  /* Nhắc trong app lúc 07:45 và 16:45, mặc định bật. Tắt bằng localStorage hp-cc-remind-off = 1. */
+  var CC_REMIND = { timer: null, last: null, now: null, rec: null };
+  function ccRemindOff() { try { return localStorage.getItem('hp-cc-remind-off') === '1'; } catch (e) { return false; } }
+  function ccRemindDow(d) {
+    var n = vnParts(d).ngay;
+    return new Date(n + 'T12:00:00+07:00').getUTCDay();
+  }
+  function ccRemindMark(today, slot) { return 'hp-ccrem-' + today + '-' + slot; }
+  function ccRemindMarked(today, slot) { try { return localStorage.getItem(ccRemindMark(today, slot)) === '1'; } catch (e) { return false; } }
+  function ccRemindSetMark(today, slot) { try { localStorage.setItem(ccRemindMark(today, slot), '1'); } catch (e) {} }
+  async function ccRemindHas(loai, today) {
+    if (CC_REMIND.rec) return loai === 'vao' ? !!CC_REMIND.rec.vao : !!CC_REMIND.rec.ra;
+    var uid = A && A.user && A.user.uid; if (!uid) return false;
+    if (CCMINE.has(today + '_' + uid + '_' + loai)) return true;
+    try {
+      var s = await db().collection('chamcong').doc(today + '_' + uid + '_' + loai).get();
+      return !!(s && s.exists);
+    } catch (e) { return false; }
+  }
+  function ccRemindSpeak(text) {
+    try { if (window.HPVoice && !HPVoice.muted()) HPVoice.speak(text); } catch (e) {}
+  }
+  async function ccRemindTick(opt) {
+    opt = opt || {};
+    var now = opt.now || CC_REMIND.now || new Date();
+    if (!(now instanceof Date)) now = new Date(now);
+    var out = { fired: '', skipped: '', today: '', min: 0, dow: 0 };
+    CC_REMIND.last = out;
+    if (!A || !A.user) { out.skipped = 'login'; return out; }
+    if (ccRemindOff()) { out.skipped = 'off'; return out; }
+    var p = vnParts(now), today = p.ngay, min = p.min, dow = ccRemindDow(now);
+    out.today = today; out.min = min; out.dow = dow;
+    if (!(dow >= 1 && dow <= 6)) { out.skipped = 'sunday'; return out; }
+    var sang = min >= (7 * 60 + 45) && min <= (8 * 60 + 15);
+    var chieu = min >= (16 * 60 + 45) && min <= (17 * 60 + 15);
+    if (sang) {
+      if (ccRemindMarked(today, 'sang')) { out.skipped = 'marked-sang'; return out; }
+      if (await ccRemindHas('vao', today)) { out.skipped = 'vao'; return out; }
+      ccRemindSetMark(today, 'sang');
+      toast('⏰ Đến giờ chấm công sáng (07:45) rồi ạ!');
+      ccRemindSpeak('Đã đến 7 giờ 45 phút, mời anh chị chấm công vào ca nhé.');
+      out.fired = 'sang';
+      return out;
+    }
+    if (chieu) {
+      if (ccRemindMarked(today, 'chieu')) { out.skipped = 'marked-chieu'; return out; }
+      if (await ccRemindHas('ra', today)) { out.skipped = 'ra'; return out; }
+      ccRemindSetMark(today, 'chieu');
+      toast('⏰ Đến giờ chấm công chiều (16:45) rồi ạ!');
+      ccRemindSpeak('Đã đến 16 giờ 45 phút, mời anh chị chấm công ra ca nhé.');
+      out.fired = 'chieu';
+      return out;
+    }
+    out.skipped = 'window';
+    return out;
+  }
+  function ccRemindStart() {
+    if (CC_REMIND.timer) return;
+    ccRemindTick();
+    CC_REMIND.timer = setInterval(function () { ccRemindTick(); }, 60000);
+  }
+  window.__HP_TEST_CC_REMIND = {
+    tick: ccRemindTick,
+    start: ccRemindStart,
+    last: function () { return CC_REMIND.last; },
+    setNow: function (d) { CC_REMIND.now = d ? new Date(d) : null; },
+    setRec: function (rec) { CC_REMIND.rec = rec || null; },
+    setUser: function (a) { A = a; },
+    loadPush: function () { return pushLoad(); },
+    ask: pushAsk,
+    autoArm: pushAutoArm
+  };
+
   async function boot() {
     try { if (window.__fbMembers) A = await window.__fbMembers(); } catch (e) {}
     if (!A) return;
@@ -1270,6 +1355,7 @@
     try { if (window.__HP && window.__HP.lawFetch) window.__HP.lawFetch(false); } catch (e) {}
     ccLoad();
     pushLoad();
+    ccRemindStart();
   }
 
   window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, builtinAi: BUILTIN_AI, builtinTest: builtinTest, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } } };
