@@ -52,3 +52,5 @@ Thử: /tmp/t/run38.js (+ hồi quy run25, 27, 29, 31, 32, 33, 35, 36, 37).
 - Sao lấp lánh trên trời, tuyết rơi sáng hơn (một phần bông tuyết chớp), dây đèn chớp nháy.
 - Mũ Noel cho mọi linh vật (crit() bọc mũ khi mùa Noel, trừ hình rất nhỏ), các con trong tranh vườn đội mũ đúng đầu và cử động theo.
 - Nhạc Noel tự phát, mặc định bật: Jingle Bells, Silent Night, We Wish You a Merry Christmas (giai điệu đã hết bản quyền, app tự chơi bằng Web Audio, không dùng bản thu). Thử phát ngay lúc mở; máy chặn thì phát ở lần chạm/bấm/gõ đầu tiên. Nút nốt nhạc cạnh nút Cài đặt để tắt/bật (nhớ theo máy). Nút Tắt tiếng ở cổng chào cũng tắt nhạc.
+- Nhắc chấm công bằng thông báo điện thoại (gộp vào 2026-12-24.1): firebase-messaging-compat; hp-extra pushLoad/pushBox/pushAsk/pushToken (mã máy ở push/{uid}); sw.js nhận push + chạm mở app; Cài đặt có ô Khóa Web Push (config/push.vapid). LUẬT BẢO MẬT ĐỔI: thêm match /push/{u}.
+- Trạm nhắc: /mnt/project-files/qlda-hp-nhac/worker.js (Cloudflare Worker, lịch 45 0 * * MON-SAT và 45 9 * * MON-SAT = 7:45, 16:45 giờ VN (anh đổi 24/12); bỏ qua ai đã chấm công; xóa mã máy hết hạn) và HUONG-DAN.md. Thư mục này không đưa lên kho công khai.

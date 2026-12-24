@@ -185,6 +185,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Mã máy nhận thông báo nhắc chấm công: mỗi người tự ghi, xóa của mình; quản trị đọc. Trạm nhắc đọc bằng tài khoản dịch vụ.
+    match /push/{u} {
+      allow read: if isAdmin() || (signedIn() && u == request.auth.uid);
+      allow create, update: if isMember() && u == request.auth.uid
+        && request.resource.data.keys().hasOnly(['token', 'uid', 'ten', 't', 'ios'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.token is string && request.resource.data.token.size() < 600;
+      allow delete: if isAdmin() || (signedIn() && u == request.auth.uid);
+    }
+
     // Đang online và chuông gọi.
     match /presence/{u} {
       allow read: if isMember();

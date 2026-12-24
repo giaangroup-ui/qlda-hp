@@ -49,3 +49,21 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const c = res.clone(); caches.open(VER).then(ca => ca.put(e.request, c)); return res; })));
   }
 });
+
+// Thông báo nhắc chấm công (Web Push qua Firebase Cloud Messaging): hiện thông báo, chạm vào thì mở app.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { notification: { body: e.data ? e.data.text() : '' } }; }
+  const n = d.notification || {}, x = d.data || {};
+  const title = n.title || x.title || 'QLDA Hợp Phát';
+  const body = n.body || x.body || 'Đến giờ chấm công rồi nha.';
+  e.waitUntil(self.registration.showNotification(title, { body, icon: BASE + 'app-icons/icon-192.png', badge: BASE + 'app-icons/icon-192.png', tag: x.tag || 'hp-nhac', renotify: true, data: { url: BASE + (x.hash || '#nhan-su') } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || BASE;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
+    for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.focus(); try { c.navigate(url); } catch (_) {} return; }
+    return self.clients.openWindow(url);
+  }));
+});
