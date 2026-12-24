@@ -1,5 +1,5 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
-const VER = 'qlda-hp-v24';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
+const VER = 'qlda-hp-v25';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
 const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
 
@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('message', e => { if (e.data && e.data.kind === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k !== 'qlda-blob').map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VER && k !== 'qlda-blob' && k !== 'qlda-tts-cache-v1').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 async function blobFromPage(id) {
@@ -36,6 +36,7 @@ async function blobFromPage(id) {
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
+  if (u.hostname === 'fkccxzworbmxonqtqnnl.supabase.co') return;
   if (u.origin !== location.origin || e.request.method !== 'GET') return;
   if (!u.pathname.startsWith(BASE)) return;
   const rel = u.pathname.slice(BASE.length);

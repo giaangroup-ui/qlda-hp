@@ -138,7 +138,7 @@
     });
   }
 
-  /* ---------- giọng đọc dùng giọng tiếng Việt của máy ---------- */
+  /* ---------- giọng đọc neural qua HPVoice / qlda-tts ---------- */
   // Nói để nhập chữ: Web Speech API, tiếng Việt. Trả null nếu trình duyệt không có.
   function makeDictation() {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -177,25 +177,16 @@
     };
   }
   function makeTTS() {
-    var sy = window.speechSynthesis; if (!window.HPVoice && (!sy || !window.SpeechSynthesisUtterance)) return null;
+    if (!window.HPVoice) return null;
     var lineCb = null;
     return {
       speak: async function (lines) {
         if (typeof lines === 'string') lines = [{ text: lines }];
-        if (window.HPVoice) {
-          await window.HPVoice.speakLines(lines.map(function (l) { return { t: l.text || l.t || '' }; }), function (i) {
-            if (lineCb && lines[i] && lines[i].id != null) try { lineCb({ id: lines[i].id }); } catch (e) {}
-          });
-          return;
-        }
-        var vs = sy.getVoices().filter(function (v) { return /^vi/i.test(v.lang); });
-        var v = vs.find(function (x) { return /HoaiMy|NamMinh|Natural|Online|Neural|Nâng cao|enhanced|premium|Linh/i.test(x.name); }) || vs[0] || null;
-        for (var i = 0; i < lines.length; i++) {
-          var l = lines[i]; if (lineCb && l.id != null) try { lineCb({ id: l.id }); } catch (e) {}
-          await new Promise(function (r) { var u = new SpeechSynthesisUtterance(l.text); if (v) u.voice = v; u.lang = v ? v.lang : 'vi-VN'; u.rate = 0.95; u.pitch = 1.02; var done = false, end = function () { if (!done) { done = true; r(); } }; u.onend = u.onerror = end; setTimeout(end, Math.max(6000, String(l.text).length * 150)); sy.speak(u); });
-        }
+        await window.HPVoice.speakLines(lines.map(function (l) { return { t: l.text || l.t || '' }; }), function (i) {
+          if (lineCb && lines[i] && lines[i].id != null) try { lineCb({ id: lines[i].id }); } catch (e) {}
+        });
       },
-      stop: function () { try { window.HPVoice && window.HPVoice.stop(); } catch (e) {} try { sy && sy.cancel(); } catch (e) {} },
+      stop: function () { try { window.HPVoice && window.HPVoice.stop(); } catch (e) {} try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {} },
       onLine: function (cb) { lineCb = cb; }
     };
   }

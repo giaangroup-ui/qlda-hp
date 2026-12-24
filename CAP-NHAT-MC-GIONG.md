@@ -1,5 +1,10 @@
-# Bản 2026-12-24.4 — sửa giọng MC trên điện thoại và nút tắt
+# Bản 2026-12-24.5 — giọng neural 100% qua qlda-tts
 
-- **Giọng neural trên điện thoại:** mở khóa loa bằng một thẻ `<audio>` dùng lại sau lần chạm đầu; iPhone phát MP3 neural bằng thẻ này để các câu nối tiếp không bị Safari chặn rồi rơi về giọng máy. Đường dẫn MP3 luôn tính từ thư mục app (`/qlda-hp/voice/...`).
-- **Nút tắt / Dừng MC:** dừng ngay mọi đoạn MP3 đang phát, hủy hàng đợi, `speechSynthesis.cancel()`, xóa hẹn giờ cổng chào. Nút MC đổi thành **Dừng** khi đang đọc. Khi đã tắt, bảng tin tự chuyển slide cũng không đọc lại.
-- Tệp đổi: `hp-voice.js`, `index.html`, `hp-extra.js`, `sw.js` (`qlda-hp-v24`), `version.json` (`2026-12-24.4`). Luật Firestore không đổi. Linh vật vẫn là Kiến Vàng.
+- **Linh vật giữ nguyên:** cổng chào, màn đăng nhập và bảng tin dùng lại Kiến Vàng và các linh thú trong `icons/`. Không dùng ảnh người.
+- **Hai giọng neural:** `Nữ — mềm mại, điệu` là Hoài My, `Nam — trầm ấm, nam tính` là Nam Minh.
+- **Câu cố định:** cổng chào, ngày tháng, số việc, câu kết vẫn phát MP3 đã thu sẵn trong `voice/`.
+- **Câu động:** tên việc, tên người, tên dự án, tin pháp luật, lời Kiến Vàng, nghe thử đều gọi `qlda-tts` trên Supabase, cùng hai giọng trên. App tách câu, tải trước câu kế, lưu MP3 vào Cache Storage `qlda-tts-cache-v1`.
+- **Không còn giọng máy:** không gọi `speechSynthesis.speak`. Mất mạng hoặc TTS lỗi thì im lặng.
+- **Tắt tiếng / Dừng:** tăng `speechRunId`, hủy mọi `fetch` đang chạy, dừng thẻ `<audio>`, xóa hàng đợi. Khi đang tắt, lời chào tự động không phát.
+- **Trợ lý AI:** ngữ cảnh Firestore gồm việc mở, việc trễ, hạn, người nhận, phần trăm tiến độ. Câu trả lời bám dữ liệu thật, viết sẵn để đọc thành tiếng.
+- Tệp đổi: `hp-voice.js`, `index.html`, `hp-extra.js`, `app-shim.js`, `sw.js` (`qlda-hp-v25`), `version.json` (`2026-12-24.5`). Luật Firestore không đổi.
