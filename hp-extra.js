@@ -931,7 +931,7 @@
     if (SETINFO.mine == null && tramOn()) aiUse(A.user.uid + '_' + aiNgay()).then(function (n) { if (n == null) return; SETINFO.mine = n; var m = $('#hpx-mine'); if (m) m.textContent = n; });
     if (!A.admin) return '<section><h3>Trợ lý AI</h3><p class="mut sm" style="margin:0">' + (tramOn()
       ? 'Trợ lý AI đang bật cho cả đội qua trạm riêng. Hôm nay bạn đã dùng <span id="hpx-mine">' + (SETINFO.mine == null ? '…' : SETINFO.mine) + '</span>/' + lim1 + ' lượt.'
-      : 'Trợ lý AI đang bật sẵn cho cả đội. Kiến Vàng và Vườn AI dùng dữ liệu việc thật trong app.') + '</p></section>' + ver;
+      : 'Trợ lý AI đang bật sẵn cho cả đội. Kiến Vàng và Vườn AI dùng dữ liệu việc thật trong app.') + '</p></section>' + pushSetHtml() + ver;
     if (SETINFO.team == null && tramUrl()) aiUse('team_' + aiNgay()).then(function (n) { if (n == null) return; SETINFO.team = n; var m = $('#hpx-team'); if (m) m.textContent = n; });
     var tu = tramUrl() || (AIC && AIC.url) || '', tm = (AIC && AIC.model) || AI_DEF.model;
     var tram = '<section class="hpx-set"><h3>Trợ lý AI Claude cho cả đội</h3>' +
@@ -958,9 +958,7 @@
       '<div class="seg"><button data-hpx="cc-here">Lấy vị trí hiện tại làm tâm</button><button data-hpx="cc-save">Lưu cài đặt chấm công</button></div>' +
       '<p class="mut sm" id="hpx-cc-set-msg" style="margin:0">Tâm mặc định lấy theo bản đồ địa chỉ 275E Phạm Ngũ Lão sát vách. Khi anh đang ở công ty, bấm "Lấy vị trí hiện tại làm tâm" rồi Lưu để chính xác hơn.</p></section>';
     if (SETINFO.used == null && k) usedToday().then(function (n) { SETINFO.used = n; var m = $('#hpx-used'); if (m) m.textContent = n; });
-    var ps = '<section class="hpx-set"><h3>Nhắc chấm công trên điện thoại</h3><p class="mut sm" style="margin:0 0 8px">' + (PUSH.vapid ? 'Đã có khóa Web Push (…' + esc(PUSH.vapid.slice(-6)) + '). ' : 'Chưa có khóa Web Push. ') + 'Lịch gửi lúc 7:45 và 16:45 do trạm nhắc Cloudflare đảm nhận (xem hướng dẫn).</p>' +
-      '<label class="hpx-f">Khóa Web Push (Key pair trong Firebase > Project settings > Cloud Messaging > Web Push certificates)<input id="hpx-vapid" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + esc(PUSH.vapid) + '"></label>' +
-      '<div class="seg"><button data-hpx="push-save">Lưu khóa</button></div><p class="mut sm" id="hpx-push-msg" style="margin:0">Khóa này là khóa công khai, lưu trong cấu hình chung của app.</p></section>';
+    var ps = pushSetHtml();
     return tram + ai + cc + ps + ver;
   }
   function setMsg(id, t) { var m = $(id); if (m) m.textContent = t; }
@@ -1054,8 +1052,8 @@
     else if (k === 'cc-save') ccSave();
     else if (k === 'push-on') pushOn();
     else if (k === 'push-test') pushTest();
+    else if (k === 'push-off') pushOff();
     else if (k === 'push-later') { var d = $('#hpx-pask'); if (d) d.remove(); try { localStorage.setItem('hp-pask-' + (A.user && A.user.uid), '0'); } catch (e) {} }
-    else if (k === 'push-save') pushVapidSave();
     else if (k === 'upd-check') checkVersion(true);
     else if (k === 'nk-open') nkOpen();
     else if (k === 'pj-merge') mgOpen();
@@ -1097,87 +1095,169 @@
     '.hpx-sum{margin:0 0 12px;padding-left:18px;font-size:14px;line-height:1.6}',
     '.hpx-nkf{border:1px solid var(--ln);border-radius:14px;padding:14px;margin:0 0 16px;background:var(--pan)}.hpx-day{margin:16px 0 6px;font-size:14.5px}.hpx-nkl{list-style:none;margin:0;padding:0}.hpx-nki{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid var(--ln);padding:8px 0}.hpx-nki small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.hpx-tep a{margin-right:10px}.hpx-sums{margin-bottom:8px;font-size:14px}.hpx-badt{color:var(--corT)}',
     '.hpx-tw{overflow-x:auto}.hpx-t{width:100%;border-collapse:collapse;font-size:14px}.hpx-t th,.hpx-t td{border:1px solid var(--ln);padding:6px 8px;text-align:left;vertical-align:top}.hpx-t th{background:var(--pan)}.hpx-t small{display:block;color:var(--mut);font-size:12.5px}.hpx-t small.hpx-bad{color:var(--corT)}.hpx-t small.hpx-warn{color:#b26a00}',
-    '.hpx-push{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(200,241,105,.12);border:1px solid var(--ln)}.hpx-push p{margin:4px 0 8px;font-size:13.5px;line-height:1.45}.hpx-push .btn{margin-right:6px}',
+    '.hpx-push{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(200,241,105,.12);border:1px solid var(--ln)}.hpx-push p{margin:4px 0 8px;font-size:13.5px;line-height:1.45}.hpx-push .btn,.hpx-set .seg .btn{margin-right:6px;margin-bottom:6px}',
     '.hpx-pask{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:58;display:flex;flex-direction:column;gap:6px;padding:14px 16px;border-radius:16px;background:var(--bg,#0e1816);color:var(--ink,#fff);border:1px solid var(--ln);box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:520px;margin:0 auto}.hpx-pask span{font-size:14px;line-height:1.45;color:var(--mut)}.hpx-pask div{display:flex;gap:8px;margin-top:4px}'
   ].join('\n');
   document.head.appendChild(css);
 
   /* =====================================================================
-     NHẮC CHẤM CÔNG BẰNG THÔNG BÁO ĐIỆN THOẠI (Web Push qua Firebase Cloud Messaging, miễn phí)
-     Mỗi máy bấm "Bật nhắc" một lần để cho phép thông báo; mã máy lưu ở push/{uid}.
-     Trạm nhắc (Cloudflare Worker có lịch 7:45 và 16:45) đọc push/ rồi gửi. Xem qlda-hp-nhac/HUONG-DAN.md.
+     NHẮC CHẤM CÔNG BẰNG THÔNG BÁO ĐIỆN THOẠI (Web Push mặc định qua qlda-push)
+     Mỗi máy bấm "Bật nhắc" một lần để cho phép thông báo; đăng ký lưu trên Supabase.
+     Lịch 07:45 và 16:45 (Thứ 2 – Thứ 7) do pg_cron trên Supabase gửi tự động.
      ===================================================================== */
-  var PUSH = { vapid: '', st: '' };
-  function pushOk() { return 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window && window.firebase && firebase.messaging; }
+  var PUSH_API = 'https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-push';
+  var DEFAULT_VAPID = 'BBmVjIB2_YFZohtVP7EZzfksGxw4-5O0Bl3tFtraQJg40UVtHZOFiRk8_Ga0bTJR-YA7XbTkx9c6N02d5vdzC4s';
+  var PUSH = { vapid: DEFAULT_VAPID, st: '', endpoint: '' };
+  function pushOk() { return 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window; }
   function standalone() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
   function isIOS() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function urlBase64ToUint8Array(base64String) {
+    var padding = '='.repeat((4 - String(base64String || '').length % 4) % 4);
+    var base64 = (String(base64String || '') + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var rawData = atob(base64);
+    var outputArray = new Uint8Array(rawData.length);
+    for (var i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+    return outputArray;
+  }
+  function pushOffKey() { return 'hp-push-off-' + ((A && A.user && A.user.uid) || ''); }
+  function pushOptOut() { try { return localStorage.getItem(pushOffKey()) === '1'; } catch (e) { return false; } }
+  function pushSetOptOut(on) { try { if (on) localStorage.setItem(pushOffKey(), '1'); else localStorage.removeItem(pushOffKey()); } catch (e) {} }
+  function pushUi() {
+    try { pushBox(); } catch (e) {}
+    try { if (hp() && hp().rSet) hp().rSet(); } catch (e) {}
+  }
+  async function pushApi(body) {
+    var r = await fetch(PUSH_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    var j = {};
+    try { j = await r.json(); } catch (e) { j = {}; }
+    return j || {};
+  }
+  function pushKeySame(sub, vapid) {
+    try {
+      var cur = sub && sub.options && sub.options.applicationServerKey;
+      if (!cur) return true;
+      var a = new Uint8Array(cur), b = urlBase64ToUint8Array(vapid);
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    } catch (e) { return true; }
+  }
   async function pushLoad() {
-    try { var s = await db().collection('config').doc('push').get(); PUSH.vapid = s.exists ? String(s.data().vapid || '') : ''; } catch (e) {}
-    pushBox(); pushAsk();
-    // Đã cho phép từ trước: làm mới mã máy mỗi lần mở app (mã có thể đổi)
-    if (PUSH.vapid && pushOk() && Notification.permission === 'granted') pushToken(false);
+    PUSH.vapid = DEFAULT_VAPID;
+    pushUi();
+    try {
+      var r = await fetch(PUSH_API, { cache: 'no-store' });
+      var j = await r.json();
+      if (j && j.vapidPublicKey) PUSH.vapid = String(j.vapidPublicKey);
+    } catch (e) {}
+    pushUi();
+    pushAsk();
+    if (pushOk() && Notification.permission === 'granted' && !pushOptOut()) pushToken(false);
   }
   function pushState() {
-    if (!PUSH.vapid) return A && A.admin ? 'chuacauhinh' : 'chuasan';
+    if (!PUSH.vapid) PUSH.vapid = DEFAULT_VAPID;
     if (isIOS() && !standalone()) return 'canthem';
     if (!pushOk()) return 'khonghotro';
     if (Notification.permission === 'denied') return 'tuchoi';
-    if (Notification.permission === 'granted') return PUSH.st === 'loi' ? 'loi' : 'bat';
+    if (PUSH.st === 'loi') return 'loi';
+    if (Notification.permission === 'granted' && !pushOptOut() && (PUSH.st === 'ok' || PUSH.endpoint)) return 'bat';
     return 'chuabat';
   }
   function pushMsgOf(st) {
     return {
-      chuacauhinh: 'Anh dán khóa Web Push trong Cài đặt để bật nhắc chấm công cho cả đội.',
-      chuasan: 'Nhắc chấm công trên điện thoại sắp có, quản trị đang cài đặt.',
-      canthem: 'iPhone chỉ nhận thông báo khi app được thêm vào màn hình chính: bấm nút Chia sẻ của Safari, chọn "Thêm vào MH chính", rồi mở app từ biểu tượng đó và bấm Bật nhắc.',
+      canthem: 'Trên iPhone, anh bấm Chia sẻ → Thêm vào Màn hình chính rồi mở từ biểu tượng app để bật thông báo.',
       khonghotro: 'Trình duyệt này chưa nhận được thông báo. Trên iPhone cần iOS 16.4 trở lên và mở app từ màn hình chính.',
       tuchoi: 'Máy đang chặn thông báo của app. Vào Cài đặt điện thoại > Thông báo > QLDA Hợp Phát, bật Cho phép thông báo, rồi mở lại app.',
-      bat: 'Đã bật: điện thoại sẽ nhắc chấm công lúc 7:45 và 16:45, kể cả khi không mở app.',
+      bat: 'Đã bật: điện thoại sẽ nhắc chấm công lúc 07:45 và 16:45 (Thứ 2 – Thứ 7), kể cả khi không mở app.',
       loi: 'Chưa đăng ký được máy này để nhận nhắc. Bạn bấm Bật nhắc lại sau ít phút.',
-      chuabat: 'Bật để điện thoại nhắc chấm công lúc 7:45 và 16:45, kể cả khi không mở app.'
+      chuabat: 'Bật để điện thoại nhắc chấm công lúc 07:45 và 16:45 (Thứ 2 – Thứ 7), kể cả khi không mở app.'
     }[st] || '';
+  }
+  function pushDeviceMsg(st) {
+    if (st === 'canthem') return 'Trên iPhone, anh bấm Chia sẻ → Thêm vào Màn hình chính rồi mở từ biểu tượng app để bật thông báo.';
+    if (st === 'bat') return 'Thiết bị này đã bật nhận thông báo';
+    if (st === 'tuchoi' || st === 'khonghotro' || st === 'loi') return pushMsgOf(st);
+    return 'Bấm nút bên dưới để cho phép máy này nhận thông báo';
+  }
+  function pushSetHtml() {
+    var st = A ? pushState() : 'chuabat';
+    var btns = '';
+    if (st === 'chuabat' || st === 'loi') btns = '<button type="button" class="btn neon sm" data-hpx="push-on">🔔 Bật nhắc trên máy này</button>';
+    if (st === 'bat') btns = '<button type="button" class="btn neon sm" data-hpx="push-test">🧪 Thử thông báo</button><button type="button" class="btn line sm" data-hpx="push-off">Tắt trên máy này</button>';
+    return '<section class="hpx-set"><h3>Nhắc chấm công trên điện thoại</h3>' +
+      '<p class="mut sm" style="margin:0 0 8px">Đã kích hoạt mặc định. Máy sẽ tự nhắc chấm công lúc 07:45 và 16:45 (Thứ 2 – Thứ 7), kể cả khi không mở app.</p>' +
+      '<p class="mut sm" style="margin:0 0 8px">' + esc(pushDeviceMsg(st)) + '</p>' +
+      (btns ? '<div class="seg">' + btns + '</div>' : '') + '</section>';
   }
   function pushBox() {
     var box = $('#cc-card'); if (!box || !A) return;
     var el = box.querySelector('.hpx-push'); if (!el) { el = document.createElement('div'); el.className = 'hpx-push'; box.appendChild(el); }
     var st = pushState();
-    el.innerHTML = '<b>Nhắc chấm công trên điện thoại</b><p>' + esc(pushMsgOf(st)) + '</p>' + (st === 'chuabat' || st === 'loi' ? '<button type="button" class="btn neon sm" data-hpx="push-on">Bật nhắc</button>' : '') + (st === 'bat' ? '<button type="button" class="btn line sm hpx-light" data-hpx="push-test">Thử thông báo</button>' : '');
+    el.innerHTML = '<b>Nhắc chấm công trên điện thoại</b><p>' + esc(pushMsgOf(st)) + '</p>' +
+      (st === 'chuabat' || st === 'loi' ? '<button type="button" class="btn neon sm" data-hpx="push-on">Bật nhắc</button>' : '') +
+      (st === 'bat' ? '<button type="button" class="btn line sm hpx-light" data-hpx="push-test">Thử thông báo</button><button type="button" class="btn line sm hpx-light" data-hpx="push-off">Tắt trên máy này</button>' : '');
   }
   // Lần đầu mở app từ màn hình chính: mời bật nhắc ngay (iPhone bắt buộc người dùng bấm thì mới hỏi quyền)
   function pushAsk() {
-    if (pushState() !== 'chuabat' || $('#hpx-pask')) return;
+    if (!A || pushState() !== 'chuabat' || $('#hpx-pask')) return;
     var k = 'hp-pask-' + (A.user && A.user.uid); try { if (localStorage.getItem(k) === '0') return; } catch (e) {}
     var d = document.createElement('div'); d.id = 'hpx-pask'; d.className = 'hpx-pask'; d.setAttribute('role', 'dialog');
-    d.innerHTML = '<b>Cho app nhắc bạn chấm công nhé?</b><span>Đúng 7:45 và 16:45 điện thoại báo như tin Zalo, kể cả khi không mở app.</span><div><button type="button" class="btn neon sm" data-hpx="push-on">Bật nhắc</button><button type="button" class="btn line sm" data-hpx="push-later">Để sau</button></div>';
+    d.innerHTML = '<b>Cho app nhắc bạn chấm công nhé?</b><span>Đúng 07:45 và 16:45 (Thứ 2 – Thứ 7) điện thoại báo như tin Zalo, kể cả khi không mở app.</span><div><button type="button" class="btn neon sm" data-hpx="push-on">Bật nhắc</button><button type="button" class="btn line sm" data-hpx="push-later">Để sau</button></div>';
     document.body.appendChild(d);
   }
   async function pushToken(ask) {
-    if (!pushOk() || !PUSH.vapid || !A) return false;
+    if (!pushOk() || !A) return false;
+    if (!PUSH.vapid) PUSH.vapid = DEFAULT_VAPID;
     try {
-      if (ask) { var perm = await Notification.requestPermission(); if (perm !== 'granted') { PUSH.st = ''; pushBox(); return false; } }
-      var reg = await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
-      await navigator.serviceWorker.ready;
-      var tok = await firebase.messaging().getToken({ vapidKey: PUSH.vapid, serviceWorkerRegistration: reg });
-      if (!tok) throw new Error('notoken');
+      if (ask) { var perm = await Notification.requestPermission(); if (perm !== 'granted') { PUSH.st = ''; pushUi(); return false; } }
+      if (Notification.permission !== 'granted') return false;
+      if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
+      var reg = await navigator.serviceWorker.ready;
+      var sub = await reg.pushManager.getSubscription();
+      if (sub && !pushKeySame(sub, PUSH.vapid)) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(PUSH.vapid) });
+      PUSH.endpoint = sub.endpoint;
       var info = myInfo();
-      await db().collection('push').doc(A.user.uid).set({ token: tok, uid: A.user.uid, ten: String(info.ten || '').slice(0, 80), t: Date.now(), ios: isIOS() });
-      PUSH.st = 'ok'; pushBox(); return true;
-    } catch (e) { PUSH.st = 'loi'; pushBox(); return false; }
+      var saved = await pushApi({ action: 'subscribe', uid: A.user.uid, ten: String(info.ten || '').slice(0, 80), ios: isIOS(), subscription: sub.toJSON() });
+      if (!saved || saved.ok === false) throw new Error('subscribe');
+      pushSetOptOut(false);
+      PUSH.st = 'ok'; pushUi(); return true;
+    } catch (e) { PUSH.st = 'loi'; pushUi(); return false; }
   }
   async function pushOn() {
     var d = $('#hpx-pask'); if (d) d.remove();
+    pushSetOptOut(false);
     var ok = await pushToken(true);
-    if (ok) { toast('Đã bật nhắc chấm công lúc 7:45 và 16:45'); pushTest(); }
+    if (ok) { toast('Đã bật nhắc chấm công lúc 07:45 và 16:45'); pushTest(); }
     else if (Notification.permission === 'denied') toast(pushMsgOf('tuchoi'));
   }
-  async function pushTest() {
-    try { var reg = await navigator.serviceWorker.getRegistration(); if (reg) reg.showNotification('QLDA Hợp Phát', { body: 'Kiến Vàng sẽ nhắc bạn chấm công đúng giờ ở đây nha.', icon: 'app-icons/icon-192.png', badge: 'app-icons/icon-192.png', tag: 'hp-thu' }); } catch (e) {}
+  async function pushOff() {
+    var endpoint = PUSH.endpoint || '';
+    try {
+      var reg = await navigator.serviceWorker.getRegistration();
+      var sub = reg && await reg.pushManager.getSubscription();
+      if (sub) { endpoint = sub.endpoint || endpoint; try { await sub.unsubscribe(); } catch (e) {} }
+    } catch (e) {}
+    try { if (endpoint) await pushApi({ action: 'unsubscribe', endpoint: endpoint }); } catch (e) {}
+    PUSH.endpoint = ''; PUSH.st = '';
+    pushSetOptOut(true);
+    pushUi();
+    toast('Đã tắt nhắc trên máy này');
   }
-  async function pushVapidSave() {
-    var v = String(($('#hpx-vapid') || {}).value || '').trim();
-    if (!/^[A-Za-z0-9_-]{80,100}$/.test(v)) { setMsg('#hpx-push-msg', 'Khóa chưa đúng dạng. Anh chép đúng chuỗi "Key pair" trong Firebase > Cloud Messaging > Web Push certificates.'); return; }
-    try { await db().collection('config').doc('push').set({ vapid: v }); PUSH.vapid = v; setMsg('#hpx-push-msg', 'Đã lưu. Từ giờ mỗi người mở app sẽ thấy nút Bật nhắc.'); pushBox(); }
-    catch (e) { setMsg('#hpx-push-msg', 'Chưa lưu được. Anh kiểm tra đã dán luật bảo mật mới chưa.'); }
+  async function pushLocalNote() {
+    try {
+      var reg = await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.ready;
+      if (reg) await reg.showNotification('QLDA Hợp Phát', { body: 'Đến giờ chấm công rồi nhé!', icon: 'app-icons/icon-192.png', badge: 'app-icons/icon-192.png', tag: 'qlda-cc' });
+    } catch (e) {}
+  }
+  async function pushTest() {
+    try {
+      if (PUSH.endpoint && A && A.user) {
+        var j = await pushApi({ action: 'test', uid: A.user.uid, endpoint: PUSH.endpoint });
+        if (j && j.ok) { toast('Đã gửi thông báo thử về máy!'); return; }
+      }
+    } catch (e) {}
+    await pushLocalNote();
   }
 
   async function boot() {
