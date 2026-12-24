@@ -106,18 +106,41 @@
     await usageRef().set({ n: FV().increment(1), ngay: vnParts().ngay }, { merge: true });
   }
 
+  function builtinBody(body) {
+    var src = body || {}, out = { max_tokens: Math.max(64, Math.min(1500, +src.max_tokens || 800)) };
+    if (src.system) out.system = String(src.system);
+    if (Array.isArray(src.messages) && src.messages.length) out.messages = src.messages;
+    if (Array.isArray(src.tools) && src.tools.length) out.tools = src.tools;
+    if (src.prompt) out.prompt = String(src.prompt);
+    if (src.json) out.json = true;
+    return out;
+  }
   async function callBuiltin(body) {
-    var r;
-    try { r = await fetch(BUILTIN_AI, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); }
-    catch (e) { throw err('Không kết nối được tới trợ lý AI. Bạn kiểm tra mạng rồi thử lại.'); }
-    var j = null; try { j = await r.json(); } catch (e) {}
-    if (!r.ok || !j || j.ok === false) {
-      var msg = (j && ((j.error && j.error.message) || j.message || j.error)) || '';
-      if (r.status === 429) throw err('Trợ lý đang bận vì gọi nhiều quá, anh thử lại sau ít phút.', 'rate_limited');
-      throw err(typeof msg === 'string' && msg ? msg : 'Trợ lý AI chưa trả lời được (lỗi ' + r.status + ').');
+    var payload = builtinBody(body), lastMsg = '', lastSt = 0;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      var r;
+      try { r = await fetch(BUILTIN_AI, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }); }
+      catch (e) {
+        lastMsg = 'Không kết nối được tới trợ lý AI. Bạn kiểm tra mạng rồi thử lại.';
+        if (attempt < 2) { await new Promise(function (ok) { setTimeout(ok, 400 + attempt * 500); }); continue; }
+        throw err(lastMsg);
+      }
+      var j = null; try { j = await r.json(); } catch (e) {}
+      if (r.ok && j && j.ok !== false) {
+        if ((!j.content || !j.content.length) && j.text) j.content = [{ type: 'text', text: String(j.text) }];
+        return j;
+      }
+      lastSt = r.status;
+      lastMsg = (j && ((j.error && j.error.message) || j.message || j.error)) || '';
+      if (r.status === 429) lastMsg = lastMsg || 'Trợ lý đang bận vì gọi nhiều quá, anh thử lại sau ít phút.';
+      if (attempt < 2 && (r.status === 400 || r.status === 429 || r.status >= 500)) {
+        await new Promise(function (ok) { setTimeout(ok, 500 + attempt * 700); });
+        continue;
+      }
+      break;
     }
-    if ((!j.content || !j.content.length) && j.text) j.content = [{ type: 'text', text: String(j.text) }];
-    return j;
+    if (lastSt === 429) throw err(typeof lastMsg === 'string' && lastMsg ? lastMsg : 'Trợ lý đang bận vì gọi nhiều quá, anh thử lại sau ít phút.', 'rate_limited');
+    throw err(typeof lastMsg === 'string' && lastMsg ? lastMsg : 'Trợ lý AI chưa trả lời được (lỗi ' + lastSt + ').');
   }
   async function builtinTest() {
     try {
@@ -222,7 +245,7 @@
     ai.json = async function (prompt) {
       var sys = sysText() + ' Trả lời CHỈ bằng một đối tượng JSON hợp lệ đúng cấu trúc được yêu cầu, không thêm chữ nào khác, không bọc trong dấu ```.';
       var j;
-      if (!tramOn() && builtinOn()) j = await callBuiltin({ max_tokens: 12000, system: sys, prompt: String(prompt), json: true, messages: [{ role: 'user', content: String(prompt) }] });
+      if (!tramOn() && builtinOn()) j = await callBuiltin({ max_tokens: 1500, system: sys, prompt: String(prompt), json: true, messages: [{ role: 'user', content: String(prompt) }] });
       else j = await callApi({ max_tokens: 12000, system: sys, messages: [{ role: 'user', content: String(prompt) }], output_config: { effort: 'medium' } });
       checkStop(j);
       var s = textOf(j).replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
