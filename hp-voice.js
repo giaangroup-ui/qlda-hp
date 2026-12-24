@@ -191,13 +191,22 @@
     });
   }
 
+  var actx = null;
+  var sources = [];
+  var bufCache = {};
+
+  function audioCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!actx || actx.state === 'closed') actx = new AC();
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  }
+
   function unlock() {
-    if (unlocked) return;
+    if (unlocked) { try { audioCtx(); } catch (e) {} return; }
     unlocked = true;
-    try {
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (AC) { var c = new AC(); if (c.state === 'suspended') c.resume(); setTimeout(function () { try { c.close(); } catch (e) {} }, 400); }
-    } catch (e) {}
+    try { audioCtx(); } catch (e) {}
     try {
       if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
         var u = new SpeechSynthesisUtterance(' ');
@@ -219,18 +228,129 @@
   }
   function stopKeep() { if (keepTimer) { clearInterval(keepTimer); keepTimer = 0; } }
 
-  function playUrl(src) {
+  function playHtml(src) {
     return new Promise(function (resolve) {
       try {
         audio = audio || new Audio();
         audio.pause();
         audio.src = src;
+        audio.playbackRate = rate();
         audio.onended = function () { resolve(true); };
         audio.onerror = function () { resolve(false); };
         var p = audio.play();
         if (p && p.catch) p.catch(function () { resolve(false); });
       } catch (e) { resolve(false); }
     });
+  }
+
+  function loadBuf(src) {
+    if (bufCache[src]) return bufCache[src];
+    bufCache[src] = fetch(src).then(function (r) {
+      if (!r.ok) throw new Error('missing ' + src);
+      return r.arrayBuffer();
+    }).then(function (ab) {
+      var c = audioCtx();
+      if (!c) throw new Error('no audio context');
+      return c.decodeAudioData(ab.slice(0));
+    }).catch(function (err) {
+      delete bufCache[src];
+      throw err;
+    });
+    return bufCache[src];
+  }
+
+  function playBuffer(buf, token, gapAfter) {
+    return new Promise(function (resolve) {
+      var c = audioCtx();
+      if (!c || token !== stopFlag) return resolve(false);
+      var src = c.createBufferSource();
+      var gain = c.createGain();
+      var speed = rate();
+      src.buffer = buf;
+      src.playbackRate.value = speed;
+      src.connect(gain);
+      gain.connect(c.destination);
+      var now = c.currentTime;
+      var dur = buf.duration / speed;
+      var fade = Math.min(0.02, dur / 5);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(1, now + fade);
+      if (dur > fade * 2) {
+        gain.gain.setValueAtTime(1, now + dur - fade);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      }
+      sources.push(src);
+      var finished = false;
+      var end = function (ok) { if (!finished) { finished = true; resolve(ok); } };
+      src.onended = function () { end(token === stopFlag); };
+      try { src.start(now); } catch (e) { end(false); }
+      setTimeout(function () { end(token === stopFlag); }, Math.ceil(dur * 1000) + 500);
+    }).then(function (ok) {
+      if (!ok || !gapAfter) return ok;
+      return delay(gapAfter, token);
+    });
+  }
+
+  function playUrl(src) {
+    return playSeq([src], ++stopFlagWait());
+  }
+  function stopFlagWait() { return stopFlag; }
+
+  async function playSeq(urls, token) {
+    if (!urls || !urls.length) return false;
+    try {
+      unlock();
+      var bufs = [];
+      for (var i = 0; i < urls.length; i++) bufs.push(await loadBuf(urls[i]));
+      for (var j = 0; j < bufs.length && token === stopFlag; j++) {
+        var ok = await playBuffer(bufs[j], token, j < bufs.length - 1 ? 80 : 0);
+        if (!ok) return false;
+      }
+      return token === stopFlag;
+    } catch (e) {
+      if (urls.length === 1) return playHtml(urls[0]);
+      for (var k = 0; k < urls.length && token === stopFlag; k++) {
+        var played = await playHtml(urls[k]);
+        if (!played) return false;
+        if (k < urls.length - 1) await delay(80, token);
+      }
+      return token === stopFlag;
+    }
+  }
+
+  function knownClip(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    var g = persona();
+    var who = 'ban';
+    try {
+      var x = localStorage.getItem('hp-kvxung') || '';
+      if (x === 'anh' || x === 'chị' || x === 'chi') who = x === 'anh' ? 'anh' : 'chi';
+      else if (x === 'bạn' || x === 'ban') who = 'ban';
+    } catch (e) {}
+    var greets = {
+      anh: [
+        'Anh ơi, anh có việc gì cần em hông nè?',
+        'Em đây nè anh! Hôm nay anh muốn em làm gì nào?',
+        'Hihi, anh gọi em hả? Em sẵn sàng rồi đó!',
+        'Chào anh nha! Em nhớ anh ghê, có chuyện gì kể em nghe với.'
+      ],
+      chi: [
+        'Chị ơi, chị có việc gì cần em hông nè?',
+        'Em đây nè chị! Hôm nay chị muốn em làm gì nào?',
+        'Hihi, chị gọi em hả? Em sẵn sàng rồi đó!',
+        'Chào chị nha! Em nhớ chị ghê, có chuyện gì kể em nghe với.'
+      ],
+      ban: [
+        'Bạn ơi, bạn có việc gì cần em hông nè?',
+        'Em đây nè bạn! Hôm nay bạn muốn em làm gì nào?',
+        'Hihi, bạn gọi em hả? Em sẵn sàng rồi đó!',
+        'Chào bạn nha! Em nhớ bạn ghê, có chuyện gì kể em nghe với.'
+      ]
+    };
+    var list = greets[who] || greets.ban;
+    for (var i = 0; i < list.length; i++) if (t === list[i]) return 'voice/' + g + '-kv-' + who + '-' + i + '.mp3';
+    if (t === 'Anh muốn cả vườn bàn chuyện gì ạ? Chọn một chủ đề hoặc nói chủ đề của anh.') return 'voice/' + g + '-vuon-hoi.mp3';
+    return '';
   }
 
   function speakSynth(text, token) {
@@ -268,9 +388,10 @@
     emit({ state: 'start', text: String(text || '') });
     startKeep();
     try {
-      if (opt.clip) {
-        emit({ state: 'chunk', text: String(text || ''), clip: opt.clip });
-        var ok = await playUrl(opt.clip);
+      var clip = opt.clip || knownClip(text);
+      if (clip) {
+        emit({ state: 'chunk', text: String(text || ''), clip: clip });
+        var ok = await playSeq([clip], token);
         if (!ok && text) {
           var parts0 = chunk(text);
           for (var i0 = 0; i0 < parts0.length && token === stopFlag; i0++) await speakSynth(parts0[i0], token);
@@ -304,23 +425,51 @@
         var item = lines[i];
         var text = typeof item === 'string' ? item : (item && (item.t || item.text)) || '';
         var clip = item && item.clip;
+        var clips = item && item.clips;
         emit({ state: 'chunk', text: text, index: i, total: lines.length });
         if (muted()) { await delay(Math.min(2200, 700 + text.length * 18), token); continue; }
-        if (clip) {
-          var played = await playUrl(clip);
+        if (item && item.parts && item.parts.length) {
+          for (var pi = 0; pi < item.parts.length && token === stopFlag && (!alive || alive()); pi++) {
+            var part = item.parts[pi] || {};
+            if (part.clip) {
+              var partOk = await playSeq([part.clip], token);
+              if (!partOk && part.text) await speakSynth(clean(part.text), token);
+            } else if (part.text) {
+              var partBits = chunk(part.text);
+              for (var pb = 0; pb < partBits.length && token === stopFlag; pb++) {
+                await speakSynth(partBits[pb], token);
+                if (pb < partBits.length - 1) await delay(pauseFor(partBits[pb]), token);
+              }
+            }
+            if (pi < item.parts.length - 1) await delay(70, token);
+          }
+        } else if ((clips && clips.length) || clip) {
+          var played = await playSeq(clips && clips.length ? clips : [clip], token);
           if (!played) {
             var partsF = chunk(text);
             for (var kf = 0; kf < partsF.length && token === stopFlag && (!alive || alive()); kf++) {
               await speakSynth(partsF[kf], token);
               if (kf < partsF.length - 1) await delay(pauseFor(partsF[kf]), token);
             }
+          } else {
+            if (item.tail) {
+              var tails = chunk(item.tail);
+              for (var ti = 0; ti < tails.length && token === stopFlag && (!alive || alive()); ti++) {
+                await speakSynth(tails[ti], token);
+                if (ti < tails.length - 1) await delay(pauseFor(tails[ti]), token);
+              }
+            }
+            if (item.clipsAfter && item.clipsAfter.length) await playSeq(item.clipsAfter, token);
           }
-        }
-        else {
-          var parts = chunk(text);
-          for (var k = 0; k < parts.length && token === stopFlag && (!alive || alive()); k++) {
-            await speakSynth(parts[k], token);
-            if (k < parts.length - 1) await delay(pauseFor(parts[k]), token);
+        } else {
+          var known = knownClip(text);
+          if (known && await playSeq([known], token)) { /* neural greeting */ }
+          else {
+            var parts = chunk(text);
+            for (var k = 0; k < parts.length && token === stopFlag && (!alive || alive()); k++) {
+              await speakSynth(parts[k], token);
+              if (k < parts.length - 1) await delay(pauseFor(parts[k]), token);
+            }
           }
         }
         if (i < lines.length - 1) await delay(320, token);
@@ -340,13 +489,9 @@
     stopKeep();
     try { speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
     try { if (audio) { audio.pause(); audio.removeAttribute('src'); } } catch (e) {}
+    try { for (var si = 0; si < sources.length; si++) sources[si].stop(); } catch (e) {}
+    sources = [];
     emit({ state: 'stop' });
-  }
-
-  function portrait(season) {
-    var g = persona();
-    var noel = season === 'xmas' || season === true;
-    return 'mc/' + g + (noel ? '-noel' : '') + '.webp';
   }
 
   function clipIf(name) { return 'voice/' + name; }
@@ -375,7 +520,6 @@
     speakLines: speakLines,
     stop: stop,
     unlock: unlock,
-    portrait: portrait,
     clipIf: clipIf,
     speaking: function () { return speaking; },
     on: on,

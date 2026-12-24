@@ -1,9 +1,8 @@
-# Bản 2026-12-24.2 — MC người thật, hai giọng tiếng Việt
+# Bản 2026-12-24.3 — Kiến Vàng đọc bản tin, giọng neural
 
-- **MC người thật:** bảng tin và cổng chào dùng chân dung MC nữ / MC nam, không còn con ong nhỏ với micro vẽ bằng CSS. Có chuyển động thở nhẹ, vòng sáng và sóng âm khi đang nói, phụ đề câu đang đọc.
-- **Hai giọng chọn được:** `Nữ — mềm mại, điệu` và `Nam — trầm ấm, nam tính`. Đổi giọng thì đổi luôn chân dung.
-- **Giọng neural cho câu cố định:** cổng chào, mở bản tin, tin không trễ hạn, kết bản tin và câu nghe thử phát MP3 thu bằng giọng HoaiMy (nữ) và NamMinh (nam). Không nhúng khóa API.
-- **Bản tin động:** số việc, tên người, hạn nộp vẫn đọc bằng giọng tiếng Việt tốt nhất trên máy, đã bỏ cao độ the thé, tách câu, nghỉ giữa câu, đọc tắt thành lời (PCCC, 7:45, ngày tháng).
-- **iPhone:** câu cố định nghe neural như người thật. Nội dung động vẫn phụ thuộc giọng máy (thường là Linh). Nếu máy chỉ có giọng nữ, giọng nam sẽ đọc trầm và chậm hơn, chưa phải giọng nam thu thật.
-- Linh vật Kiến Vàng trên nút gọi trợ lý và vườn hoa giữ nguyên. Mũ Noel của linh vật được chỉnh lại dáng và vị trí.
-- Tệp đổi: `index.html`, `hp-voice.js`, `app-shim.js`, `sw.js` (`qlda-hp-v22`), `version.json` (`2026-12-24.2`), `mc/`, `voice/`. Luật Firestore không đổi.
+- **Linh vật giữ nguyên:** cổng chào, màn đăng nhập và bảng tin dùng lại Kiến Vàng và các linh thú trong `icons/`. Không dùng ảnh MC nam hay MC nữ.
+- **Chuyển động:** Kiến Vàng thở nhẹ khi đứng yên, gật nhẹ khi đang nói, có vòng sáng và sóng âm. Mũ Noel đặt trên đầu linh vật. Trên điện thoại, linh vật nằm thành hàng dưới bảng tin, không che chữ.
+- **Hai giọng:** `Nữ — mềm mại, điệu` và `Nam — trầm ấm, nam tính`. Đổi giọng không đổi hình linh vật, chỉ hiện nhãn Nữ hoặc Nam.
+- **Giọng neural:** câu chào cổng, mở bản tin, ngày tháng, số việc trễ, hạn 7 ngày, tin chưa đọc, phần trăm tiến độ và câu kết được thu bằng HoaiMy (nữ, chậm hơn, cao độ mềm) và NamMinh (nam, chậm hơn, thấp hơn). Các đoạn được phát nối tiếp, có khoảng nghỉ ngắn.
+- **Phần còn đọc bằng giọng máy:** tên việc, tên người, tên dự án, tên phòng chat và tiêu đề văn bản pháp luật, vì các câu này đổi theo dữ liệu thật.
+- Tệp đổi: `index.html`, `hp-voice.js`, `app-shim.js`, `sw.js` (`qlda-hp-v23`), `version.json` (`2026-12-24.3`), `voice/`. Luật Firestore không đổi.

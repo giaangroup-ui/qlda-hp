@@ -1,7 +1,7 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
-const VER = 'qlda-hp-v22';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
+const VER = 'qlda-hp-v23';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
-const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'mc/nu.webp', 'mc/nam.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
+const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
 
 self.addEventListener('install', e => {
   // tự chuyển sang bản mới ngay khi cài xong; trang đang mở tự tải lại khi người dùng không gõ dở (xem hp-extra.js)
@@ -45,7 +45,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(VER).then(ca => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match(BASE + 'index.html'))));
     return;
   }
-  if (/^(icons|app-icons|mc|voice)\/|\.webp$|\.png$|\.mp3$/.test(rel)) {
+  if (/^(icons|app-icons|voice)\/|\.webp$|\.png$|\.mp3$/.test(rel)) {
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const c = res.clone(); caches.open(VER).then(ca => ca.put(e.request, c)); return res; })));
   }
 });

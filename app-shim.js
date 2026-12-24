@@ -29,8 +29,14 @@
       el.style.cssText = 'position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,#00463c,#0b2a22);color:#fff;font-family:Inter,system-ui,sans-serif;text-align:center';
       (document.body || document.documentElement).appendChild(el);
     }
-    var mcg = 'nu'; try { mcg = localStorage.getItem('hp-mcgioi') === 'nam' ? 'nam' : 'nu'; } catch (e) {}
-    el.innerHTML = '<div style="max-width:380px;width:100%"><img src="mc/' + mcg + '.webp" alt="" width="96" height="128" style="object-fit:cover;object-position:50% 18%;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35)">' +
+    var hat = '';
+    try {
+      var now = new Date();
+      if (now.getMonth() === 11 && now.getDate() <= 26) {
+        hat = '<svg viewBox="0 0 48 36" aria-hidden="true" style="position:absolute;left:58%;top:-10px;width:52px;height:38px;transform:translateX(-42%) rotate(14deg)"><path d="M8 28 C12 12 22 4 36 8 C40 10 42 16 38 20 C34 14 26 14 20 28Z" fill="#c81e1e"/><rect x="5" y="25" width="22" height="8" rx="4" fill="#f7f4ee"/><circle cx="38" cy="9" r="5" fill="#f7f4ee"/></svg>';
+      }
+    } catch (e) {}
+    el.innerHTML = '<div style="max-width:380px;width:100%"><div style="position:relative;width:112px;height:112px;margin:0 auto"><img src="icons/b07.webp" alt="Kiến Vàng" width="112" height="112" style="object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.35))">' + hat + '</div>' +
       '<h1 style="font-size:26px;margin:18px 0 6px">QLDA Hợp Phát</h1>' + html + '</div>';
     return el;
   }
