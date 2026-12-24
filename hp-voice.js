@@ -11,6 +11,11 @@
   var TTS_URL = 'https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-tts';
   var CACHE_NAME = 'qlda-tts-cache-v1';
   var CACHE_MAX = 150;
+  var LRU_MAX = 40;
+  var SEG_MIN = 260;
+  var SEG_MAX = 400;
+  var TTS_MAX = 450;
+  var BREATH_MS = 140;
   var listeners = [];
   var speaking = false;
   var speechRunId = 0;
@@ -24,8 +29,9 @@
   var playTimers = [];
   var inflight = [];
   var prefetching = {};
-  var prefetchBusy = false;
+  var preparing = {};
   var blobUrls = [];
+  var lru = [];
   var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
   var NUMW = '(\\d+(?:[.,]\\d+)*)';
@@ -181,39 +187,66 @@
     return out;
   }
 
-  function chunk(text) {
-    var t = clean(text);
-    if (!t) return [];
-    var parts = splitAfter(t, '.!?;:');
-    if (!parts.length) parts = [t];
+  function wrapLong(piece, max) {
     var out = [];
-    for (var i = 0; i < parts.length; i++) {
-      var p = parts[i].trim();
-      if (!p) continue;
-      if (p.length <= 180) { out.push(p); continue; }
-      var bits = splitAfter(p, ',');
-      if (!bits.length) bits = [p];
-      var buf = '';
-      for (var j = 0; j < bits.length; j++) {
-        var n = buf ? buf + ' ' + bits[j] : bits[j];
-        if (n.length > 180 && buf) { out.push(buf); buf = bits[j]; }
-        else buf = n;
+    var p = String(piece || '').trim();
+    if (!p) return out;
+    if (p.length <= max) { out.push(p); return out; }
+    var bits = splitAfter(p, ',');
+    if (!bits.length) bits = [p];
+    var buf = '';
+    for (var j = 0; j < bits.length; j++) {
+      var n = buf ? buf + ' ' + bits[j] : bits[j];
+      if (n.length > max && buf) { out.push(buf); buf = bits[j]; }
+      else buf = n;
+    }
+    if (buf) {
+      while (buf.length > max) {
+        var cut = max;
+        var slice = buf.slice(0, max);
+        var sp = slice.lastIndexOf(' ');
+        if (sp >= Math.floor(max * 0.55)) cut = sp;
+        out.push(buf.slice(0, cut).trim());
+        buf = buf.slice(cut).trim();
       }
-      if (buf) {
-        while (buf.length > 180) {
-          out.push(buf.slice(0, 180));
-          buf = buf.slice(180).trim();
-        }
-        if (buf) out.push(buf);
-      }
+      if (buf) out.push(buf);
     }
     return out;
   }
 
-  function pauseFor(piece) {
-    if (/[\.\!\?]$/.test(piece)) return 220;
-    if (/[,;:]$/.test(piece)) return 140;
-    return 90;
+  function chunk(text) {
+    var t = clean(text);
+    if (!t) return [];
+    var parts = splitAfter(t, '.!?;');
+    if (!parts.length) parts = [t];
+    var out = [];
+    var buf = '';
+    function flush() {
+      if (!buf) return;
+      var packed = wrapLong(buf, SEG_MAX);
+      for (var k = 0; k < packed.length; k++) out.push(packed[k]);
+      buf = '';
+    }
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (!p) continue;
+      if (p.length > SEG_MAX) {
+        flush();
+        var longBits = wrapLong(p, SEG_MAX);
+        for (var n = 0; n < longBits.length; n++) out.push(longBits[n]);
+        continue;
+      }
+      var joined = buf ? buf + ' ' + p : p;
+      if (!buf) { buf = p; continue; }
+      if (joined.length <= SEG_MAX) buf = joined;
+      else { flush(); buf = p; }
+    }
+    flush();
+    return out;
+  }
+
+  function pauseFor() {
+    return BREATH_MS;
   }
 
   function voices() { return []; }
@@ -291,7 +324,7 @@
     for (var i = 0; i < inflight.length; i++) try { inflight[i].abort(); } catch (e) {}
     inflight = [];
     prefetching = {};
-    prefetchBusy = false;
+    preparing = {};
   }
 
   function revokeBlobs() {
@@ -310,6 +343,24 @@
     try { src.onended = null; } catch (e) {}
     try { src.stop(); } catch (e) {}
     try { src.disconnect(); } catch (e) {}
+  }
+
+  function lruGet(key) {
+    for (var i = 0; i < lru.length; i++) {
+      if (lru[i].key === key) {
+        var hit = lru.splice(i, 1)[0];
+        lru.push(hit);
+        return hit;
+      }
+    }
+    return null;
+  }
+  function lruPut(rec) {
+    if (!rec || !rec.key) return rec;
+    for (var i = 0; i < lru.length; i++) if (lru[i].key === rec.key) { lru.splice(i, 1); break; }
+    lru.push(rec);
+    while (lru.length > LRU_MAX) lru.shift();
+    return rec;
   }
 
   function cacheKey(text) {
@@ -343,7 +394,7 @@
   }
 
   function fetchTts(text, token) {
-    var norm = clean(text).slice(0, 600);
+    var norm = clean(text).slice(0, TTS_MAX);
     if (!norm) return Promise.resolve(null);
     var key = cacheKey(norm);
     if (prefetching[key]) return prefetching[key];
@@ -393,13 +444,48 @@
     return prefetching[key];
   }
 
+  async function decodeBlob(blob) {
+    if (!blob) return null;
+    var ctx = ensureCtx();
+    if (!ctx) return null;
+    if (ctx.state !== 'running') {
+      try { await ctx.resume(); } catch (e) {}
+    }
+    if (ctx.state !== 'running') return null;
+    try {
+      var ab = await blob.arrayBuffer();
+      return await decodeMp3(ctx, ab);
+    } catch (e) { return null; }
+  }
+
+  function prepareSeg(text, token) {
+    var norm = clean(text).slice(0, TTS_MAX);
+    if (!norm) return Promise.resolve(null);
+    var key = cacheKey(norm);
+    var hit = lruGet(key);
+    if (hit && (hit.buf || hit.blob)) return Promise.resolve(hit);
+    if (preparing[key]) return preparing[key];
+    var job = fetchTts(norm, token).then(function (blob) {
+      if (!blob) return null;
+      if (token && !aliveToken(token)) return { key: key, blob: blob, buf: null };
+      return decodeBlob(blob).then(function (buf) {
+        return lruPut({ key: key, blob: blob, buf: buf || null });
+      });
+    }).then(function (rec) {
+      delete preparing[key];
+      return rec;
+    }, function () {
+      delete preparing[key];
+      return null;
+    });
+    preparing[key] = job;
+    return job;
+  }
+
   function prefetch(text, token) {
     var norm = clean(text);
-    if (!norm || muted() || prefetchBusy) return;
-    var key = cacheKey(norm);
-    if (prefetching[key]) return;
-    prefetchBusy = true;
-    fetchTts(norm, token).then(function () { prefetchBusy = false; }, function () { prefetchBusy = false; });
+    if (!norm || muted()) return;
+    prepareSeg(norm, token);
   }
 
   function playHtml(src, token, onStart) {
@@ -506,6 +592,23 @@
     }
   }
 
+  async function playPrepared(rec, token, onStart) {
+    if (!rec || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+    unlock();
+    if (rec.buf) {
+      var ctx = ensureCtx();
+      if (ctx && ctx.state !== 'running') {
+        try { await ctx.resume(); } catch (e) {}
+      }
+      if (ctx && ctx.state === 'running') {
+        var web = await playDecoded(rec.buf, token, onStart);
+        if (web === 'ok' || web === 'stop') return web;
+      }
+    }
+    if (rec.blob) return playBlob(rec.blob, token, onStart);
+    return aliveToken(token) ? 'fail' : 'stop';
+  }
+
   async function playUrl(src, token, onStart) {
     if (!src || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
     try {
@@ -592,23 +695,21 @@
   async function speakNeural(text, token, alive, upcoming) {
     var parts = chunk(text);
     if (!parts.length) return stillGoing(token, alive) ? 'ok' : 'stop';
+    unlock();
+    var ready = prepareSeg(parts[0], token);
     for (var i = 0; i < parts.length && stillGoing(token, alive); i++) {
       if (muted()) return 'stop';
       emit({ state: 'chunk', text: parts[i], index: i, total: parts.length });
-      var blob = await fetchTts(parts[i], token);
+      var rec = await ready;
       if (!stillGoing(token, alive) || muted()) return 'stop';
-      if (!blob) {
+      var nxt = nextPrefetchText(parts, i, upcoming);
+      ready = nxt ? prepareSeg(nxt, token) : Promise.resolve(null);
+      if (!rec || !rec.blob) {
         try { console.warn('qlda-tts chunk failed', parts[i]); } catch (e) {}
         emit({ state: 'fail', text: parts[i] });
         continue;
       }
-      var started = false;
-      var st = await playBlob(blob, token, function () {
-        if (started) return;
-        started = true;
-        var nxt = nextPrefetchText(parts, i, upcoming);
-        if (nxt) prefetch(nxt, token);
-      });
+      var st = await playPrepared(rec, token);
       if (st === 'stop' || !stillGoing(token, alive)) return 'stop';
       if (st === 'fail') {
         try { console.warn('neural playback failed', parts[i]); } catch (e) {}
@@ -659,6 +760,7 @@
   async function speak(text, opt) {
     opt = opt || {};
     if (muted() && !opt.force) return;
+    unlock();
     stop();
     halted = false;
     var token = ++speechRunId;
@@ -681,6 +783,7 @@
   }
 
   async function speakLines(lines, onIdx, alive) {
+    unlock();
     stop();
     halted = false;
     var token = ++speechRunId;
@@ -804,6 +907,7 @@
     runId: function () { return speechRunId; },
     audio: function () { return audio; },
     audioCtx: function () { return audioCtx; },
+    cacheSize: function () { return lru.length; },
     ttsUrl: TTS_URL,
     on: on,
     label: function () { return persona() === 'nam' ? 'Nam — trầm ấm, nam tính' : 'Nữ — mềm mại, điệu'; }

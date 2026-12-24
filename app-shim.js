@@ -235,7 +235,7 @@
     },
     tts: async function () { return makeTTS(); },
     dictation: async function () { return makeDictation(); },   // nhận giọng tiếng Việt của trình duyệt (Safari dùng bộ nhận giọng của Apple); không có thì dùng mic bàn phím
-    sample: async function (a) {                      // trợ lý Claude: chỉ máy quản trị, bằng khóa anh dán trong Cài đặt (xem hp-extra.js)
+    sample: async function (a) {                      // trợ lý AI: qlda-ai tích hợp, hoặc trạm riêng nếu quản trị đã nối
       for (var i = 0; i < 100 && !window.HPX; i++) await new Promise(function (r) { setTimeout(r, 100); });
       return window.HPX ? window.HPX.sampleFor(a) : null;
     }

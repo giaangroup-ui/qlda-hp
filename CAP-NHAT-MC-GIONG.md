@@ -9,6 +9,12 @@
 - **Trợ lý AI:** ngữ cảnh Firestore gồm việc mở, việc trễ, hạn, người nhận, phần trăm tiến độ. Câu trả lời bám dữ liệu thật, viết sẵn để đọc thành tiếng.
 - Tệp đổi: `hp-voice.js`, `index.html`, `hp-extra.js`, `app-shim.js`, `sw.js` (`qlda-hp-v25`), `version.json` (`2026-12-24.5`). Luật Firestore không đổi.
 
+# Bản 2026-12-24.8 — giọng liền mạch, AI tích hợp, bản tin pháp luật tự nạp
+- `hp-voice.js` gom câu ngắn thành đoạn 260–400 ký tự, chỉ ngắt ở `. ! ? ;`. Trong lúc phát đoạn hiện tại, app tải và giải mã sẵn 1 đoạn kế. Cache bộ nhớ ~40 đoạn đã giải mã. Tắt tiếng / Dừng cắt ngay `AudioBufferSourceNode`, thẻ `<audio>` và mọi `fetch`.
+- Trợ lý AI mặc định gọi `qlda-ai`, bật sẵn cho cả đội. Trạm Cloudflare trong Cài đặt vẫn được ưu tiên nếu đã nối.
+- Bản tin **Văn bản pháp luật mới** tự nạp `qlda-law` lúc mở app, lưu máy 6 giờ, gộp với Firestore mà không đè văn bản người dùng đã thêm.
+- Tự cập nhật im lặng giữ nguyên. `version.json` = `2026-12-24.8`, `sw.js` `VER` = `qlda-hp-v28`. Luật Firestore không đổi.
+
 # Bản 2026-12-24.7 — giọng neural trên iPhone Safari và PWA
 - `hp-voice.js` tách câu bằng vòng lặp, không dùng lookbehind `(?<=` / `(?<!`. Regex tiền tệ dùng `(?![A-Za-zÀ-ỹ])` để Safari cũ parse được cả file, `window.HPVoice` luôn có mặt.
 - Tải `qlda-tts` từng câu: phát xong câu hiện tại rồi mới tải trước đúng 1 câu kế. Không còn 4–5 request cùng lúc.
