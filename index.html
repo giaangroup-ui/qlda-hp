@@ -184,7 +184,7 @@ table.heat{border-collapse:separate;border-spacing:4px;min-width:560px;width:100
 .msg.u{justify-self:end;background:var(--g);color:#fff;border-bottom-right-radius:4px}
 .msg.a{background:var(--pan);border:1px solid var(--ln);border-bottom-left-radius:4px}
 .msg .cp{display:block;margin-top:8px}
-.ask{display:flex;gap:8px;position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));background:var(--bg);padding:8px 0}
+.ask{display:flex;gap:8px;position:sticky;bottom:calc(70px + env(safe-area-inset-bottom,0px));background:var(--bg);padding:8px 0 10px;z-index:4}
 @media(min-width:960px){.ask{bottom:0}}
 .ask textarea{flex:1;min-height:48px;max-height:160px;padding:12px;border:1.5px solid var(--ln);border-radius:12px;background:var(--bg);font-size:16px;resize:vertical}
 .noai{background:var(--pan);border-radius:12px;padding:14px;color:var(--mut)}
@@ -1249,7 +1249,7 @@ const QAT={week:'Soạn báo cáo tiến độ tuần',risk:'Rủi ro cần chú
 function rTroLy(){const box=$('#chat');if(!box)return;box.innerHTML=S.chat.map((m,i)=>`<div class="msg ${m.role==='user'?'u':'a'}" id="m${i}">${esc(m.show||m.content)}${m.role==='assistant'&&m.content?`<button class="btn line sm cp" data-copy="${i}">Sao chép</button><button class="btn line sm" data-speak="${i}">Nghe</button>`:''}</div>`).join('')}
 async function chatSend(show,prompt){if(!S.ai||S.busy)return;S.chat.push({role:'user',content:prompt,show});S.chat.push({role:'assistant',content:''});rTroLy();const i=S.chat.length-1;const el=$('#m'+i);
  const msgs=S.chat.slice(0,-1).slice(-12).map((m,j,a)=>({role:m.role,content:m.content}));if(msgs[0].role!=='user')msgs.shift();
- const t=await aiText(msgs,el);S.chat[i].content=t||(el&&el.textContent)||'';rTroLy();el&&el.scrollIntoView?.({block:'nearest'})}
+ const t=await aiText(msgs,el);S.chat[i].content=t||(el&&el.textContent)||'';rTroLy();el&&el.scrollIntoView?.({block:'nearest'});try{if(typeof kvFree==='function'&&!kvFree(KV.x,KV.y))kvWander()}catch(_){}}
 
 /* ---------- wizard ---------- */
 let WZ=null;
@@ -1956,7 +1956,7 @@ try{if(!localStorage.getItem('hp-kvrest-v2')){localStorage.removeItem('hp-kvrest
 const kvRest=()=>{try{return localStorage.getItem('hp-kvrest')==='1'}catch(e){return false}};
 // Kiến Vàng đi khắp màn hình (cả thanh bên, đầu trang); chỉ dừng ở chỗ trống, không đứng che nút bấm
 function kvBounds(){const W=innerWidth,H=innerHeight,desk=W>=960;return {x0:6,x1:Math.max(6,W-80),y0:8,y1:Math.max(8,H-(desk?84:96))}}
-function kvFree(x,y){const el=$('#fab');if(!el||!document.elementFromPoint)return true;const pe=el.style.pointerEvents;el.style.pointerEvents='none';let ok=true;try{for(const [dx,dy,t] of [[36,36],[12,14],[60,14],[12,62],[60,62],[-50,-26,1],[36,-26,1],[120,-26,1],[36,-50,1]]){const e=document.elementFromPoint(x+dx,y+dy);if(e&&e.closest&&e.closest('button,a,input,select,textarea,label,summary,[role=button],[role=tab],[data-open],[data-cald],[data-person],[data-claim],.prow,.stn,iframe,video'+(t?',h1,h2,h3,h4,.bmh,.bmr,.thr-h':''))){ok=false;break}}}catch(_){}el.style.pointerEvents=pe;return ok}
+function kvFree(x,y){const el=$('#fab');if(!el||!document.elementFromPoint)return true;const pe=el.style.pointerEvents;el.style.pointerEvents='none';let ok=true;try{const pts=[];for(let dx=6;dx<=66;dx+=15)for(let dy=6;dy<=66;dy+=15)pts.push([dx,dy]);pts.push([36,36],[-40,-20],[110,-20],[36,-44]);for(const [dx,dy] of pts){const e=document.elementFromPoint(x+dx,y+dy);if(e&&e.closest&&e.closest('button,a,input,select,textarea,label,summary,[role=button],[role=tab],[data-open],[data-cald],[data-person],[data-claim],.prow,.stn,iframe,video,.msg,#ask,#chat,h1,h2,h3,h4,.bmh,.bmr,.thr-h')){ok=false;break}}}catch(_){}el.style.pointerEvents=pe;return ok}
 function kvPick(b){for(let i=0;i<14;i++){const x=b.x0+Math.random()*(b.x1-b.x0),y=b.y0+Math.random()*(b.y1-b.y0);if(kvFree(x,y))return [x,y]}return [b.x1-6,b.y1]}
 function kvSet(){const el=$('#fab');el.style.setProperty('--kx',KV.x.toFixed(1)+'px');el.style.setProperty('--ky',KV.y.toFixed(1)+'px');const b=kvBounds();el.classList.toggle('edgeL',KV.x<b.x0+90);el.classList.toggle('edgeR',KV.x>innerWidth-170);el.classList.toggle('low',KV.y<150)}
 function kvPark(){const b=kvBounds();KV.x=b.x1-6;KV.y=b.y1;kvSet()}
