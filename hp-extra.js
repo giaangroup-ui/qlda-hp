@@ -229,6 +229,7 @@
       }
       if (window.HPX && HPX._busy && HPX._busy()) return true;
       if (window.speechSynthesis && speechSynthesis.speaking) return true;
+      if (window.HPVoice && HPVoice.speaking && HPVoice.speaking()) return true;
     } catch (e) {}
     return false;
   }
