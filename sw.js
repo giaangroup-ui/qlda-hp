@@ -1,5 +1,5 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
-const VER = 'qlda-hp-v32';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
+const VER = 'qlda-hp-v33';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
 const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
 const APP_JS = ['firebase-config.js', 'app-shim.js', 'hp-voice.js', 'hp-extra.js'];
@@ -79,18 +79,29 @@ self.addEventListener('fetch', e => {
   }
 });
 
-// Thông báo nhắc chấm công (Web Push qua Firebase Cloud Messaging): hiện thông báo, chạm vào thì mở app.
+// Thông báo nhắc chấm công (Web Push chuẩn): hiện thông báo, chạm vào thì mở app.
 self.addEventListener('push', e => {
   let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { notification: { body: e.data ? e.data.text() : '' } }; }
+  try { d = e.data ? e.data.json() : {}; } catch (_) {
+    try { d = { body: e.data ? e.data.text() : '' }; } catch (__) { d = {}; }
+  }
   const n = d.notification || {}, x = d.data || {};
-  const title = n.title || x.title || 'QLDA Hợp Phát';
-  const body = n.body || x.body || 'Đến giờ chấm công rồi nha.';
-  e.waitUntil(self.registration.showNotification(title, { body, icon: BASE + 'app-icons/icon-192.png', badge: BASE + 'app-icons/icon-192.png', tag: x.tag || 'hp-nhac', renotify: true, data: { url: BASE + (x.hash || '#nhan-su') } }));
+  const title = d.title || n.title || x.title || 'QLDA Hợp Phát';
+  const body = d.body || n.body || x.body || 'Đến giờ chấm công rồi nhé!';
+  const tag = d.tag || x.tag || 'qlda-cc';
+  const url = d.url || x.url || './';
+  e.waitUntil(self.registration.showNotification(title, {
+    body,
+    icon: BASE + 'app-icons/icon-192.png',
+    badge: BASE + 'app-icons/icon-192.png',
+    tag,
+    data: { url }
+  }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || BASE;
+  const raw = (e.notification.data && e.notification.data.url) || BASE;
+  const url = new URL(raw, self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     for (const c of cs) if (c.url.startsWith(self.registration.scope)) { c.focus(); try { c.navigate(url); } catch (_) {} return; }
     return self.clients.openWindow(url);
