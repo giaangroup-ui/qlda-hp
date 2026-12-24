@@ -1,7 +1,7 @@
 /* QLDA Hợp Phát – bản độc lập: phần bổ sung
    1) Trợ lý AI Claude: qua trạm Cloudflare của công ty (cả đội dùng, khóa nằm trong trạm),
       hoặc dự phòng bằng khóa riêng của quản trị (cổng nạp khóa trong Cài đặt).
-   2) Báo "Có bản mới, chạm để cập nhật".
+   2) Tự cập nhật im lặng khi có bản mới (không hiện banner, không hỏi người dùng).
    3) Chấm công vào/ra theo vị trí công ty, bảng tháng, xuất CSV.
    Khóa Claude không bao giờ nằm trong mã này: quản trị dán trong Cài đặt, lưu ở Firestore secret/claude (chỉ quản trị đọc/ghi). */
 (function () {
@@ -22,7 +22,16 @@
   var AI_DEF = { model: 'claude-opus-5-5', moiNguoi: 30, caDoi: 200 };
   var USE_FB = true;       // dùng cơ chế dự phòng của máy chủ Claude
   var CC = Object.assign({}, DEF_CC), CCMINE = new Map(), CCSUB = null, CCAUTO = false;
-  var UPD = { v: null, show: false }, CCLAST = '';
+  function appVer() {
+    if (window.__HP_APP_VER) return String(window.__HP_APP_VER);
+    try {
+      var s = document.querySelector('script[src*="hp-extra.js"]');
+      var m = s && String(s.getAttribute('src') || s.src || '').match(/[?&]v=([^&]+)/);
+      if (m) return decodeURIComponent(m[1]);
+    } catch (e) {}
+    return null;
+  }
+  var UPD = { v: appVer(), show: false }, CCLAST = '';
 
   function hp() { return H || (H = window.__HP || null); }
   function $(s) { return document.querySelector(s); }
@@ -203,32 +212,28 @@
   }
 
   /* =====================================================================
-     2) BÁO BẢN MỚI
+     2) TỰ CẬP NHẬT IM LẶNG
      ===================================================================== */
-  // Tự cập nhật: có bản mới thì app tự tải lại khi người dùng không đang gõ dở.
-  // Đang gõ thì chờ rảnh (kiểm tra mỗi 15 giây) hoặc lúc mở lại app; vẫn có nút "chạm để cập nhật" nếu muốn làm ngay.
-  function updBar(on) {
-    var el = $('#hpx-upd');
-    if (!on) { if (el) el.remove(); return; }
-    if (el) return;
-    el = document.createElement('button');
-    el.id = 'hpx-upd'; el.type = 'button';
-    el.textContent = 'Có bản mới, app sẽ tự cập nhật khi bạn gõ xong. Chạm để cập nhật ngay';
-    el.onclick = function () { doUpdate(true); };
-    document.body.appendChild(el);
+  // Có bản mới thì app tự tải lại khi người dùng không đang gõ dở. Không hiện banner, không toast.
+  // Đang gõ thì chờ rảnh (thử lại mỗi 15 giây, lúc bỏ focus ô nhập, hoặc lúc mở lại app).
+  function fieldVisible(e) {
+    if (!e) return false;
+    if (e === document.activeElement) return true;
+    try { if (e.offsetParent !== null) return true; } catch (x) {}
+    try { var r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; } catch (x) {}
+    return false;
   }
   function isBusy() {
     try {
       var a = document.activeElement;
       if (a && a.isContentEditable && String(a.textContent || '').trim()) return true;
-      var els = document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=number], input[type=url]');
+      var els = document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=number], input[type=url], input[type=password]');
       for (var k = 0; k < els.length; k++) {
         var e = els[k];
-        if (e.offsetParent === null && e !== a) continue;
+        if (!fieldVisible(e)) continue;
         if (String(e.value || '') !== String(e.defaultValue || '')) return true;
       }
       if (window.HPX && HPX._busy && HPX._busy()) return true;
-      if (window.HPVoice && HPVoice.speaking && HPVoice.speaking()) return true;
     } catch (e) {}
     return false;
   }
@@ -241,42 +246,59 @@
   }
   function tryApply() {
     if (!PEND || RELOADING) return;
-    if (document.visibilityState === 'visible' && isBusy()) { updBar(true); return; }
+    if (document.visibilityState === 'visible' && isBusy()) return;
     doUpdate(false);
+  }
+  function reloadGuardHit(target) {
+    try {
+      var raw = sessionStorage.getItem('hpx-reloaded-for') || '';
+      var p = raw.split('|');
+      if (p[0] && String(p[0]) === String(target || '') && Date.now() - (+p[1] || 0) < 60000) return true;
+    } catch (e) {}
+    return false;
+  }
+  async function clearShellCaches() {
+    if (!window.caches || !caches.keys) return;
+    var ks = await caches.keys();
+    await Promise.all(ks.filter(function (k) { return k !== 'qlda-blob' && k !== 'qlda-tts-cache-v1'; }).map(function (k) { return caches.delete(k); }));
   }
   async function doUpdate(manual) {
     if (RELOADING) return;
-    var last = +(sessionStorage.getItem('hpx-upd-t') || 0);
-    if (!manual && Date.now() - last < 60000) return;   // không tải lại liên tục
+    var target = UPD.nv || appVer() || '';
+    if (!manual && reloadGuardHit(target)) return;   // tối đa một lần tải lại / 60 giây / bản đích
     RELOADING = true;
-    var el = $('#hpx-upd'); if (el) el.textContent = 'Đang cập nhật…';
-    try { sessionStorage.setItem('hpx-upd-t', String(Date.now())); sessionStorage.setItem('hpx-upd-v', UPD.nv || ''); } catch (e) {}
+    try { sessionStorage.setItem('hpx-reloaded-for', String(target) + '|' + Date.now()); } catch (e) {}
+    try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
+    try { await clearShellCaches(); } catch (e) {}
     try {
       var reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-      if (reg) { await reg.update().catch(function () {}); if (reg.waiting) { reg.waiting.postMessage({ kind: 'skip' }); setTimeout(function () { location.reload(); }, 1200); return; } }
+      if (reg) {
+        await reg.update().catch(function () {});
+        if (reg.waiting) try { reg.waiting.postMessage({ kind: 'skip' }); } catch (e) {}
+        if (reg.installing) try { reg.installing.postMessage({ kind: 'skip' }); } catch (e) {}
+      }
     } catch (e) {}
-    location.reload();
+    try { location.replace(location.href); } catch (e) { location.reload(); }
   }
   async function checkVersion(manual) {
     try {
       var r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
       var v = (await r.json()).v;
-      if (UPD.v == null) { UPD.v = v; if (manual) toast('App đang ở bản mới nhất (' + v + ').'); return; }
-      if (v !== UPD.v) { wantUpdate(v); return; }
-      if (manual) toast('App đang ở bản mới nhất (' + v + ').');
+      var cur = appVer() || UPD.v;
+      if (cur) UPD.v = cur;
+      if (v && window.__HP_APP_VER && v !== window.__HP_APP_VER) { wantUpdate(v); if (manual) toast('Đang cập nhật app lên bản ' + v + '…'); return; }
+      if (v && cur && v !== cur) { wantUpdate(v); if (manual) toast('Đang cập nhật app lên bản ' + v + '…'); return; }
+      if (UPD.v == null && v) UPD.v = v;
+      if (manual) toast('App đang ở bản mới nhất (' + (cur || v) + ').');
     } catch (e) { if (manual) toast('Chưa kiểm tra được bản mới, anh kiểm tra mạng.'); }
     try { var reg = await navigator.serviceWorker.getRegistration(); if (reg) reg.update().catch(function () {}); } catch (e) {}
   }
-  function doneNote() {
-    var v = ''; try { v = sessionStorage.getItem('hpx-upd-v') || ''; sessionStorage.removeItem('hpx-upd-v'); } catch (e) {}
-    if (!v) return;
-    var n = 0, t = setInterval(function () { var h = hp(); if ((h && h.toast) || ++n > 40) { clearInterval(t); if (h && h.toast) h.toast('Đã cập nhật app lên bản ' + v, false); } }, 500);
-  }
   function swWatch() {
-    doneNote();
     checkVersion(false);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { if (PEND) tryApply(); else checkVersion(false); } else if (PEND && !isBusy()) doUpdate(false); });
-    addEventListener('focus', function () { if (!PEND) checkVersion(false); });
+    addEventListener('focus', function () { if (PEND) tryApply(); else checkVersion(false); });
+    addEventListener('pageshow', function (ev) { if (ev && ev.persisted) checkVersion(false); else if (PEND) tryApply(); });
+    document.addEventListener('focusout', function () { if (PEND) setTimeout(tryApply, 0); });
     setInterval(function () { checkVersion(false); }, 5 * 60 * 1000);
     if (!('serviceWorker' in navigator)) return;
     var hadCtl = !!navigator.serviceWorker.controller;
@@ -833,7 +855,7 @@
   var SETINFO = { used: null, mine: null, team: null };
   function setHtml() {
     if (!A) return '';
-    var ver = '<section><h3>Cập nhật app</h3><p class="mut sm" style="margin:0 0 8px">App tự cập nhật khi có bản mới: tự tải lại lúc bạn không gõ dở, rồi báo "Đã cập nhật". Bản hiện tại: ' + esc(UPD.v || 'chưa rõ') + '.</p><div class="seg"><button data-hpx="upd-check">Kiểm tra bản mới</button></div></section>';
+    var ver = '<section><h3>Cập nhật app</h3><p class="mut sm" style="margin:0 0 8px">App tự cập nhật im lặng khi có bản mới. Bản hiện tại: ' + esc(appVer() || UPD.v || 'chưa rõ') + '.</p><div class="seg"><button data-hpx="upd-check">Kiểm tra bản mới</button></div></section>';
     var lim1 = (AIC && +AIC.moiNguoi) || AI_DEF.moiNguoi, limT = (AIC && +AIC.caDoi) || AI_DEF.caDoi;
     if (SETINFO.mine == null && tramOn()) aiUse(A.user.uid + '_' + aiNgay()).then(function (n) { if (n == null) return; SETINFO.mine = n; var m = $('#hpx-mine'); if (m) m.textContent = n; });
     if (!A.admin) return '<section><h3>Trợ lý AI</h3><p class="mut sm" style="margin:0">' + (tramOn()
@@ -990,7 +1012,6 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '#hpx-upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:120;min-height:48px;padding:0 20px;border:0;border-radius:999px;background:#c8f169;color:#00463c;font:700 15px Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,30,24,.35);max-width:calc(100vw - 32px)}',
     '#cc-card{margin:14px 0 0}',
     '.hpx-cc{border:1px solid rgba(230,245,200,.28);background:rgba(255,255,255,.06);border-radius:14px;padding:12px 14px;color:#fff;max-width:720px}',
     '.hpx-cc-h{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.hpx-cc-h b{font-size:16px}.hpx-cc-h span{color:#e6f5c8;font-size:14px}',
@@ -1062,7 +1083,7 @@
     if (!pushOk() || !PUSH.vapid || !A) return false;
     try {
       if (ask) { var perm = await Notification.requestPermission(); if (perm !== 'granted') { PUSH.st = ''; pushBox(); return false; } }
-      var reg = await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.register('sw.js', { scope: './' });
+      var reg = await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' });
       await navigator.serviceWorker.ready;
       var tok = await firebase.messaging().getToken({ vapidKey: PUSH.vapid, serviceWorkerRegistration: reg });
       if (!tok) throw new Error('notoken');

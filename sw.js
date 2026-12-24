@@ -1,10 +1,20 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
-const VER = 'qlda-hp-v25';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
+const VER = 'qlda-hp-v26';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
 const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
+const APP_JS = ['firebase-config.js', 'app-shim.js', 'hp-voice.js', 'hp-extra.js'];
+
+function relPath(u) { return u.pathname.slice(BASE.length); }
+function isAppShell(rel) {
+  return rel === '' || rel === 'index.html' || rel === 'version.json' || APP_JS.indexOf(rel) !== -1;
+}
+function shellCacheKey(rel, navigate) {
+  if (navigate || rel === '' || rel === 'index.html') return BASE + 'index.html';
+  return BASE + rel;
+}
 
 self.addEventListener('install', e => {
-  // tự chuyển sang bản mới ngay khi cài xong; trang đang mở tự tải lại khi người dùng không gõ dở (xem hp-extra.js)
+  // tự chuyển sang bản mới ngay khi cài xong; trang đang mở tự tải lại im lặng khi người dùng không gõ dở (xem hp-extra.js)
   e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('message', e => { if (e.data && e.data.kind === 'skip') self.skipWaiting(); });
@@ -39,11 +49,16 @@ self.addEventListener('fetch', e => {
   if (u.hostname === 'fkccxzworbmxonqtqnnl.supabase.co') return;
   if (u.origin !== location.origin || e.request.method !== 'GET') return;
   if (!u.pathname.startsWith(BASE)) return;
-  const rel = u.pathname.slice(BASE.length);
+  const rel = relPath(u);
   if (rel.startsWith('_blob/')) { e.respondWith(blobFromPage(decodeURIComponent(rel.slice(6)))); return; }
-  if (e.request.mode === 'navigate' || rel === 'index.html' || rel === 'app-shim.js' || rel === 'hp-voice.js' || rel === 'hp-extra.js' || rel === 'firebase-config.js') {
-    // ưu tiên mạng để luôn có bản mới, mất mạng thì dùng bản đã lưu
-    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(r => { const c = r.clone(); caches.open(VER).then(ca => ca.put(e.request, c)); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match(BASE + 'index.html'))));
+  if (e.request.mode === 'navigate' || isAppShell(rel)) {
+    // khớp theo pathname để hp-extra.js?v=... luôn đi mạng, không lệch với index.html trên Safari/PWA
+    const cacheKey = shellCacheKey(rel, e.request.mode === 'navigate');
+    e.respondWith(fetch(e.request, { cache: 'no-store' }).then(r => {
+      const c = r.clone();
+      caches.open(VER).then(ca => { ca.put(cacheKey, c.clone()); ca.put(e.request, c); }).catch(() => {});
+      return r;
+    }).catch(() => caches.match(cacheKey).then(r => r || caches.match(e.request).then(r2 => r2 || caches.match(BASE + 'index.html')))));
     return;
   }
   if (/^(icons|app-icons|voice)\/|\.webp$|\.png$|\.mp3$/.test(rel)) {
