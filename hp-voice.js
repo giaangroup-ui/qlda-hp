@@ -17,10 +17,14 @@
   var halted = false;
   var audio = null;
   var unlocked = false;
+  var audioCtx = null;
+  var ctxPrimed = false;
+  var bufSrc = null;
   var playEnds = [];
   var playTimers = [];
   var inflight = [];
   var prefetching = {};
+  var prefetchBusy = false;
   var blobUrls = [];
   var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
@@ -55,7 +59,7 @@
     [/(^|[^y\d])(\d{1,2})\/(\d{1,2})\b(?!\/)/g, '$1ngày $2 tháng $3'],
     [/\b(\d{1,2})[:h](\d{2})\b/g, '$1 giờ $2'],
     [/\b(\d{1,2})h\b/g, '$1 giờ'],
-    [new RegExp(NUMW + '\\s?(VNĐ|VND|đồng|đ)(?![\\p{L}])', 'gu'), '$1 đồng'],
+    [new RegExp(NUMW + '\\s?(VNĐ|VND|đồng|đ)(?![A-Za-zÀ-ỹ])', 'g'), '$1 đồng'],
     [/\bVNĐ\b|\bVND\b/g, 'đồng'],
     [new RegExp(NUMW + '\\s?%', 'g'), '$1 phần trăm'],
     [/%/g, ' phần trăm'],
@@ -118,30 +122,77 @@
   }
   function on(cb) { if (typeof cb === 'function') listeners.push(cb); }
 
+  function stripMarks(s) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 0xD800 && c <= 0xDBFF && i + 1 < s.length) {
+        var d = s.charCodeAt(i + 1);
+        if (d >= 0xDC00 && d <= 0xDFFF) {
+          var cp = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00);
+          if (cp >= 0x1F300 && cp <= 0x1FAFF) { out += ' '; i++; continue; }
+          out += s.charAt(i) + s.charAt(i + 1);
+          i++;
+          continue;
+        }
+      }
+      if ((c >= 0x2600 && c <= 0x27BF) || c === 0xFE0F || c === 0x200D) { out += ' '; continue; }
+      out += s.charAt(i);
+    }
+    return out;
+  }
+
   function clean(t) {
-    t = String(t || '')
+    t = stripMarks(String(t || '')
       .replace(/https?:\/\/\S+|www\.\S+|\S+@\S+\.\w+/g, '')
-      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ')
       .replace(/^\s*[-*•]\s+/gm, '')
       .replace(/[#*_~|<>\[\]{}\\^`]+/g, ' ')
       .replace(/["“”«»]/g, '')
       .replace(/\s*[–—]\s*/g, ', ')
       .replace(/\.{2,}|…/g, '. ')
-      .replace(/\s+·\s+/g, ', ');
+      .replace(/\s+·\s+/g, ', '));
     for (var i = 0; i < VIR.length; i++) t = t.replace(VIR[i][0], VIR[i][1]);
     return t.replace(/(\d)\.(?=\d{3}\b)/g, '$1').replace(/\s+/g, ' ').trim();
+  }
+
+  function isSpace(ch) {
+    return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r' || ch === '\f';
+  }
+
+  function splitAfter(text, seps) {
+    var out = [];
+    var buf = '';
+    var s = String(text || '');
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      buf += ch;
+      if (seps.indexOf(ch) >= 0) {
+        while (i + 1 < s.length && isSpace(s.charAt(i + 1))) {
+          i++;
+          buf += s.charAt(i);
+        }
+        var piece = buf.replace(/^\s+|\s+$/g, '');
+        if (piece) out.push(piece);
+        buf = '';
+      }
+    }
+    var tail = buf.replace(/^\s+|\s+$/g, '');
+    if (tail) out.push(tail);
+    return out;
   }
 
   function chunk(text) {
     var t = clean(text);
     if (!t) return [];
-    var parts = t.split(/(?<=[\.\!\?;:])\s+/);
+    var parts = splitAfter(t, '.!?;:');
+    if (!parts.length) parts = [t];
     var out = [];
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i].trim();
       if (!p) continue;
       if (p.length <= 180) { out.push(p); continue; }
-      var bits = p.split(/(?<=,)\s+/);
+      var bits = splitAfter(p, ',');
+      if (!bits.length) bits = [p];
       var buf = '';
       for (var j = 0; j < bits.length; j++) {
         var n = buf ? buf + ' ' + bits[j] : bits[j];
@@ -186,8 +237,35 @@
     return audio;
   }
 
+  function ensureCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) {
+      try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
+    }
+    return audioCtx;
+  }
+
   function unlock() {
     unlocked = true;
+    try {
+      var ctx = ensureCtx();
+      if (ctx) {
+        if (ctx.state === 'suspended') {
+          try { ctx.resume(); } catch (e) {}
+        }
+        if (!ctxPrimed) {
+          try {
+            var silent = ctx.createBuffer(1, 1, 22050);
+            var prime = ctx.createBufferSource();
+            prime.buffer = silent;
+            prime.connect(ctx.destination);
+            prime.start(0);
+            ctxPrimed = true;
+          } catch (e) {}
+        }
+      }
+    } catch (e) {}
     try {
       var a = ensureAudioEl();
       if (!a._hpUnlocked) {
@@ -213,6 +291,7 @@
     for (var i = 0; i < inflight.length; i++) try { inflight[i].abort(); } catch (e) {}
     inflight = [];
     prefetching = {};
+    prefetchBusy = false;
   }
 
   function revokeBlobs() {
@@ -222,6 +301,15 @@
 
   function killSynth() {
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+  }
+
+  function stopBuffer() {
+    if (!bufSrc) return;
+    var src = bufSrc;
+    bufSrc = null;
+    try { src.onended = null; } catch (e) {}
+    try { src.stop(); } catch (e) {}
+    try { src.disconnect(); } catch (e) {}
   }
 
   function cacheKey(text) {
@@ -257,7 +345,9 @@
   function fetchTts(text, token) {
     var norm = clean(text).slice(0, 600);
     if (!norm) return Promise.resolve(null);
-    return cacheGet(norm).then(function (hit) {
+    var key = cacheKey(norm);
+    if (prefetching[key]) return prefetching[key];
+    var job = cacheGet(norm).then(function (hit) {
       if (hit) return hit;
       if (token && !aliveToken(token)) return null;
       var ac = new AbortController();
@@ -285,6 +375,7 @@
         return blob;
       }).catch(function (err) {
         if (err && (err.name === 'AbortError' || err.code === 20)) return null;
+        try { console.warn('qlda-tts', err && err.message ? err.message : err); } catch (e) {}
         return null;
       }).then(function (blob) {
         var ix = inflight.indexOf(ac);
@@ -292,17 +383,26 @@
         return blob;
       });
     });
+    prefetching[key] = job.then(function (blob) {
+      if (prefetching[key] === job || prefetching[key]) delete prefetching[key];
+      return blob;
+    }, function () {
+      delete prefetching[key];
+      return null;
+    });
+    return prefetching[key];
   }
 
   function prefetch(text, token) {
     var norm = clean(text);
-    if (!norm || muted()) return;
+    if (!norm || muted() || prefetchBusy) return;
     var key = cacheKey(norm);
     if (prefetching[key]) return;
-    prefetching[key] = fetchTts(norm, token).then(function () { delete prefetching[key]; }, function () { delete prefetching[key]; });
+    prefetchBusy = true;
+    fetchTts(norm, token).then(function () { prefetchBusy = false; }, function () { prefetchBusy = false; });
   }
 
-  function playHtml(src, token) {
+  function playHtml(src, token, onStart) {
     return new Promise(function (resolve) {
       if (!aliveToken(token)) return resolve('stop');
       var a = ensureAudioEl();
@@ -310,7 +410,7 @@
       var finish = function (st) {
         if (done) return;
         done = true;
-        try { a.onended = null; a.onerror = null; } catch (e) {}
+        try { a.onended = null; a.onerror = null; a.onplaying = null; } catch (e) {}
         resolve(st);
       };
       playEnds.push(finish);
@@ -321,26 +421,116 @@
         a.playbackRate = 1;
         a.onended = function () { finish(aliveToken(token) ? 'ok' : 'stop'); };
         a.onerror = function () { finish(aliveToken(token) ? 'fail' : 'stop'); };
+        a.onplaying = function () { if (onStart) try { onStart(); } catch (e) {} };
         var p = a.play();
-        if (p && p.then) p.then(function () { a._hpUnlocked = true; }, function () { finish(aliveToken(token) ? 'fail' : 'stop'); });
+        if (p && p.then) p.then(function () {
+          a._hpUnlocked = true;
+          if (onStart) try { onStart(); } catch (e) {}
+        }, function () { finish(aliveToken(token) ? 'fail' : 'stop'); });
+        else if (onStart) try { onStart(); } catch (e) {}
       } catch (e) { finish('fail'); }
     });
   }
 
-  async function playBlob(blob, token) {
-    if (!blob || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
-    var url = URL.createObjectURL(blob);
-    blobUrls.push(url);
-    return playHtml(url, token);
+  function decodeMp3(ctx, ab) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      function ok(buf) { if (!settled) { settled = true; resolve(buf); } }
+      function bad(err) { if (!settled) { settled = true; reject(err || new Error('decode')); } }
+      try {
+        var copy = ab.slice(0);
+        var ret = ctx.decodeAudioData(copy, ok, bad);
+        if (ret && typeof ret.then === 'function') ret.then(ok, bad);
+      } catch (e) { bad(e); }
+    });
   }
 
-  async function playSeq(urls, token) {
+  function playDecoded(buffer, token, onStart) {
+    return new Promise(function (resolve) {
+      if (!aliveToken(token)) return resolve('stop');
+      var ctx = audioCtx;
+      if (!ctx) return resolve('fail');
+      var done = false;
+      var finish = function (st) {
+        if (done) return;
+        done = true;
+        resolve(st);
+      };
+      playEnds.push(finish);
+      try {
+        stopBuffer();
+        var src = ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(ctx.destination);
+        bufSrc = src;
+        src.onended = function () {
+          if (bufSrc === src) bufSrc = null;
+          finish(aliveToken(token) ? 'ok' : 'stop');
+        };
+        src.start(0);
+        if (onStart) try { onStart(); } catch (e) {}
+      } catch (e) { finish('fail'); }
+    });
+  }
+
+  async function playArrayBuffer(ab, token, onStart) {
+    if (!ab || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+    var ctx = ensureCtx();
+    if (ctx && ctx.state !== 'running') {
+      try { await ctx.resume(); } catch (e) {}
+    }
+    if (ctx && ctx.state === 'running') {
+      try {
+        var decoded = await decodeMp3(ctx, ab);
+        if (!aliveToken(token)) return 'stop';
+        var web = await playDecoded(decoded, token, onStart);
+        if (web === 'ok' || web === 'stop') return web;
+      } catch (e) {}
+    }
+    if (!aliveToken(token)) return 'stop';
+    var blob = new Blob([ab], { type: 'audio/mpeg' });
+    var url = URL.createObjectURL(blob);
+    blobUrls.push(url);
+    return playHtml(url, token, onStart);
+  }
+
+  async function playBlob(blob, token, onStart) {
+    if (!blob || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+    try {
+      var ab = await blob.arrayBuffer();
+      return playArrayBuffer(ab, token, onStart);
+    } catch (e) {
+      var url = URL.createObjectURL(blob);
+      blobUrls.push(url);
+      return playHtml(url, token, onStart);
+    }
+  }
+
+  async function playUrl(src, token, onStart) {
+    if (!src || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+    try {
+      var ac = new AbortController();
+      inflight.push(ac);
+      var r = await fetch(absUrl(src), { signal: ac.signal });
+      var ix = inflight.indexOf(ac);
+      if (ix >= 0) inflight.splice(ix, 1);
+      if (r && r.ok) {
+        var ab = await r.arrayBuffer();
+        if (ab && ab.byteLength) return playArrayBuffer(ab, token, onStart);
+      }
+    } catch (e) {
+      if (e && (e.name === 'AbortError' || e.code === 20)) return aliveToken(token) ? 'fail' : 'stop';
+    }
+    return playHtml(src, token, onStart);
+  }
+
+  async function playSeq(urls, token, onStart) {
     if (!urls || !urls.length) return 'fail';
     if (!aliveToken(token)) return 'stop';
     unlock();
     for (var k = 0; k < urls.length; k++) {
       if (!aliveToken(token)) return 'stop';
-      var played = await playHtml(urls[k], token);
+      var played = await playUrl(urls[k], token, k === 0 ? onStart : null);
       if (played !== 'ok') return played;
       if (k < urls.length - 1) {
         var d = await delay(80, token);
@@ -393,26 +583,37 @@
     return aliveToken(token) && (!alive || alive());
   }
 
+  function nextPrefetchText(parts, i, upcoming) {
+    if (parts && parts[i + 1]) return parts[i + 1];
+    if (upcoming && upcoming[0]) return upcoming[0];
+    return '';
+  }
+
   async function speakNeural(text, token, alive, upcoming) {
     var parts = chunk(text);
     if (!parts.length) return stillGoing(token, alive) ? 'ok' : 'stop';
     for (var i = 0; i < parts.length && stillGoing(token, alive); i++) {
       if (muted()) return 'stop';
       emit({ state: 'chunk', text: parts[i], index: i, total: parts.length });
-      prefetch(parts[i + 1], token);
-      prefetch(parts[i + 2], token);
-      if (upcoming && upcoming.length) {
-        prefetch(upcoming[0], token);
-        if (upcoming[1]) prefetch(upcoming[1], token);
-      }
       var blob = await fetchTts(parts[i], token);
       if (!stillGoing(token, alive) || muted()) return 'stop';
       if (!blob) {
+        try { console.warn('qlda-tts chunk failed', parts[i]); } catch (e) {}
         emit({ state: 'fail', text: parts[i] });
         continue;
       }
-      var st = await playBlob(blob, token);
+      var started = false;
+      var st = await playBlob(blob, token, function () {
+        if (started) return;
+        started = true;
+        var nxt = nextPrefetchText(parts, i, upcoming);
+        if (nxt) prefetch(nxt, token);
+      });
       if (st === 'stop' || !stillGoing(token, alive)) return 'stop';
+      if (st === 'fail') {
+        try { console.warn('neural playback failed', parts[i]); } catch (e) {}
+        emit({ state: 'fail', text: parts[i] });
+      }
       if (i < parts.length - 1) await delay(pauseFor(parts[i]), token);
     }
     return stillGoing(token, alive) ? 'ok' : 'stop';
@@ -421,13 +622,14 @@
   async function speakClipOrText(clip, text, token, alive, upcoming) {
     if (!stillGoing(token, alive)) return 'stop';
     if (clip) {
-      if (text) {
-        var bits = chunk(text);
-        prefetch(bits[0], token);
-        prefetch(bits[1], token);
-      }
-      if (upcoming && upcoming[0]) prefetch(upcoming[0], token);
-      var st = await playSeq([clip], token);
+      var started = false;
+      var st = await playSeq([clip], token, function () {
+        if (started) return;
+        started = true;
+        var bits = text ? chunk(text) : [];
+        var nxt = (bits && bits[0]) || (upcoming && upcoming[0]) || '';
+        if (nxt) prefetch(nxt, token);
+      });
       if (st === 'stop' || !stillGoing(token, alive)) return 'stop';
       if (st === 'ok') return 'ok';
     }
@@ -512,9 +714,13 @@
             if (pi < item.parts.length - 1) await delay(70, token);
           }
         } else if ((clips && clips.length) || clip) {
-          if (item.tail) prefetch(item.tail, token);
-          if (next[0]) prefetch(next[0], token);
-          var played = await playSeq(clips && clips.length ? clips : [clip], token);
+          var clipStarted = false;
+          var played = await playSeq(clips && clips.length ? clips : [clip], token, function () {
+            if (clipStarted) return;
+            clipStarted = true;
+            var nxt = item.tail || next[0] || '';
+            if (nxt) prefetch(nxt, token);
+          });
           if (played === 'stop' || !stillGoing(token, alive)) return;
           if (played !== 'ok') {
             var fst = await speakNeural(text, token, alive, next);
@@ -556,11 +762,12 @@
     abortFetches();
     clearPlayTimers();
     killSynth();
+    stopBuffer();
     try {
       if (audio) {
         audio.pause();
         try { audio.currentTime = 0; } catch (e) {}
-        try { audio.onended = null; audio.onerror = null; } catch (e) {}
+        try { audio.onended = null; audio.onerror = null; audio.onplaying = null; } catch (e) {}
         try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
       }
     } catch (e) {}
@@ -596,6 +803,7 @@
     halted: function () { return halted; },
     runId: function () { return speechRunId; },
     audio: function () { return audio; },
+    audioCtx: function () { return audioCtx; },
     ttsUrl: TTS_URL,
     on: on,
     label: function () { return persona() === 'nam' ? 'Nam — trầm ấm, nam tính' : 'Nữ — mềm mại, điệu'; }

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-24.6';</script>
+<script>window.__HP_APP_VER='2026-12-24.7';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
@@ -17,9 +17,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-24.6"></script>
-<script src="app-shim.js?v=2026-12-24.6"></script>
-<script src="hp-voice.js?v=2026-12-24.6"></script>
+<script src="firebase-config.js?v=2026-12-24.7"></script>
+<script src="app-shim.js?v=2026-12-24.7"></script>
+<script src="hp-voice.js?v=2026-12-24.7"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -508,12 +508,12 @@ input.sl:focus-visible{outline:3px solid var(--neon);outline-offset:2px}
 .tv::after{content:"";position:absolute;left:50%;bottom:-14px;transform:translateX(-50%);width:120px;height:14px;background:linear-gradient(#2c3331,#151918);border-radius:0 0 12px 12px}
 .scr{position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(120% 90% at 30% 0%,#0f3d36 0%,#071d1a 60%,#030c0b 100%);color:#e9fff6;min-height:300px;display:flex;flex-direction:column}
 .scr::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);pointer-events:none;z-index:2}
-.tvh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(200,241,105,.18);font-size:13.5px}
+.tvh{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(200,241,105,.18);font-size:13.5px;min-width:0;flex-wrap:nowrap}
 .live{background:var(--cor);color:#fff;font-weight:700;font-size:12px;padding:2px 8px;border-radius:4px;letter-spacing:.03em;animation:blink 1.6s infinite}
 @keyframes blink{50%{opacity:.55}}
-.tvt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.tvt{flex:1 1 0;min-width:0;display:flex;flex-direction:column;line-height:1.2;overflow:hidden}
 .tvt b{font:600 15px "Inter Tight",sans-serif;color:var(--neon);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tvt time{font-variant-numeric:tabular-nums;color:#bfe9d6;font-size:12.5px;white-space:nowrap}
+.tvt time{display:block;max-width:100%;font-variant-numeric:tabular-nums;color:#bfe9d6;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .live{white-space:nowrap;flex:none}
 .tvh button{flex:none}
 .tvh button{min-width:40px;min-height:36px;border-radius:8px;border:1px solid rgba(200,241,105,.3);background:none;color:#e9fff6}
@@ -798,6 +798,15 @@ html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.
 .tvh{gap:8px;padding:9px 10px}
 .tvh button{min-width:36px;min-height:34px;padding:0}
 .tvt b{font-size:16px}
+@media(max-width:420px){
+.tv{padding:10px 8px 14px}
+.tvh{gap:6px;padding:8px}
+.live{font-size:11px;padding:2px 6px;letter-spacing:.02em}
+.tvt b{font-size:15px}
+.tvt time{font-size:11.5px}
+.tvh button{min-width:34px;min-height:34px}
+.tvh .mcb{padding:0 8px!important;gap:3px}
+}
 .kho button{min-width:0;overflow-wrap:anywhere}
 </style>
 </head>
@@ -1868,7 +1877,7 @@ const NUMW='(\\d+(?:[.,]\\d+)*)';
 const VIR=[[/\bTP\.?\s?HCM\b|\bTPHCM\b/g,'Thành phố Hồ Chí Minh'],[/\bHN\b/g,'Hà Nội'],[/\bTP\.\s?/g,'thành phố '],[/\bUBND\b/g,'Ủy ban nhân dân'],[/\bBĐS\b/g,'bất động sản'],
  [/\bQCVN\b/g,'quy chuẩn Việt Nam'],[/\bTCVN\b/g,'tiêu chuẩn Việt Nam'],[/\bPCCC\b/g,'phòng cháy chữa cháy'],[/\bGPXD\b/g,'giấy phép xây dựng'],[/\bTKCS\b/g,'thiết kế cơ sở'],[/\bTKKT\b/g,'thiết kế kỹ thuật'],[/\bBVTC\b/g,'bản vẽ thi công'],[/\bĐTM\b/g,'đánh giá tác động môi trường'],[/\bCĐT\b/g,'chủ đầu tư'],[/\bKSĐH\b/g,'khảo sát địa hình'],[/\bKSĐC\b/g,'khảo sát địa chất'],[/\bKTS\b/g,'kiến trúc sư'],[/\bNĐ-CP\b/g,'Nghị định Chính phủ'],[/\bTT-BXD\b/g,'Thông tư Bộ Xây dựng'],[/\bQH\d*\b/g,'Quốc hội'],[/\bHP\b/g,'Hợp Phát'],
  [/\bQ([1-4])\/(\d{4})/g,'quý $1 năm $2'],[/(^|[^y] )(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g,'$1ngày $2 tháng $3 năm $4'],[/\b(\d{1,2})\/(\d{4})\b/g,'tháng $1 năm $2'],[/(^|[^y] )(\d{1,2})\/(\d{1,2})\b(?!\/)/g,'$1ngày $2 tháng $3'],
- [new RegExp(NUMW+'\\s?(VNĐ|VND|đồng|đ)(?![\\p{L}])','gu'),'$1 đồng'],[/\bVNĐ\b|\bVND\b/g,'đồng'],[new RegExp(NUMW+'\\s?%','g'),'$1 phần trăm'],[/%/g,' phần trăm'],[new RegExp(NUMW+'\\s?(m2|m²)','g'),'$1 mét vuông'],[new RegExp(NUMW+'\\s?ha\\b','g'),'$1 héc ta'],[new RegExp(NUMW+'\\s?km\\b','g'),'$1 ki lô mét'],
+ [new RegExp(NUMW+'\\s?(VNĐ|VND|đồng|đ)(?![A-Za-zÀ-ỹ])','g'),'$1 đồng'],[/\bVNĐ\b|\bVND\b/g,'đồng'],[new RegExp(NUMW+'\\s?%','g'),'$1 phần trăm'],[/%/g,' phần trăm'],[new RegExp(NUMW+'\\s?(m2|m²)','g'),'$1 mét vuông'],[new RegExp(NUMW+'\\s?ha\\b','g'),'$1 héc ta'],[new RegExp(NUMW+'\\s?km\\b','g'),'$1 ki lô mét'],
  [/\bAI\b/g,'Ây Ai'],[/\bCEO\b/g,'giám đốc điều hành'],[/&/g,' và '],[/\+/g,' cộng '],[/\s\/\s/g,', ']];
 function cleanVi(t){if(window.HPVoice)return HPVoice.clean(t);t=String(t||'').replace(/https?:\/\/\S+|www\.\S+|\S+@\S+\.\w+/g,'').replace(/[#*_~|<>\[\]{}\\^`]+/g,' ').replace(/["“”«»]/g,'').replace(/\s*[–—]\s*/g,', ').replace(/\.{2,}|…/g,'. ').replace(/\s+·\s+/g,', ');
  for(const [a,b] of VIR)t=t.replace(a,b);return t.replace(/(\d)\.(?=\d{3}\b)/g,'$1').replace(/\s+/g,' ').trim()}
@@ -2330,6 +2339,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-24.6"></script>
+<script src="hp-extra.js?v=2026-12-24.7"></script>
 </body>
 </html>

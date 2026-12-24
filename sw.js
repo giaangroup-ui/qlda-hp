@@ -1,5 +1,5 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
-const VER = 'qlda-hp-v26';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
+const VER = 'qlda-hp-v27';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
 const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
 const APP_JS = ['firebase-config.js', 'app-shim.js', 'hp-voice.js', 'hp-extra.js'];
@@ -55,14 +55,27 @@ self.addEventListener('fetch', e => {
     // khớp theo pathname để hp-extra.js?v=... luôn đi mạng, không lệch với index.html trên Safari/PWA
     const cacheKey = shellCacheKey(rel, e.request.mode === 'navigate');
     e.respondWith(fetch(e.request, { cache: 'no-store' }).then(r => {
-      const c = r.clone();
-      caches.open(VER).then(ca => { ca.put(cacheKey, c.clone()); ca.put(e.request, c); }).catch(() => {});
+      if (r && r.ok) {
+        const c = r.clone();
+        caches.open(VER).then(ca => { ca.put(cacheKey, c.clone()); ca.put(e.request, c); }).catch(() => {});
+      }
       return r;
-    }).catch(() => caches.match(cacheKey).then(r => r || caches.match(e.request).then(r2 => r2 || caches.match(BASE + 'index.html')))));
+    }).catch(() => caches.match(cacheKey).then(r => r || caches.match(e.request).then(r2 => {
+      if (r2) return r2;
+      // HTML chỉ dùng khi điều hướng trang; không bao giờ trả index.html cho .js/.json/.mp3
+      if (e.request.mode === 'navigate') return caches.match(BASE + 'index.html');
+      return new Response('', { status: 503, statusText: 'Offline' });
+    }))));
     return;
   }
   if (/^(icons|app-icons|voice)\/|\.webp$|\.png$|\.mp3$/.test(rel)) {
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => { const c = res.clone(); caches.open(VER).then(ca => ca.put(e.request, c)); return res; })));
+    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+      if (res && res.ok) {
+        const c = res.clone();
+        caches.open(VER).then(ca => ca.put(e.request, c)).catch(() => {});
+      }
+      return res;
+    })));
   }
 });
 
