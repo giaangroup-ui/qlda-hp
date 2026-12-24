@@ -53,7 +53,7 @@ Sửa file trong kho, đẩy lên `main`; GitHub Pages tự cập nhật sau 1�
 ## Lưu ý
 - **Đăng nhập trên iPhone**: app mở cửa sổ đăng nhập Google (popup). Nếu Safari chặn cửa sổ bật lên, vào **Cài đặt → Safari → Chặn cửa sổ bật lên** tắt tạm, hoặc đăng nhập một lần trong Safari rồi mới thêm vào màn hình chính.
 - **Trợ lý AI**: bản độc lập không gọi được Claude. Kiến Vàng vẫn nhận giao việc bằng câu gõ hoặc mic bàn phím (bộ đọc câu chạy trên máy); vườn không tự bàn chuyện; trợ lý soạn thảo báo cáo chỉ có ở bản trên Claude.
-- **Giọng đọc**: giọng tiếng Việt có sẵn trên máy (Linh trên iPhone, HoaiMy/NamMinh trên Edge).
+- **Giọng đọc**: giọng neural Hoài My / Nam Minh. Câu cố định phát MP3 trong `voice/`; câu động gọi Edge Function `qlda-tts`.
 - **Tệp đính kèm**: lưu nhiều mảnh trong Firestore, tối đa 8 MB mỗi tệp, ảnh lớn tự nén; mở tệp cần mở app và đăng nhập trên máy đó.
 - **Dữ liệu**: kho mới, tách khỏi bản trên Claude. Tin pháp luật (`lawNews`) cùng cấu trúc; chỉ tài khoản quản trị ghi được.
 - **Hạn mức miễn phí Firestore**: 1 GiB lưu trữ, 50.000 lượt đọc và 20.000 lượt ghi mỗi ngày. Vượt thì Firebase tạm chặn đến hôm sau, **không tự tính tiền** ở gói Spark.

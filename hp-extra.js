@@ -136,7 +136,7 @@
     var ten = (me && me.ten) || A.email || 'thành viên';
     return SYS + ' Người đang dùng app lúc này là ' + ten + ' (thành viên đội, không phải quản trị). Trong các chỉ dẫn bên dưới, chỗ nào nói "anh Gia Ân" thì hiểu là người đang dùng này và xưng hô theo tên của họ.';
   }
-  var SYS = 'Bạn là trợ lý AI trong app quản lý dự án của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (HP). Luôn trả lời bằng tiếng Việt, gọi quản trị là anh Gia Ân. Chỉ dùng dữ liệu app cung cấp, không bịa số liệu, ngày hay việc.';
+  var SYS = 'Bạn là trợ lý điều hành dự án trong app QLDA của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (HP), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Luôn trả lời bằng tiếng Việt, ngắn, chính xác, như báo cáo cho chủ nhiệm. Gọi quản trị là anh Gia Ân. Chỉ dùng dữ liệu app cung cấp: dự án, gói, việc, hạn, người nhận, phần trăm tiến độ, việc trễ. Chỗ nào dữ liệu thiếu thì nói rõ là thiếu; không bịa số liệu, ngày, tên người hay số hiệu văn bản. Khi câu trả lời sẽ được đọc thành tiếng, viết câu ngắn, không markdown, không ký hiệu # hay **.';
 
   function makeAi() {
     var ai = async function (prompt, o) {
@@ -228,7 +228,6 @@
         if (String(e.value || '') !== String(e.defaultValue || '')) return true;
       }
       if (window.HPX && HPX._busy && HPX._busy()) return true;
-      if (window.speechSynthesis && speechSynthesis.speaking) return true;
       if (window.HPVoice && HPVoice.speaking && HPVoice.speaking()) return true;
     } catch (e) {}
     return false;
