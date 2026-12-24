@@ -262,16 +262,23 @@
       if (token && !aliveToken(token)) return null;
       var ac = new AbortController();
       inflight.push(ac);
-      return fetch(TTS_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: norm, voice: persona(), rate: ttsRate() }),
-        signal: ac.signal
-      }).then(function (r) {
-        if (!r.ok) throw new Error('tts ' + r.status);
-        var ct = String(r.headers.get('content-type') || '');
-        if (ct && ct.indexOf('audio') < 0 && ct.indexOf('mpeg') < 0 && ct.indexOf('octet-stream') < 0) throw new Error('tts type');
-        return r.blob();
+      function once() {
+        return fetch(TTS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: norm, voice: persona(), rate: ttsRate() }),
+          signal: ac.signal
+        }).then(function (r) {
+          if (!r.ok) throw new Error('tts ' + r.status);
+          var ct = String(r.headers.get('content-type') || '');
+          if (ct && ct.indexOf('audio') < 0 && ct.indexOf('mpeg') < 0 && ct.indexOf('octet-stream') < 0) throw new Error('tts type');
+          return r.blob();
+        });
+      }
+      return once().catch(function (err) {
+        if (err && (err.name === 'AbortError' || err.code === 20)) throw err;
+        if (token && !aliveToken(token)) throw err;
+        return once();
       }).then(function (blob) {
         if (!blob || !blob.size) throw new Error('tts empty');
         cachePut(norm, blob);
