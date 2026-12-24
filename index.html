@@ -180,6 +180,7 @@ table.heat{border-collapse:separate;border-spacing:4px;min-width:560px;width:100
 .qa button b{display:block;font-weight:600}
 .qa button small{color:var(--mut);font-size:13.5px}
 .chat{display:grid;gap:12px;margin-bottom:12px}
+#v-tro-ly .in{padding-bottom:108px}
 .msg{max-width:min(720px,92%);padding:12px 14px;border-radius:14px;white-space:pre-wrap;line-height:1.6;font-size:15.5px}
 .msg.u{justify-self:end;background:var(--g);color:#fff;border-bottom-right-radius:4px}
 .msg.a{background:var(--pan);border:1px solid var(--ln);border-bottom-left-radius:4px}
@@ -765,7 +766,7 @@ html.calm .fab.kvw *{animation:none!important}
 .tv.mc .tvmc .mccap{flex:1;font-size:12px}
 .tv.mc .tv-slide{padding-right:16px}
 }
-body.mc-on #fab{opacity:0;pointer-events:none}
+body.mc-on #fab,body.tro-ly-on #fab{opacity:0;pointer-events:none}
 html.hp-speaking #fab-ant img.cr{animation:mcNod .9s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){.tvmc .mcf img.cr,.gant img.cr,.tv.mc.talk .tvmc .mcaura,.tv.mc.talk .tvmc .mcwave i,.gate.talk .gkv::before,html.hp-speaking #fab-ant img.cr{animation:none!important}}
 html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.calm .tvmc .mcwave i,html.calm .gkv::before{animation:none!important}
@@ -1249,7 +1250,7 @@ const QAT={week:'Soạn báo cáo tiến độ tuần',risk:'Rủi ro cần chú
 function rTroLy(){const box=$('#chat');if(!box)return;box.innerHTML=S.chat.map((m,i)=>`<div class="msg ${m.role==='user'?'u':'a'}" id="m${i}">${esc(m.show||m.content)}${m.role==='assistant'&&m.content?`<button class="btn line sm cp" data-copy="${i}">Sao chép</button><button class="btn line sm" data-speak="${i}">Nghe</button>`:''}</div>`).join('')}
 async function chatSend(show,prompt){if(!S.ai||S.busy)return;S.chat.push({role:'user',content:prompt,show});S.chat.push({role:'assistant',content:''});rTroLy();const i=S.chat.length-1;const el=$('#m'+i);
  const msgs=S.chat.slice(0,-1).slice(-12).map((m,j,a)=>({role:m.role,content:m.content}));if(msgs[0].role!=='user')msgs.shift();
- const t=await aiText(msgs,el);S.chat[i].content=t||(el&&el.textContent)||'';rTroLy();el&&el.scrollIntoView?.({block:'nearest'});try{if(typeof kvFree==='function'&&!kvFree(KV.x,KV.y))kvWander()}catch(_){}}
+ const t=await aiText(msgs,el);S.chat[i].content=t||(el&&el.textContent)||'';rTroLy();const last=$('#m'+i);last&&last.scrollIntoView?.({block:'center'})}
 
 /* ---------- wizard ---------- */
 let WZ=null;
@@ -2313,7 +2314,7 @@ $('#kho-file').addEventListener('change',async e=>{const fs=[...(e.target.files|
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)$('#dlg').hidden=true;else if(!$('#stage').hidden)stageClose();else if(S.ppOpen){S.ppOpen=null;$('#pp').hidden=true;$('#scrim').hidden=true}else if(!$('#wiz').hidden)$('#wiz').hidden=true;else if(S.open)closeSheet()}});
 addEventListener('resize',()=>{if(S.open)$('#scrim').hidden=innerWidth<960});
 const VIEWS=['dieu-hanh','du-an','tien-do','lich','nhan-su','chat','vuon','tro-ly'];
-function show(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'dieu-hanh';for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;for(const a of document.querySelectorAll('nav.tabs a'))a.toggleAttribute('aria-current',a.dataset.v===v||(v==='tien-do'&&a.dataset.v==='du-an')||(v==='tro-ly'&&a.dataset.v==='vuon'));if(v==='chat')rChat();if(v==='vuon')rGarden();if(v==='tro-ly')try{rTroLy();showAi()}catch(e){}try{mbInit()}catch(e){}}
+function show(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'dieu-hanh';document.body.classList.toggle('tro-ly-on',v==='tro-ly');for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;for(const a of document.querySelectorAll('nav.tabs a'))a.toggleAttribute('aria-current',a.dataset.v===v||(v==='tien-do'&&a.dataset.v==='du-an')||(v==='tro-ly'&&a.dataset.v==='vuon'));if(v==='chat')rChat();if(v==='vuon')rGarden();if(v==='tro-ly')try{rTroLy();showAi()}catch(e){}try{mbInit()}catch(e){}}
 addEventListener('hashchange',show);
 addEventListener('claude:export',e=>e.detail.setRows('#list',projects().map(p=>{const f=fin(p);const r={'Dự án':str(p.ten),'Chủ đầu tư':str(p.cdt),'Địa điểm':str(p.diaDiem),'Loại':str(p.loai),'Trạng thái':str(p.trangThai),'Chủ trì':pname(p.chuTri),'Mốc chính':[str(p.mocTen),fd(p.mocNgay)].filter(Boolean).join(' '),'Hoàn thành':prog(p)+'%','Giá trị HĐ':money(f.hd),'Đã thu':money(f.thu)};for(const [k,c,n] of SV){const g=goi(p,k);r[n]=g.st==='na'?'':[ST[g.st],g.han?'hạn '+fd(g.han):'',pname(g.nguoi)].filter(Boolean).join(', ')}return r})));
 
