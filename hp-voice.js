@@ -33,6 +33,8 @@
   var blobUrls = [];
   var lru = [];
   var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  var isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
 
   var NUMW = '(\\d+(?:[.,]\\d+)*)';
   var VIR = [
@@ -270,7 +272,18 @@
     return audio;
   }
 
+  function setPlaybackSession() {
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+  }
+
+  function silentSrc(a) {
+    var s = '';
+    try { s = String((a && (a.getAttribute('src') || a.src)) || ''); } catch (e) {}
+    return s === SILENT_WAV || s.indexOf(SILENT_WAV) >= 0;
+  }
+
   function ensureCtx() {
+    setPlaybackSession();
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     if (!audioCtx) {
@@ -281,10 +294,11 @@
 
   function unlock() {
     unlocked = true;
+    setPlaybackSession();
     try {
       var ctx = ensureCtx();
       if (ctx) {
-        if (ctx.state === 'suspended') {
+        if (ctx.state !== 'running') {
           try { ctx.resume(); } catch (e) {}
         }
         try {
@@ -299,11 +313,16 @@
     } catch (e) {}
     try {
       var a = ensureAudioEl();
-      var needPrime = !speaking && (!a._hpUnlocked || !a.getAttribute('src'));
-      if (needPrime) {
+      if (!speaking && !a._hpUnlocked) {
         a.src = SILENT_WAV;
         var p = a.play();
-        if (p && p.then) p.then(function () { try { a.pause(); a.currentTime = 0; } catch (e) {} a._hpUnlocked = true; }, function () {});
+        if (p && p.then) p.then(function () {
+          try {
+            if (!speaking && a.src === SILENT_WAV) { a.pause(); a.currentTime = 0; }
+            else if (!speaking && silentSrc(a)) { a.pause(); a.currentTime = 0; }
+          } catch (e) {}
+          a._hpUnlocked = true;
+        }, function () {});
         else a._hpUnlocked = true;
       }
     } catch (e) {}
@@ -490,6 +509,7 @@
   function playHtml(src, token, onStart) {
     return new Promise(function (resolve) {
       if (!aliveToken(token)) return resolve('stop');
+      setPlaybackSession();
       var a = ensureAudioEl();
       var done = false;
       var finish = function (st) {
@@ -504,6 +524,8 @@
         a.src = /^blob:|^data:/.test(src) ? src : absUrl(src);
         try { a.load(); } catch (e) {}
         a.playbackRate = 1;
+        a.muted = false;
+        a.volume = 1;
         a.onended = function () { finish(aliveToken(token) ? 'ok' : 'stop'); };
         a.onerror = function () { finish(aliveToken(token) ? 'fail' : 'stop'); };
         a.onplaying = function () { if (onStart) try { onStart(); } catch (e) {} };
@@ -558,8 +580,7 @@
     });
   }
 
-  async function playArrayBuffer(ab, token, onStart) {
-    if (!ab || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+  async function playWebAudio(ab, token, onStart) {
     var ctx = ensureCtx();
     if (ctx && ctx.state !== 'running') {
       try { await ctx.resume(); } catch (e) {}
@@ -568,10 +589,27 @@
       try {
         var decoded = await decodeMp3(ctx, ab);
         if (!aliveToken(token)) return 'stop';
-        var web = await playDecoded(decoded, token, onStart);
-        if (web === 'ok' || web === 'stop') return web;
+        return await playDecoded(decoded, token, onStart);
       } catch (e) {}
     }
+    return aliveToken(token) ? 'fail' : 'stop';
+  }
+
+  async function playArrayBuffer(ab, token, onStart) {
+    if (!ab || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+    if (isIOS) {
+      var iosBlob = new Blob([ab], { type: 'audio/mpeg' });
+      var iosUrl = URL.createObjectURL(iosBlob);
+      blobUrls.push(iosUrl);
+      var html = await playHtml(iosUrl, token, onStart);
+      if (html === 'ok' || html === 'stop') return html;
+      if (!aliveToken(token)) return 'stop';
+      var webIos = await playWebAudio(ab, token, onStart);
+      if (webIos === 'ok' || webIos === 'stop') return webIos;
+      return html;
+    }
+    var web = await playWebAudio(ab, token, onStart);
+    if (web === 'ok' || web === 'stop') return web;
     if (!aliveToken(token)) return 'stop';
     var blob = new Blob([ab], { type: 'audio/mpeg' });
     var url = URL.createObjectURL(blob);
@@ -581,6 +619,13 @@
 
   async function playBlob(blob, token, onStart) {
     if (!blob || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+    if (isIOS) {
+      var iosUrl = URL.createObjectURL(blob);
+      blobUrls.push(iosUrl);
+      var html = await playHtml(iosUrl, token, onStart);
+      if (html === 'ok' || html === 'stop') return html;
+      if (!aliveToken(token)) return 'stop';
+    }
     try {
       var ab = await blob.arrayBuffer();
       return playArrayBuffer(ab, token, onStart);
@@ -594,14 +639,32 @@
   async function playPrepared(rec, token, onStart) {
     if (!rec || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
     unlock();
-    if (rec.buf) {
-      var ctx = ensureCtx();
-      if (ctx && ctx.state !== 'running') {
-        try { await ctx.resume(); } catch (e) {}
+    if (isIOS && rec.blob) {
+      var url = URL.createObjectURL(rec.blob);
+      blobUrls.push(url);
+      var html = await playHtml(url, token, onStart);
+      if (html === 'ok' || html === 'stop') return html;
+      if (!aliveToken(token)) return 'stop';
+      if (rec.buf) {
+        var ctx = ensureCtx();
+        if (ctx && ctx.state !== 'running') {
+          try { await ctx.resume(); } catch (e) {}
+        }
+        if (ctx && ctx.state === 'running') {
+          var web = await playDecoded(rec.buf, token, onStart);
+          if (web === 'ok' || web === 'stop') return web;
+        }
       }
-      if (ctx && ctx.state === 'running') {
-        var web = await playDecoded(rec.buf, token, onStart);
-        if (web === 'ok' || web === 'stop') return web;
+      return html;
+    }
+    if (rec.buf) {
+      var ctx2 = ensureCtx();
+      if (ctx2 && ctx2.state !== 'running') {
+        try { await ctx2.resume(); } catch (e) {}
+      }
+      if (ctx2 && ctx2.state === 'running') {
+        var web2 = await playDecoded(rec.buf, token, onStart);
+        if (web2 === 'ok' || web2 === 'stop') return web2;
       }
     }
     if (rec.blob) return playBlob(rec.blob, token, onStart);
@@ -610,6 +673,34 @@
 
   async function playUrl(src, token, onStart) {
     if (!src || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
+    if (isIOS) {
+      unlock();
+      var html = await playHtml(src, token, onStart);
+      if (html === 'ok' || html === 'stop') return html;
+      if (!aliveToken(token)) return 'stop';
+      try {
+        var acIos = new AbortController();
+        inflight.push(acIos);
+        var rIos = await fetch(absUrl(src), { signal: acIos.signal });
+        var ixIos = inflight.indexOf(acIos);
+        if (ixIos >= 0) inflight.splice(ixIos, 1);
+        if (rIos && rIos.ok) {
+          var blobIos = await rIos.blob();
+          if (blobIos && blobIos.size) {
+            var urlIos = URL.createObjectURL(blobIos);
+            blobUrls.push(urlIos);
+            var html2 = await playHtml(urlIos, token, onStart);
+            if (html2 === 'ok' || html2 === 'stop') return html2;
+            if (!aliveToken(token)) return 'stop';
+            var abIos = await blobIos.arrayBuffer();
+            if (abIos && abIos.byteLength) return playArrayBuffer(abIos, token, onStart);
+          }
+        }
+      } catch (e) {
+        if (e && (e.name === 'AbortError' || e.code === 20)) return aliveToken(token) ? 'fail' : 'stop';
+      }
+      return playHtml(src, token, onStart);
+    }
     try {
       var ac = new AbortController();
       inflight.push(ac);
@@ -871,7 +962,6 @@
         try { audio.currentTime = 0; } catch (e) {}
         try { audio.onended = null; audio.onerror = null; audio.onplaying = null; } catch (e) {}
         try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
-        audio._hpUnlocked = false;
       }
     } catch (e) {}
     var ends = playEnds.splice(0, playEnds.length);
@@ -909,6 +999,7 @@
     audioCtx: function () { return audioCtx; },
     cacheSize: function () { return lru.length; },
     ttsUrl: TTS_URL,
+    isIOS: function () { return isIOS; },
     on: on,
     label: function () { return persona() === 'nam' ? 'Nam — trầm ấm, nam tính' : 'Nữ — mềm mại, điệu'; }
   };
