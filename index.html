@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-24.8';</script>
+<script>window.__HP_APP_VER='2026-12-24.9';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
@@ -17,9 +17,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-24.8"></script>
-<script src="app-shim.js?v=2026-12-24.8"></script>
-<script src="hp-voice.js?v=2026-12-24.8"></script>
+<script src="firebase-config.js?v=2026-12-24.9"></script>
+<script src="app-shim.js?v=2026-12-24.9"></script>
+<script src="hp-voice.js?v=2026-12-24.9"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -269,7 +269,7 @@ html.calm *{transition:none!important}
 .st-top button{min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid rgba(230,245,200,.45);background:none;color:#fff}
 .lead{display:flex;align-items:flex-end;gap:12px;margin:8px 0 18px}
 .lead .cr{width:104px;height:104px;flex:none}
-.bub{background:#fff;color:#10201d;border-radius:18px 18px 18px 4px;padding:12px 16px;font-size:17px;line-height:1.45;max-width:560px;white-space:pre-wrap}
+.bub{background:#fff;color:#10201d;border-radius:18px 18px 18px 4px;padding:12px 16px;font-size:17px;line-height:1.5;max-width:min(640px,100%);white-space:pre-wrap}
 .squad{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px;margin:6px 0 18px}
 .sq{background:rgba(255,255,255,.09);border:1px solid rgba(230,245,200,.28);border-radius:16px;padding:12px;animation:fly .75s cubic-bezier(.2,.8,.3,1.25) both}
 .sq .who{display:flex;align-items:center;gap:10px;margin-bottom:6px}
@@ -377,7 +377,8 @@ html.calm *{transition:none!important}
 .pqt{width:100%;border-collapse:collapse;font-size:13.5px;margin:8px 0}.pqt th,.pqt td{border:1px solid var(--ln,#ffffff22);padding:6px 8px;text-align:left;vertical-align:top}.pqt th{font-weight:600}
 .tgl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tgc{display:inline-flex;align-items:center;gap:4px;padding:3px 10px 3px 4px;border-radius:99px;border:1px solid var(--ln,#0002);font-size:13.5px}.tgc img.cr{width:24px;height:24px}.tgc button{border:0;background:none;font-size:16px;line-height:1;padding:0 2px;color:inherit;min-height:0}.tgl select{min-height:34px;font-size:13.5px}
 .vcform{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin:14px 0 4px;padding:12px;border:1px dashed var(--ln,#0003);border-radius:12px}.vcform .w2{grid-column:1/-1}.vcform input,.vcform select{min-height:40px;font-size:15px;width:100%}
-.kvc{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;max-height:38vh;overflow:auto}.kvc p{margin:0;padding:8px 12px;border-radius:14px;max-width:85%;font-size:15px;line-height:1.4}.kvc p.u{align-self:flex-end;background:#c8f169;color:#00463c}.kvc p.k{align-self:flex-start;background:rgba(255,255,255,.92);color:#123}
+.kvc{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;max-height:42vh;overflow:auto}.kvc p{margin:0;padding:8px 12px;border-radius:14px;max-width:92%;font-size:15px;line-height:1.45;white-space:pre-wrap}.kvc p.u{align-self:flex-end;background:#c8f169;color:#00463c}.kvc p.k{align-self:flex-start;background:rgba(255,255,255,.92);color:#123}
+.kvrem{display:grid;gap:10px;margin:0 0 14px}.kvrem article{background:rgba(255,255,255,.1);border:1px solid rgba(230,245,200,.28);border-radius:14px;padding:12px 14px}.kvrem b{display:block;color:var(--neon);margin:0 0 6px}.kvrem p{margin:0;white-space:pre-wrap;line-height:1.45}.kvrem .kvrem-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.kvrem .note{background:rgba(255,241,207,.16);color:#fff;border-radius:12px;padding:10px 12px;font-size:14px}
 .claim{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:10px;margin-top:10px}
 .claim button{min-height:56px;border-radius:12px;border:1.5px solid var(--ln);background:var(--pan);text-align:left;padding:8px 12px;display:flex;align-items:center;gap:10px}
 .thread{display:grid;gap:10px;margin:10px 0}
@@ -1231,7 +1232,7 @@ function openSheet(id,pk){if(S.open!==id){S.opk.clear();S.stab='tq'}S.open=id;if
 function closeSheet(){if(S.open&&S.pj.has(S.open)&&!str(S.pj.get(S.open).ten).trim()){toast('Dự án chưa có tên. Anh gõ tên dự án vào ô trên cùng trước khi đóng',false);const i=$('#f-ten');if(i){i.focus();i.classList.add('need')}return}S.open=null;S.opk.clear();$('#sheet').hidden=true;$('#scrim').hidden=true;try{HPVoice?.stop()}catch(_){}}
 
 /* ---------- AI ---------- */
-const BASE=`Bạn là trợ lý điều hành dự án của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (TP. Hồ Chí Minh), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Người dùng là KTS Gia Ân, chủ nhiệm dự án. Gọi người dùng là "anh Gia Ân", xưng "em", viết tiếng Việt, ngắn gọn, đi thẳng vào việc, mức điều hành. Chỉ dựa trên dữ liệu được cung cấp; chỗ nào dữ liệu thiếu thì nói rõ là thiếu, không tự đặt ra ngày, số tiền, phần trăm hay tên người. Khi nhắc tới văn bản pháp luật, QCVN hay TCVN: chỉ nêu khi chắc chắn, nói rõ mức độ chắc chắn và khuyên đối chiếu bản gốc trên vbpl.vn hoặc vanban.chinhphu.vn, vì hệ thống luật xây dựng mới có hiệu lực từ 01/07/2026; không suy đoán số hiệu văn bản. Trình bày bằng đoạn ngắn và gạch đầu dòng "- ", không dùng ký hiệu markdown như #, ** hay bảng. Nếu câu trả lời sẽ được đọc thành tiếng thì viết câu ngắn, không markdown.`;
+const BASE=`Bạn là cố vấn điều hành cao cấp của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (TP. Hồ Chí Minh), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Người dùng là KTS Gia Ân, chủ nhiệm dự án. Gọi người dùng là "anh Gia Ân", xưng "em", viết tiếng Việt ấm, điềm tĩnh, sắc và có chiều sâu. Hỏi nhanh thì trả lời gọn; hỏi phân tích, nhân sự, tâm lý đội ngũ hay chiến lược thì trả lời đủ ý, có nhận định và phương án làm được. Chỉ dựa trên dữ liệu được cung cấp; chỗ nào dữ liệu thiếu thì nói rõ là thiếu, không tự đặt ra ngày, số tiền, phần trăm hay tên người. Khi nhắc tới văn bản pháp luật, QCVN hay TCVN: chỉ nêu khi chắc chắn hoặc khi có trong dữ liệu app, nói rõ mức độ chắc chắn và khuyên đối chiếu bản gốc trên vbpl.vn hoặc vanban.chinhphu.vn, vì hệ thống luật xây dựng mới có hiệu lực từ 01/07/2026; không suy đoán số hiệu văn bản. Không hứa đã nhắc việc hay đã nhắn tin nếu chưa thực sự gửi. Trình bày bằng đoạn ngắn; khi cần liệt kê thì dùng câu nói tự nhiên, không dùng ký hiệu markdown như #, ** hay bảng. Nếu câu trả lời sẽ được đọc thành tiếng thì viết câu nói tự nhiên, không markdown.`;
 function ctxP(p){return {ten:str(p.ten),chuDauTu:str(p.cdt),diaDiem:str(p.diaDiem),loai:str(p.loai),trangThai:str(p.trangThai),chuTri:pname(p.chuTri),mocChinh:[str(p.mocTen),fd(p.mocNgay)].filter(Boolean).join(' '),ghiChu:str(p.ghiChu),hoanThanh:prog(p)+'%',taiChinh:(f=>f.hd?{giaTriHopDong:Math.round(f.hd),daThucHien:Math.round(f.ev),daThu:Math.round(f.thu)}:'chưa nhập phí')(fin(p)),goi:SV.filter(([k])=>goi(p,k).st!=='na').map(([k,c,n])=>{const g=goi(p,k);return {goi:n,trangThai:ST[g.st],tienDo:pctOf(g)+'%',batDau:fd(g.bd),han:fd(g.han),treHan:late(g),choGoiTruoc:blocked(p,k),nguoi:pname(g.nguoi)||'chưa phân công',phi:g.phi,daThu:g.thu,viec:g.viec.map(v=>(v.x?'[x] ':'[ ] ')+v.t).slice(0,20),ghiChu:g.note}})}}
 function ctxTask(t){const d=t.han?days(t.han):null;return {nguoi:pname(t.nguoi),viec:str(t.noiDung),duAn:str(S.pj.get(t.duAn)?.ten),han:fd(t.han),batDau:t.bd||'',ketThuc:t.kt||'',tienDo:(t.xong?100:(+t.pct||0))+'%',treHan:!!(t.han&&!t.xong&&d<0),soNgayTre:t.han&&!t.xong&&d<0?-d:0,conLaiNgay:t.han&&!t.xong&&d>=0?d:null,uuTien:t.uuTien==='cao',xong:!!t.xong}}
 function ctxAll(){const T=tasks(),open=T.filter(t=>!t.xong),lateT=open.filter(t=>t.han&&days(t.han)<0).sort((a,b)=>days(a.han)-days(b.han)),soon=open.filter(t=>t.han&&days(t.han)>=0&&days(t.han)<=7).sort((a,b)=>a.han.localeCompare(b.han)),done=T.filter(t=>t.xong&&t.xongLuc&&ymd(new Date(t.xongLuc))===today());
@@ -1455,7 +1456,7 @@ function localParse(text){const out=[];const ps=people().map(u=>{const w=nrm(u.t
  return out}
 let ST2={phase:'ask',list:[],lead:'',done:[]},DIC=null,TTS=null,dicOn=false;
 function speak(lines){if(window.HPVoice){HPVoice.stop();HPVoice.speakLines(lines.map(l=>({t:l[0]})));return}if(!TTS)return;TTS.speak(lines.map(l=>({text:cleanVi(l[0]),voice:l[1],language:'vi'}))).catch(()=>{})}
-function stageOpen(day){if(day&&!S.giao){return}const vu=S.giao&&!$('#v-vuon').hidden&&!day;ST2={phase:'ask',mode:vu?'vuon':'',list:[],lead:vu?'Anh muốn cả vườn bàn chuyện gì ạ? Chọn một chủ đề hoặc nói chủ đề của anh.':(!S.owner?'Chào sếp '+(firstName(myPid())||'')+', Kiến Vàng đây. Sếp nói hoặc bấm Giao thủ công để chọn người nhận, giờ bắt đầu và giờ kết thúc nhé.':'Chào anh Gia Ân, Kiến Vàng đây. Anh cần giao việc, xem tình hình, cập nhật tiến độ hay gọi cả vườn hoa bàn bạc ạ?'),done:[],day:day||''};$('#stage').hidden=false;if(!vu&&!day){ST2.lead=kvRnd(KV_GREET)(kvX());ST2.chat=[{who:'kv',t:ST2.lead}]}rStage();if(vu)speak([['Anh muốn cả vườn bàn chuyện gì ạ?','rounded']]);else kvSpeakChat(ST2.lead);setTimeout(()=>$('#st-in')?.focus(),60)}
+function stageOpen(day){if(day&&!S.giao){return}const vu=S.giao&&!$('#v-vuon').hidden&&!day;ST2={phase:'ask',mode:vu?'vuon':'',list:[],lead:vu?'Anh muốn cả vườn bàn chuyện gì ạ? Chọn một chủ đề hoặc nói chủ đề của anh.':(!S.owner?'Chào sếp '+(firstName(myPid())||'')+', Kiến Vàng đây. Sếp nói hoặc bấm Giao thủ công để chọn người nhận, giờ bắt đầu và giờ kết thúc nhé.':'Chào anh Gia Ân, Kiến Vàng đây. Anh cần giao việc, xem tình hình, cập nhật tiến độ hay gọi cả vườn hoa bàn bạc ạ?'),done:[],day:day||'',remind:null};$('#stage').hidden=false;if(!vu&&!day){ST2.lead=kvRnd(KV_GREET)(kvX());ST2.chat=[{who:'kv',t:ST2.lead}]}rStage();if(vu)speak([['Anh muốn cả vườn bàn chuyện gì ạ?','rounded']]);else kvSpeakChat(ST2.lead);setTimeout(()=>$('#st-in')?.focus(),60)}
 // ---------- Kiến Vàng trò chuyện ----------
 const kvX=()=>PREF('kvxung',S.owner?'anh':'bạn');const kvXC=()=>{const x=kvX();return x[0].toUpperCase()+x.slice(1)};
 const kvRnd=A=>A[Math.floor(Math.random()*A.length)];
@@ -1503,7 +1504,7 @@ function kvLocal(v){const n=nrm(v),x=kvX(),X=kvXC(),has=re=>re.test(n);
   const who=kvWho(n);
   if(S.giao){const L=localParse(v);if(L.length&&has(/\b(giao|nho|phu trach|hoan thien)\b/))return {give:L}}
   if(!S.giao&&has(/\bgiao\b/)&&!has(/giao ban/))return {say:`Dạ chỉ người cấp Quản trị mới giao việc được nha ${x}. ${X} muốn thêm việc cho mình thì mở bảng việc của ${x}, bấm + Thêm công việc con là được nè.`};
-  if(has(/(em la ai|ban la ai|ten (em|ban) (la )?gi|kien vang la ai)/))return {say:`Em là Kiến Vàng, trợ lý giám sát của đội Hợp Phát nè. Em theo dõi tiến độ từng người, nhắc việc, báo trễ hạn${S.giao?', giúp '+x+' giao việc':''}, và kể chuyện vui nữa. ${X} hỏi em "nay Thuyên làm gì" là em báo liền.`};
+  if(has(/(em la ai|ban la ai|ten (em|ban) (la )?gi|kien vang la ai)/))return {say:`Em là Kiến Vàng, cố vấn của đội Hợp Phát. Em theo dõi tiến độ thật trên app, nhìn việc trễ và người quá tải, góp ý cách nói chuyện với đội cho khéo mà dứt khoát${S.giao?', và giúp '+x+' giao việc':''}. ${X} hỏi tình hình, hỏi cách xử lý một người hay trễ hạn, hay hỏi chuyện nghề, chuyện đời, em đều trả lời dựa trên dữ liệu đang có.`};
   // Hỏi về một người cụ thể (không phải chính mình)
   if(who&&who!==myPid())return {say:kvPerson(who,X),pid:who};
   if(has(/(tom tat|tinh hinh|tong quan|bao cao|ca doi|moi nguoi|ca nhom|ca team|toan doi)/))return {say:S.boss?kvTeamFull():kvBriefText(true).say.replace(/\bBạn\b/g,X).replace(/\bbạn\b/g,x)};
@@ -1524,8 +1525,53 @@ function kvLocal(v){const n=nrm(v),x=kvX(),X=kvXC(),has=re=>re.test(n);
   if(!S.boss)F.splice(0,3,`Em nghe chưa rõ lắm ${x} ơi. ${X} nói lại giúp em nha, ví dụ "hôm nay mình có việc gì?".`,`Hihi câu này em chưa bắt kịp. ${X} hỏi em "việc nào sắp trễ" hay "tuần này có gì đến hạn" nha.`,`Em xin lỗi, em chưa hiểu. ${X} muốn em đọc việc hôm nay hay kể chuyện vui nè?`);
   const last=((ST2.chat||[]).filter(m=>m.who!=='me').slice(-1)[0]||{}).t||'';let k=Math.floor(Math.random()*F.length);if(F[k].slice(0,20)===last.slice(0,20))k=(k+1)%F.length;
   return {say:F[k]}}
-const KV_GREET=[x=>`${x[0].toUpperCase()+x.slice(1)} ơi, ${x} có việc gì cần em hông nè?`,x=>`Em đây nè ${x}! Hôm nay ${x} muốn em làm gì nào?`,x=>`Hihi, ${x} gọi em hả? Em sẵn sàng rồi đó!`,x=>`Chào ${x} nha! Em nhớ ${x} ghê, có chuyện gì kể em nghe với.`];
-function kvPush(who,t){(ST2.chat=ST2.chat||[]).push({who,t:str(t)});if(ST2.chat.length>20)ST2.chat=ST2.chat.slice(-20)}
+const KV_GREET=[x=>`Chào ${x}. Kiến Vàng đây. ${x[0].toUpperCase()+x.slice(1)} muốn xem tình hình đội, giao việc, hay bàn một chuyện sâu hơn?`,x=>`Em đây, ${x}. Hôm nay mình xem tiến độ, hạn nộp, hay cách giữ nhịp cho cả đội?`,x=>`Kiến Vàng sẵn sàng. ${x[0].toUpperCase()+x.slice(1)} cứ nói việc cần xử lý, em bám số liệu thật trên app.`,x=>`Chào ${x}. Em đang theo dõi việc của đội. ${x[0].toUpperCase()+x.slice(1)} hỏi tình hình, hỏi một người, hay nhờ soạn tin nhắc việc cũng được.`];
+function kvPush(who,t){(ST2.chat=ST2.chat||[]).push({who,t:str(t)});if(ST2.chat.length>24)ST2.chat=ST2.chat.slice(-24)}
+function kvPlain(t){return str(t).replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1').replace(/^#{1,6}\s+/gm,'').replace(/^\s*[-*]\s+/gm,'').replace(/`+/g,'').replace(/\n{3,}/g,'\n\n').trim()}
+function kvWantsRemind(v){const n=nrm(v);if(/(nhac viec|nhac moi nguoi|nhac ca doi|nhac tre han cho|biet ai tre han thi nhan|ai tre han thi nhan tin|nhan tin (cho )?(nguoi do|ai tre|nguoi tre|ho)|nhan tin nguoi tre)/.test(n))return true;return /\b(nhac viec|nhan tin)\b/.test(n)&&/(moi nguoi|ca doi|ai tre|nguoi tre|tre han)/.test(n)}
+function kvOverdue(){return tasks().filter(t=>!t.xong&&t.han&&days(t.han)<0&&(S.boss||t.nguoi===myPid())).sort((a,b)=>days(a.han)-days(b.han))}
+function kvRemindDraft(pid,list){const nm=firstName(pid)||pname(pid);const bits=list.slice(0,4).map(t=>{const pj=t.duAn&&S.pj.get(t.duAn)?', dự án '+str(S.pj.get(t.duAn).ten):'';return `${cut(str(t.noiDung),72)}${pj}, hạn ${fd(t.han)}, đã trễ ${-days(t.han)} ngày`}).join('; ');const more=list.length>4?` Còn ${list.length-4} việc trễ khác trên app.`:'' ;return `${nm} ơi, anh nhờ Kiến Vàng nhắc giúp: ${bits}.${more} Nếu đang vướng hồ sơ, người phối hợp hay đầu việc nào, bạn nhắn lại trong app để đội phụ một tay. Làm xong một phần thì kéo tiến độ giúp anh, để cả đội cùng thấy nhịp.`}
+function kvRemindGroups(){const by=new Map();for(const t of kvOverdue()){if(!by.has(t.nguoi))by.set(t.nguoi,[]);by.get(t.nguoi).push(t)}return [...by.entries()].map(([pid,list])=>({pid,name:pname(pid)||nameTag(pid),list,text:kvRemindDraft(pid,list),linked:!!str(S.pp.get(pid)?.uid)||LOCAL()}))}
+function kvLawCtx(){try{return lawList().slice(0,8).map(x=>({loai:x.loai,soHieu:x.soHieu,tieuDe:x.tieuDe,ngayHieuLuc:x.ngayHieuLuc||'',mucChac:x.mucChac,tomTat:cut(x.tomTat,160)}))}catch(e){return []}}
+function kvAdvisorCtx(view){return `${BASE}
+
+Bạn là Kiến Vàng, linh vật cố vấn của app QLDA Hợp Phát: bậc kỳ tài thông kim bác cổ, trên thông thiên văn, dưới tường địa lý. Bạn kết hợp bốn lớp trí tuệ. Một là quản trị dự án kiến trúc xây dựng, bám sát số liệu thật. Hai là xã hội học và tâm lý học quản trị: hiểu động cơ, sự trì hoãn, xung đột, và cách nói khéo mà dứt khoát với nhân sự cùng chủ đầu tư. Ba là tư vấn chiến lược: nhìn ra nguyên nhân gốc của việc chậm, điểm nghẽn, rồi đưa phương án làm được ngay. Bốn là kiến thức rộng về lịch sử, văn hóa, kinh tế, văn học, khoa học và lẽ sống, để khi được hỏi chuyện ngoài việc vẫn trả lời có chiều sâu, tinh tế.
+
+Xưng em. Gọi người đang nói là "${kvX()}". Người đó là ${S.owner?'anh Gia Ân, quản trị':(pname(myPid())||'một thành viên')}, cấp ${LVN[myLv()]}.
+${S.giao?'Người này được giao việc cho người dưới cấp.':'Người này không có quyền giao việc hay sửa gói; nếu nhờ giao việc, nói rõ chỉ Quản trị giao được.'}
+
+Cách nói: ấm, kính trọng, điềm tĩnh, sắc. Không nói "Dạ em đã ghi nhận", không nói "Tôi là AI", không dùng markdown, không ký hiệu # hay **, không gạch đầu dòng khi câu sẽ được đọc thành tiếng. Viết thành đoạn nói tự nhiên.
+
+Độ dài thích ứng: hỏi nhanh về tình hình, hạn, quá tải thì 2 đến 4 câu chắc, nêu số liệu thật và một bước tiếp theo. Hỏi phân tích, tâm lý nhân sự, lãnh đạo, cải tiến, xã hội, lịch sử, văn hóa hay nhờ kể chuyện thì trả lời sâu hơn, có nhận định, nguyên nhân và phương án; vẫn nói được thành tiếng, không lan man.
+
+Trung thực tuyệt đối với dữ liệu app. Không bịa việc, tên người, ngày, phần trăm, tiền hay số hiệu văn bản. Thiếu dữ liệu thì nói rõ đang thiếu gì. Nếu người dùng nhờ nhắc việc hoặc nhắn người trễ hạn: không được nói đã nhắc hay sẽ nhắc ngay. App sẽ soạn tin theo từng người để người dùng duyệt gửi.
+
+Khi hỏi về một người, báo việc đang làm, dự án, gói, phần trăm, hạn, việc trễ, việc đã xong hôm nay theo dữ liệu. Khi hỏi tình hình: số việc mở, việc trễ, việc sắp hạn, ai đang nhiều việc, rồi đề xuất bước tiếp theo.
+
+Nghe lệnh và làm bằng công cụ khi phù hợp: giao việc (đưa ra để duyệt), cập nhật gói hoặc việc, mở trang, mở vườn hoa.
+
+Hôm nay ${pd(today()).toLocaleDateString('vi-VN',{weekday:'long'})}, ${fd(today())}. Đang ở trang "${view}".
+Id nhân sự: ${JSON.stringify(people().map(u=>({id:u.id,ten:u.ten,vaiTro:u.vaiTro})))}
+Id dự án: ${JSON.stringify(projects().map(p=>({id:p.id,ten:p.ten})))}
+Dữ liệu: ${ctxAll()}
+Văn bản pháp luật đang có trong app: ${JSON.stringify(kvLawCtx())}`}
+function kvChatMsgs(ctx){const out=[{role:'user',content:ctx}];for(const m of ST2.chat||[]){const role=m.who==='me'?'user':'assistant';const content=str(m.t);if(!content)continue;if(out.length&&out[out.length-1].role===role)out[out.length-1].content+='\n'+content;else out.push({role,content})}if(out[0].role!=='user')out.unshift({role:'user',content:'Tiếp tục hội thoại.'});return out}
+function kvPostChung(text){const id=newId('c'),d={room:'chung',tu:me()||(S.owner?'gia-an':''),text:str(text).slice(0,4000),t:Date.now()};if(!d.tu)return false;save(chatCol('chung'),id,d);S.cm.set(id,d);return true}
+function kvStartRemind(v){kvPush('me',v);if($('#st-in'))$('#st-in').value='';ST2.remind=null;ST2.remindSent='';
+ if(!S.boss&&!S.owner){ST2.lead=`${kvXC()} chỉ xem được việc của mình. Em không nhắn thay cả đội được. Nếu việc của ${kvX()} đang trễ, ${kvX()} mở bảng việc và cập nhật tiến độ giúp em.`;kvPush('kv',ST2.lead);rStage();kvSpeakChat(ST2.lead);return}
+ const G=kvRemindGroups();
+ if(!G.length){ST2.lead=`Hiện app không có việc nào đang trễ hạn${S.boss?' của cả đội':''}. Em không gửi tin nhắc. Nếu ${kvX()} muốn nhắc việc sắp đến hạn, nói rõ tên người hoặc hạn giúp em.`;kvPush('kv',ST2.lead);rStage();kvSpeakChat(ST2.lead);return}
+ ST2.remind=G;const names=G.map(g=>g.name).join(', ');
+ ST2.lead=`Em chưa gửi tin nào. Trên app đang có ${kvOverdue().length} việc trễ hạn, thuộc ${G.length} người: ${names}. Em đã soạn sẵn tin nhắc riêng cho từng người, nói rõ việc và hạn thật. App chưa tự đẩy thông báo điện thoại cho tin nhắc việc. ${kvXC()} xem từng tin, rồi bấm gửi vào hộp thư, đăng phòng chung, hoặc sao chép.`;
+ kvPush('kv',ST2.lead);rStage();kvSpeakChat(ST2.lead)}
+function kvSendRemind(mode){const G=ST2.remind||[];if(!G.length)return;
+ if(mode==='copy'){const txt=G.map(g=>g.name+':\n'+g.text).join('\n\n');(navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>toast('Đã sao chép tin nhắc việc',false),()=>toast('Máy chưa cho sao chép, anh chọn chữ rồi sao chép tay',false));return}
+ if(mode==='inbox'){if(!S.owner&&!S.giao){toast('Chỉ quản trị gửi được vào hộp thư từng người',false);return}const sent=[],wait=[];for(const g of G){putMsg(g.pid,g.text,S.owner?'anh':'nv');(g.linked?sent:wait).push(g.name)}
+  ST2.remindSent='inbox';ST2.lead=`Đã ghi tin nhắc vào hộp thư trong app cho ${sent.concat(wait).join(', ')}. Từng tin nêu đúng việc trễ hạn trên app.${wait.length?` ${wait.join(', ')} chưa gắn tài khoản, tin đang nằm chờ đến khi người đó vào app.`:''} App chưa tự đẩy thông báo điện thoại cho tin này.`;
+  ST2.remind=null;kvPush('kv',ST2.lead);rStage();kvSpeakChat(ST2.lead);renderPeople();return}
+ if(mode==='chung'){const txt='Kiến Vàng nhắc việc trễ hạn:\n\n'+G.map(g=>g.text).join('\n\n');if(!kvPostChung(txt)){toast('Chưa gửi được phòng chung. Anh chọn tên mình ở trang Đội trước.',false);return}
+  ST2.remindSent='chung';ST2.lead=`Đã đăng tin nhắc việc lên phòng chung Hợp Phát cho ${G.map(g=>g.name).join(', ')}. Nội dung lấy từ việc trễ hạn thật trên app. App chưa tự đẩy thông báo điện thoại cho tin này.`;
+  ST2.remind=null;kvPush('kv',ST2.lead);rStage();kvSpeakChat(ST2.lead)}}
 function stageClose(){$('#stage').hidden=true;if(dicOn&&DIC)DIC.stop().catch(()=>{});TTS?.stop?.();piStop();try{HPVoice?.stop()}catch(e){}}
 function projOpts(sel){return `<option value="">Việc chung</option>`+projects().filter(p=>p.trangThai!=='Hoàn thành').map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.ten)}</option>`).join('')}
 function goiOpts(sel){return `<option value="">—</option>`+SV.map(([k,c,n])=>`<option value="${k}"${k===sel?' selected':''}>${n}</option>`).join('')}
@@ -1533,6 +1579,7 @@ function rStage(){const b=$('#st-body');const L=ST2.list;
  let h=`<div class="lead">${crit('kien','cr bob')}<div class="bub" id="st-lead">${esc(ST2.lead)}</div></div>`;
  if(ST2.phase==='ask'){const vu=ST2.mode==='vuon';const chips=vu?KV_CHIPS.filter(c=>c[1].startsWith('vuon:')):S.giao?[...KV_CHIPS,['Kể chuyện vui','Kể chuyện vui đi em']]:KV_CHAT_CHIPS;const C=(ST2.chat||[]).slice(0,-1).slice(-8);
  if(C.length)h=`<div class="kvc">${C.map(m=>`<p class="${m.who==='me'?'u':'k'}">${esc(m.t)}</p>`).join('')}</div>`+h;
+ if(ST2.remind&&ST2.remind.length)h+=`<div class="kvrem" id="kv-remind">${ST2.remind.map((g,i)=>`<article><b>${esc(g.name)} · ${g.list.length} việc trễ</b><p>${esc(g.text)}</p><div class="kvrem-act"><button class="btn line sm" data-kvcopy="${i}" style="color:#fff;border-color:rgba(230,245,200,.45)">Sao chép tin này</button></div></article>`).join('')}<p class="note">Kiến Vàng chưa gửi tin nào. App chưa tự đẩy thông báo điện thoại cho tin nhắc việc. Anh chọn gửi vào hộp thư, đăng phòng chung, hoặc sao chép.</p><div class="st-act"><button class="btn neon" data-kvsend="inbox">Gửi vào hộp thư từng người</button><button class="btn line" data-kvsend="chung" style="color:#fff;border-color:rgba(230,245,200,.45)">Đăng phòng chung</button><button class="btn line" data-kvsend="copy" style="color:#fff;border-color:rgba(230,245,200,.45)">Sao chép tất cả</button></div></div>`;
  h+=`<div class="say">${DIC?`<button class="mic${dicOn?' on':''}" id="st-mic" aria-label="${dicOn?'Dừng nghe':'Nói với Kiến Vàng'}"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<textarea id="st-in" placeholder="${vu?'Chủ đề cho cả vườn bàn':S.giao?'Nói chuyện hoặc giao việc, ví dụ: hôm nay có việc gì? Giao Thi Thi hoàn thiện hồ sơ PCCC trước thứ sáu':'Nói chuyện với Kiến Vàng, ví dụ: hôm nay em có việc gì? Kể chuyện vui đi'}"></textarea></div>
  <p class="st-hint">${DIC?'Bấm nút mic rồi nói tự nhiên, nói xong ngừng một chút là em tự gửi. Bấm lần nữa để dừng.':'Trên iPhone, anh chạm vào ô chữ rồi bấm biểu tượng mic trên bàn phím để nói.'}</p>
  <div class="kvchips">${chips.map(c=>`<button data-kv="${esc(c[1])}">${esc(c[0])}</button>`).join('')}</div>
@@ -2184,7 +2231,7 @@ function tvClock(){const v=new Date().toLocaleString('vi-VN',{hour:'2-digit',min
 setInterval(()=>{tvClock();if(!TVP&&(!$('#v-dieu-hanh').hidden||!$('#v-lich').hidden)&&!document.hidden){TVI++;rTv()}},7000);
 /* ---------- Kiến Vàng: trợ lý AI Claude ---------- */
 const KV_CHAT_CHIPS=[['Hôm nay có việc gì?','Hôm nay em có việc gì cho mình?'],['Việc nào sắp trễ?','Việc nào sắp trễ hạn vậy em?'],['Kể chuyện vui','Kể chuyện vui đi em'],['Động viên mình','Mình hơi mệt, động viên mình chút']];
-const KV_CHIPS=[['Giao việc','Giao việc cho '],['Tình hình hôm nay','Tóm tắt tình hình hôm nay: việc trễ, việc sắp đến hạn, ai đang quá tải'],['Họp giao ban ở vườn hoa','vuon:Họp giao ban sáng nay: mỗi bạn báo việc đang làm và việc vướng'],['Ai đang quá tải?','vuon:Ai đang quá tải, ai còn trống, nên chia lại việc thế nào?'],['Kịp hạn tuần này?','vuon:Tuần này có gói nào có nguy cơ trễ hạn, làm sao kịp?'],['Cải tiến quy trình','vuon:Góp ý cải tiến quy trình làm hồ sơ xin phép cho nhanh hơn']];
+const KV_CHIPS=[['Giao việc','Giao việc cho '],['Tình hình hôm nay','Tóm tắt tình hình hôm nay: việc trễ, việc sắp đến hạn, ai đang quá tải'],['Nhắc việc','Nhắc việc cho mọi người'],['Họp giao ban ở vườn hoa','vuon:Họp giao ban sáng nay: mỗi bạn báo việc đang làm và việc vướng'],['Ai đang quá tải?','vuon:Ai đang quá tải, ai còn trống, nên chia lại việc thế nào?'],['Kịp hạn tuần này?','vuon:Tuần này có gói nào có nguy cơ trễ hạn, làm sao kịp?'],['Cải tiến quy trình','vuon:Góp ý cải tiến quy trình làm hồ sơ xin phép cho nhanh hơn']];
 function kvTools(){return [
  {name:'giao_viec',description:'Giao một hoặc nhiều việc cho thành viên. Việc sẽ hiện ra cho anh Gia Ân duyệt trước khi ghi vào lịch, hộp thư và dự án.',inputSchema:{type:'object',properties:{nhiemVu:{type:'array',items:{type:'object',properties:{nguoi:{type:'string',description:'id thành viên'},noiDung:{type:'string'},duAn:{type:'string',description:'id dự án hoặc rỗng'},goi:{type:'string',description:'dh|dc|qh|kt|cs|mt|pc|gp|tc|dt|gs hoặc rỗng'},han:{type:'string',description:'YYYY-MM-DD hoặc rỗng'},bd:{type:'string',description:'giờ bắt đầu YYYY-MM-DDTHH:MM hoặc rỗng'},kt:{type:'string',description:'giờ kết thúc YYYY-MM-DDTHH:MM hoặc rỗng'},uuTien:{type:'string',enum:['cao','thuong']}},required:['nguoi','noiDung']}}},required:['nhiemVu']},
   execute:({nhiemVu})=>{const L=(Array.isArray(nhiemVu)?nhiemVu:[]).filter(t=>t&&S.pp.has(t.nguoi)&&str(t.noiDung)).map(t=>({nguoi:t.nguoi,noiDung:str(t.noiDung).slice(0,300),duAn:S.pj.has(t.duAn)?t.duAn:'',goi:SVM[t.goi]?t.goi:'',han:isD(t.han)?t.han:(ST2.day||''),bd:isDT(t.bd)?t.bd:'',kt:isDT(t.kt)?t.kt:'',uuTien:t.uuTien==='cao'?'cao':'thuong'}));ST2.pending=(ST2.pending||[]).concat(L);return {daDuaRaDuyet:L.length}}},
@@ -2198,16 +2245,17 @@ function kvTools(){return [
   execute:a=>{ST2.vuon=str(a.chuDe);return {se_mo_vuon:true}}}]}
 async function agentGo(){const v=$('#st-in')?.value.trim();if(!v)return;if(dicOn&&DIC){await DIC.stop().catch(()=>{})}
  if(S.giao&&(ST2.mode==='vuon'||v.startsWith('vuon:'))){const t=v.replace(/^vuon:/,'');stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60);return}
- ST2.pending=[];ST2.acts=[];ST2.nav=null;ST2.vuon='';let lead='';const hist=(ST2.chat||[]).slice(-8).map(m=>(m.who==='me'?'Người dùng: ':'Kiến Vàng: ')+m.t).join('\n');kvPush('me',v);if($('#st-in'))$('#st-in').value='';
+ if(kvWantsRemind(v)){kvStartRemind(v);return}
+ ST2.pending=[];ST2.acts=[];ST2.nav=null;ST2.vuon='';ST2.remind=null;let lead='';kvPush('me',v);if($('#st-in'))$('#st-in').value='';
  if(S.ai){ST2.lead='Kiến Vàng đang suy nghĩ…';ST2.thinking=1;rStage();const out=()=>$('#st-lead');
   try{const view=VIEWS.find(x=>!$('#v-'+x).hidden)||'dieu-hanh';
-   const r=await S.ai(`${BASE}\n\nBạn là Kiến Vàng, trợ lý AI do Claude vận hành, linh vật tiểu đội trưởng của app quản lý dự án Hợp Phát. Bạn trò chuyện như người thật: dễ thương, vui vẻ, xưng em, gọi người đang nói là "${kvX()}" (người đó là ${S.owner?'anh Gia Ân, quản trị':(pname(myPid())||'một thành viên')}, cấp ${LVN[myLv()]}). Câu hỏi thường, chuyện phiếm, nhờ kể chuyện vui thì cứ trả lời tự nhiên, đùa lành mạnh. ${S.giao?'Người này được giao việc cho người dưới cấp.':'Người này KHÔNG có quyền giao việc hay sửa gói; nếu họ nhờ giao việc, nói nhẹ nhàng là chỉ Quản trị giao được.'} Đoạn chat gần đây:\n${hist}\n Bạn chỉ dùng dữ liệu app bên dưới. Không bịa việc, hạn, phần trăm, tên người hay tên dự án. Nếu dữ liệu không có thì nói chưa có trong app. Nghe lệnh và làm luôn bằng công cụ khi phù hợp: giao việc (đưa ra để duyệt), cập nhật gói hoặc việc, mở trang, mở vườn hoa. Vai chính: trợ lý giám sát tiến độ. Khi hỏi về một người, tìm đúng người trong danh sách nhân sự và báo việc đang làm, dự án, gói, phần trăm, hạn, việc trễ, việc đã xong hôm nay. Câu hỏi tình hình: nêu số việc mở, việc trễ, việc sắp hạn, ai đang nhiều việc, rồi đề xuất một bước tiếp theo. Lời đáp sẽ được đọc thành tiếng bằng giọng neural: tối đa 90 chữ, câu ngắn, tiếng Việt tự nhiên, không gạch đầu dòng, không markdown, không ký hiệu # hay **. Hôm nay ${pd(today()).toLocaleDateString('vi-VN',{weekday:'long'})}, ${fd(today())}. Anh đang ở trang "${view}".\nId nhân sự: ${JSON.stringify(people().map(u=>({id:u.id,ten:u.ten})))}\nId dự án: ${JSON.stringify(projects().map(p=>({id:p.id,ten:p.ten})))}\nDữ liệu: ${ctxAll()}\n\nLời ${S.owner?'anh Gia Ân':kvX()}: ${v}`,{modelTier:'default',cache:false,tools:S.giao?kvTools():kvTools().filter(t=>t.name==='mo_trang'),onText:({text})=>{const o=out();if(o)o.textContent=text}});
-   lead=str(r.text).trim()}catch(e){lead='';ST2.err=aiErr(e)}ST2.thinking=0}
+   const r=await S.ai(kvChatMsgs(kvAdvisorCtx(view)),{modelTier:'default',cache:false,max_tokens:1536,tools:S.giao?kvTools():kvTools().filter(t=>t.name==='mo_trang'),onText:({text})=>{const o=out();if(o)o.textContent=kvPlain(text)}});
+   lead=kvPlain(r.text)}catch(e){lead='';ST2.err=aiErr(e)}ST2.thinking=0}
  if(!S.ai||(!lead&&!ST2.pending.length&&!ST2.acts.length&&!ST2.nav&&!ST2.vuon)){const r=kvLocal(v);if(r.give){const L=r.give;if(ST2.day)for(const t of L)if(!t.han)t.han=ST2.day;ST2.pending=L}else lead=r.say}
- lead=str(lead);const leadShow=lead.replace(/ phần trăm/g,'%');
+ lead=kvPlain(lead);const leadShow=lead.replace(/ phần trăm/g,'%');
  if(ST2.vuon){const t=ST2.vuon;stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60);return}
- if(ST2.nav){const n=ST2.nav;speak([[lead||'Dạ, Kiến Vàng mở ngay ạ.','rounded']]);stageClose();location.hash='#'+n.trang;if(n.duAn&&S.pj.has(n.duAn))setTimeout(()=>openSheet(n.duAn),80);return}
- if(ST2.pending.length){ST2.list=ST2.pending.map(tmFill);ST2.phase='review';ST2.lead=lead||(ST2.list.length>1?`Cả đội nghiêm! Kiến Vàng gọi tập hợp: ${[...new Set(ST2.list.map(t=>CR[crOf(t.nguoi)][0]+' '+firstName(t.nguoi)))].join(', ')}. Nhận nhiệm vụ!`:`Dạ, có ${CR[crOf(ST2.list[0].nguoi)][0]} ${firstName(ST2.list[0].nguoi)} đây ạ!`);rStage();speak([[ST2.lead,'rounded'],...ST2.list.slice(0,6).map(t=>[`Dạ, ${firstName(t.nguoi)} nhận việc: ${t.noiDung}`,voiceOf(t.nguoi)])]);return}
+ if(ST2.nav){const n=ST2.nav;speak([[lead||'Kiến Vàng mở trang ngay.','rounded']]);stageClose();location.hash='#'+n.trang;if(n.duAn&&S.pj.has(n.duAn))setTimeout(()=>openSheet(n.duAn),80);return}
+ if(ST2.pending.length){ST2.list=ST2.pending.map(tmFill);ST2.phase='review';ST2.lead=lead||(ST2.list.length>1?`Cả đội nghiêm. Kiến Vàng gọi tập hợp: ${[...new Set(ST2.list.map(t=>CR[crOf(t.nguoi)][0]+' '+firstName(t.nguoi)))].join(', ')}. Nhận nhiệm vụ. `:`${firstName(ST2.list[0].nguoi)||'Bạn'} nhận việc này giúp anh.`);rStage();speak([[ST2.lead,'rounded'],...ST2.list.slice(0,6).map(t=>[`${firstName(t.nguoi)} nhận việc: ${t.noiDung}`,voiceOf(t.nguoi)])]);return}
  ST2.lead=leadShow+(ST2.acts.length?'\n\n'+ST2.acts.map(a=>'✓ '+a).join('\n'):'');kvPush('kv',ST2.lead);if(ST2.acts.length)renderPeople();$('#st-in')&&($('#st-in').value='');rStage();kvSpeakChat(lead)}
 
 /* ---------- events ---------- */
@@ -2231,6 +2279,8 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  if(t.dataset.tvact==='pause'){TVP=!TVP;for(const b of document.querySelectorAll('[data-tvact=pause]')){b.textContent=TVP?'▶':'❚❚';b.setAttribute('aria-label',TVP?'Chạy tiếp':'Tạm dừng')}return}
  if(t.dataset.tvact==='full'){const tv=t.closest('[data-tv]');try{document.fullscreenElement?document.exitFullscreen():tv.requestFullscreen().catch(()=>toast('Màn hình này chưa cho phóng toàn màn hình',false))}catch(e){}return}
  if(t.dataset.kv!==undefined){const v=t.dataset.kv;if(v.startsWith('vuon:')){stageClose();location.hash='#vuon';setTimeout(()=>gRun(v.slice(5)),60)}else{const el=$('#st-in');el.value=v;if(v.endsWith(' '))el.focus();else agentGo()}return}
+ if(t.dataset.kvsend){kvSendRemind(t.dataset.kvsend);return}
+ if(t.dataset.kvcopy!==undefined){const g=(ST2.remind||[])[+t.dataset.kvcopy];if(g)(navigator.clipboard?.writeText(g.text)||Promise.reject()).then(()=>toast('Đã sao chép tin cho '+g.name,false),()=>toast('Máy chưa cho sao chép, anh chọn chữ rồi sao chép tay',false));return}
  if(t.dataset.kvv){if(t.dataset.kvv==='replay'){stageClose();TTS?.stop?.();GV.playing=false;setTimeout(gPlay,80)}else{GV.playing=false;TTS?.stop?.()}return}
  if(t.dataset.person){const pid=t.dataset.person;if(pid==='kien'){stageOpen();return}if(!S.owner&&!S.boss&&pid!==myPid()){toast('Bạn chỉ xem được bảng việc của mình',false);return}S.ppOpen=pid;S.ppTab='viec';S.ppForce=1;rPP();return}
  if(t.dataset.calp){S.calP=t.dataset.calp;rCal();rNoDl();return}
@@ -2358,6 +2408,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-24.8"></script>
+<script src="hp-extra.js?v=2026-12-24.9"></script>
 </body>
 </html>

@@ -107,7 +107,7 @@
   }
 
   function builtinBody(body) {
-    var src = body || {}, out = { max_tokens: Math.max(64, Math.min(1500, +src.max_tokens || 800)) };
+    var src = body || {}, out = { max_tokens: Math.max(64, Math.min(1536, +src.max_tokens || 800)) };
     if (src.system) out.system = String(src.system);
     if (Array.isArray(src.messages) && src.messages.length) out.messages = src.messages;
     if (Array.isArray(src.tools) && src.tools.length) out.tools = src.tools;
@@ -197,7 +197,7 @@
     var ten = (me && me.ten) || A.email || 'thành viên';
     return SYS + ' Người đang dùng app lúc này là ' + ten + ' (thành viên đội, không phải quản trị). Trong các chỉ dẫn bên dưới, chỗ nào nói "anh Gia Ân" thì hiểu là người đang dùng này và xưng hô theo tên của họ.';
   }
-  var SYS = 'Bạn là trợ lý điều hành dự án trong app QLDA của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (HP), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Luôn trả lời bằng tiếng Việt, ngắn, chính xác, như báo cáo cho chủ nhiệm. Gọi quản trị là anh Gia Ân. Chỉ dùng dữ liệu app cung cấp: dự án, gói, việc, hạn, người nhận, phần trăm tiến độ, việc trễ. Chỗ nào dữ liệu thiếu thì nói rõ là thiếu; không bịa số liệu, ngày, tên người hay số hiệu văn bản. Khi câu trả lời sẽ được đọc thành tiếng, viết câu ngắn, không markdown, không ký hiệu # hay **.';
+  var SYS = 'Bạn là cố vấn điều hành cao cấp trong app QLDA của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (HP), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Trả lời bằng tiếng Việt, ấm, điềm tĩnh, sắc và có chiều sâu: vừa nắm quản trị dự án, vừa hiểu tâm lý đội ngũ, xã hội học tổ chức và cách lãnh đạo. Gọi quản trị là anh Gia Ân. Hỏi nhanh về tình hình thì trả lời gọn 2 đến 4 câu chắc; hỏi phân tích, tư vấn, nhân sự, văn hóa hay kiến thức chung thì trả lời sâu, có nhận định và phương án làm được. Chỉ dùng dữ liệu app cung cấp: dự án, gói, việc, hạn, người nhận, phần trăm tiến độ, việc trễ, thu chi nếu có. Chỗ nào dữ liệu thiếu thì nói rõ là thiếu; không bịa số liệu, ngày, tên người hay số hiệu văn bản. Khi nhắc văn bản pháp luật, QCVN hay TCVN: chỉ nêu khi có trong dữ liệu được cung cấp hoặc khi chắc chắn, nói rõ mức độ chắc chắn và khuyên đối chiếu bản gốc trên vbpl.vn hoặc vanban.chinhphu.vn. Không hứa đã nhắc việc hay đã nhắn tin nếu chưa thực sự gửi. Không dùng markdown như # hay **. Khi câu trả lời sẽ được đọc thành tiếng, viết câu nói tự nhiên, không gạch đầu dòng khô.';
 
   function asMessages(prompt) {
     if (Array.isArray(prompt)) {
@@ -222,7 +222,9 @@
       var defs = tools.map(function (t) { return { name: t.name, description: t.description || '', input_schema: t.inputSchema || t.input_schema || { type: 'object', properties: {} } }; });
       var msgs = asMessages(prompt), j = null;
       for (var round = 0; round < 5; round++) {
-        var body = { max_tokens: 8000, system: sysText(), messages: msgs, output_config: { effort: tools.length ? 'low' : 'medium' } };
+        var capTok = +o.max_tokens || (tramOn() ? 8000 : 1536);
+        if (!tramOn()) capTok = Math.max(256, Math.min(1536, capTok));
+        var body = { max_tokens: capTok, system: sysText(), messages: msgs, output_config: { effort: tools.length ? 'low' : 'medium' } };
         if (defs.length) body.tools = defs;
         j = await callApi(body);
         checkStop(j);
@@ -245,7 +247,7 @@
     ai.json = async function (prompt) {
       var sys = sysText() + ' Trả lời CHỈ bằng một đối tượng JSON hợp lệ đúng cấu trúc được yêu cầu, không thêm chữ nào khác, không bọc trong dấu ```.';
       var j;
-      if (!tramOn() && builtinOn()) j = await callBuiltin({ max_tokens: 1500, system: sys, prompt: String(prompt), json: true, messages: [{ role: 'user', content: String(prompt) }] });
+      if (!tramOn() && builtinOn()) j = await callBuiltin({ max_tokens: 1536, system: sys, prompt: String(prompt), json: true, messages: [{ role: 'user', content: String(prompt) }] });
       else j = await callApi({ max_tokens: 12000, system: sys, messages: [{ role: 'user', content: String(prompt) }], output_config: { effort: 'medium' } });
       checkStop(j);
       var s = textOf(j).replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
