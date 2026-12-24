@@ -29,7 +29,14 @@
       el.style.cssText = 'position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:24px;background:linear-gradient(160deg,#00463c,#0b2a22);color:#fff;font-family:Inter,system-ui,sans-serif;text-align:center';
       (document.body || document.documentElement).appendChild(el);
     }
-    el.innerHTML = '<div style="max-width:380px;width:100%"><img src="app-icons/icon-192.png" alt="" width="96" height="96" style="border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35)">' +
+    var hat = '';
+    try {
+      var now = new Date();
+      if (now.getMonth() === 11 && now.getDate() <= 26) {
+        hat = '<svg viewBox="0 0 48 36" aria-hidden="true" style="position:absolute;left:58%;top:-10px;width:52px;height:38px;transform:translateX(-42%) rotate(14deg)"><path d="M8 28 C12 12 22 4 36 8 C40 10 42 16 38 20 C34 14 26 14 20 28Z" fill="#c81e1e"/><rect x="5" y="25" width="22" height="8" rx="4" fill="#f7f4ee"/><circle cx="38" cy="9" r="5" fill="#f7f4ee"/></svg>';
+      }
+    } catch (e) {}
+    el.innerHTML = '<div style="max-width:380px;width:100%"><div style="position:relative;width:112px;height:112px;margin:0 auto"><img src="icons/b07.webp" alt="Kiến Vàng" width="112" height="112" style="object-fit:contain;filter:drop-shadow(0 10px 16px rgba(0,0,0,.35))">' + hat + '</div>' +
       '<h1 style="font-size:26px;margin:18px 0 6px">QLDA Hợp Phát</h1>' + html + '</div>';
     return el;
   }
@@ -170,18 +177,25 @@
     };
   }
   function makeTTS() {
-    var sy = window.speechSynthesis; if (!sy || !window.SpeechSynthesisUtterance) return null;
-    var lineCb = null, PITCH = { rounded: 1.12, airy: 1.3, glassy: 1.02, buttery: 0.86 };
-    function voice() { var vs = sy.getVoices().filter(function (v) { return /^vi/i.test(v.lang); }); return vs.find(function (v) { return /HoaiMy|NamMinh|Natural|Online|Neural|Nâng cao|enhanced|premium|Linh/i.test(v.name); }) || vs[0] || null; }
+    var sy = window.speechSynthesis; if (!window.HPVoice && (!sy || !window.SpeechSynthesisUtterance)) return null;
+    var lineCb = null;
     return {
       speak: async function (lines) {
-        var v = voice();
+        if (typeof lines === 'string') lines = [{ text: lines }];
+        if (window.HPVoice) {
+          await window.HPVoice.speakLines(lines.map(function (l) { return { t: l.text || l.t || '' }; }), function (i) {
+            if (lineCb && lines[i] && lines[i].id != null) try { lineCb({ id: lines[i].id }); } catch (e) {}
+          });
+          return;
+        }
+        var vs = sy.getVoices().filter(function (v) { return /^vi/i.test(v.lang); });
+        var v = vs.find(function (x) { return /HoaiMy|NamMinh|Natural|Online|Neural|Nâng cao|enhanced|premium|Linh/i.test(x.name); }) || vs[0] || null;
         for (var i = 0; i < lines.length; i++) {
           var l = lines[i]; if (lineCb && l.id != null) try { lineCb({ id: l.id }); } catch (e) {}
-          await new Promise(function (r) { var u = new SpeechSynthesisUtterance(l.text); if (v) u.voice = v; u.lang = v ? v.lang : 'vi-VN'; u.rate = 1.02; u.pitch = PITCH[l.voice] || 1; var done = false, end = function () { if (!done) { done = true; r(); } }; u.onend = u.onerror = end; setTimeout(end, Math.max(6000, String(l.text).length * 150)); sy.speak(u); });
+          await new Promise(function (r) { var u = new SpeechSynthesisUtterance(l.text); if (v) u.voice = v; u.lang = v ? v.lang : 'vi-VN'; u.rate = 0.95; u.pitch = 1.02; var done = false, end = function () { if (!done) { done = true; r(); } }; u.onend = u.onerror = end; setTimeout(end, Math.max(6000, String(l.text).length * 150)); sy.speak(u); });
         }
       },
-      stop: function () { try { sy.cancel(); } catch (e) {} },
+      stop: function () { try { window.HPVoice && window.HPVoice.stop(); } catch (e) {} try { sy && sy.cancel(); } catch (e) {} },
       onLine: function (cb) { lineCb = cb; }
     };
   }
