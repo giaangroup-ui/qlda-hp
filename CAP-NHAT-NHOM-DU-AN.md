@@ -45,3 +45,10 @@ Thử: /tmp/t/run38.js (+ hồi quy run25, 27, 29, 31, 32, 33, 35, 36, 37).
 - Mic: mỗi lần bấm một câu (continuous = false), lấy phương án nhận giọng tin cậy nhất; Safari tự dừng khi ngừng nói rồi tự gửi.
 - Vườn hoa: các con có tên cử động ngay trong tranh (mảnh cắt đúng con từ tranh, viền mờ, đặt trùng lên con vẽ sẵn): bay lượn (ong, bướm, chuồn chuồn, đom đóm), bò đi, chạy, nhảy (châu chấu), đu tơ (nhện), uốn mình (sâu, giun, rết); thỉnh thoảng đi một quãng ngắn rồi về chỗ. Bật Giảm chuyển động thì đứng yên.
 - Mùa lễ (theo ngày trên máy): Giáng sinh 1 đến 26/12 — tuyết rơi khắp các trang, dây đèn nhấp nháy dưới thanh đầu trang, mũ Noel cho Kiến Vàng, lời chúc Noel ở trang Điều hành (ẩn được). Tết Dương lịch 31/12 đến 2/1 — pháo hoa khi mở app (lần đầu trong ngày 15 giây), dòng "Chúc mừng năm mới", lời chúc năm mới; nếu đang mở app lúc 0 giờ ngày 1/1 thì bắn pháo hoa một phút. Cài đặt có mục "Trang trí theo mùa" để tắt.
+
+# Bản 2026-12-24.1 (sw qlda-hp-v21) — Noel đêm đông
+- Tệp mới: noel.webp (1600 px), noel-s.webp (900 px, cho điện thoại) — ảnh quảng trường Giáng sinh anh Gia Ân gửi.
+- Mùa lễ bật nền đêm: html.xnight ép giao diện tối, nền ảnh cố định (#xbg) có lớp tối để chữ rõ; thanh đầu, thanh dưới, trang dự án mờ kính; cổng chào dùng ảnh Noel.
+- Sao lấp lánh trên trời, tuyết rơi sáng hơn (một phần bông tuyết chớp), dây đèn chớp nháy.
+- Mũ Noel cho mọi linh vật (crit() bọc mũ khi mùa Noel, trừ hình rất nhỏ), các con trong tranh vườn đội mũ đúng đầu và cử động theo.
+- Nhạc Noel tự phát, mặc định bật: Jingle Bells, Silent Night, We Wish You a Merry Christmas (giai điệu đã hết bản quyền, app tự chơi bằng Web Audio, không dùng bản thu). Thử phát ngay lúc mở; máy chặn thì phát ở lần chạm/bấm/gõ đầu tiên. Nút nốt nhạc cạnh nút Cài đặt để tắt/bật (nhớ theo máy). Nút Tắt tiếng ở cổng chào cũng tắt nhạc.
