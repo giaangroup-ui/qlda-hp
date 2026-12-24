@@ -117,12 +117,12 @@
   }
   async function callBuiltin(body) {
     var payload = builtinBody(body), lastMsg = '', lastSt = 0;
-    for (var attempt = 0; attempt < 3; attempt++) {
+    for (var attempt = 0; attempt < 2; attempt++) {
       var r;
       try { r = await fetch(BUILTIN_AI, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }); }
       catch (e) {
         lastMsg = 'Không kết nối được tới trợ lý AI. Bạn kiểm tra mạng rồi thử lại.';
-        if (attempt < 2) { await new Promise(function (ok) { setTimeout(ok, 400 + attempt * 500); }); continue; }
+        if (attempt < 1) { await new Promise(function (ok) { setTimeout(ok, 900); }); continue; }
         throw err(lastMsg);
       }
       var j = null; try { j = await r.json(); } catch (e) {}
@@ -133,8 +133,8 @@
       lastSt = r.status;
       lastMsg = (j && ((j.error && j.error.message) || j.message || j.error)) || '';
       if (r.status === 429) lastMsg = lastMsg || 'Trợ lý đang bận vì gọi nhiều quá, anh thử lại sau ít phút.';
-      if (attempt < 2 && (r.status === 400 || r.status === 429 || r.status >= 500)) {
-        await new Promise(function (ok) { setTimeout(ok, 500 + attempt * 700); });
+      if (attempt < 1 && (r.status === 400 || r.status === 429 || r.status >= 500)) {
+        await new Promise(function (ok) { setTimeout(ok, r.status === 429 ? 1600 : 900); });
         continue;
       }
       break;
