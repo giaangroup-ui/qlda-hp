@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-24.9';</script>
+<script>window.__HP_APP_VER='2026-12-25.1';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
@@ -17,9 +17,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-24.9"></script>
-<script src="app-shim.js?v=2026-12-24.9"></script>
-<script src="hp-voice.js?v=2026-12-24.9"></script>
+<script src="firebase-config.js?v=2026-12-25.1"></script>
+<script src="app-shim.js?v=2026-12-25.1"></script>
+<script src="hp-voice.js?v=2026-12-25.1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1232,7 +1232,7 @@ function openSheet(id,pk){if(S.open!==id){S.opk.clear();S.stab='tq'}S.open=id;if
 function closeSheet(){if(S.open&&S.pj.has(S.open)&&!str(S.pj.get(S.open).ten).trim()){toast('Dự án chưa có tên. Anh gõ tên dự án vào ô trên cùng trước khi đóng',false);const i=$('#f-ten');if(i){i.focus();i.classList.add('need')}return}S.open=null;S.opk.clear();$('#sheet').hidden=true;$('#scrim').hidden=true;try{HPVoice?.stop()}catch(_){}}
 
 /* ---------- AI ---------- */
-const BASE=`Bạn là cố vấn điều hành cao cấp của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (TP. Hồ Chí Minh), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Người dùng là KTS Gia Ân, chủ nhiệm dự án. Gọi người dùng là "anh Gia Ân", xưng "em", viết tiếng Việt ấm, điềm tĩnh, sắc và có chiều sâu. Hỏi nhanh thì trả lời gọn; hỏi phân tích, nhân sự, tâm lý đội ngũ hay chiến lược thì trả lời đủ ý, có nhận định và phương án làm được. Khi được nhờ sáng tác, hãy làm thơ tiếng Việt lục bát, thất ngôn hoặc thơ tự do; viết truyện ngắn sinh động; nói duyên, dí dỏm; và viết lời bài hát hoàn chỉnh kèm giai điệu gợi ý, hợp âm và tốc độ. Nếu người dùng nhờ hát hoặc tạo nhạc studio, nói thật rằng giọng neural của app hiện chỉ nói và ngâm diễn cảm, chưa nối API hát studio hay tạo nhạc; đồng thời vẫn đưa ngay lời gốc hay và vòng hợp âm. Chỉ dựa trên dữ liệu được cung cấp; chỗ nào dữ liệu thiếu thì nói rõ là thiếu, không tự đặt ra ngày, số tiền, phần trăm hay tên người. Khi nhắc tới văn bản pháp luật, QCVN hay TCVN: chỉ nêu khi chắc chắn hoặc khi có trong dữ liệu app, nói rõ mức độ chắc chắn và khuyên đối chiếu bản gốc trên vbpl.vn hoặc vanban.chinhphu.vn, vì hệ thống luật xây dựng mới có hiệu lực từ 01/07/2026; không suy đoán số hiệu văn bản. Không hứa đã nhắc việc hay đã nhắn tin nếu chưa thực sự gửi. Trình bày bằng đoạn ngắn; khi cần liệt kê thì dùng câu nói tự nhiên, không dùng ký hiệu markdown như #, ** hay bảng. Nếu câu trả lời sẽ được đọc thành tiếng thì viết câu nói tự nhiên, không markdown.`;
+const BASE=`Bạn là cố vấn điều hành cao cấp của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (TP. Hồ Chí Minh), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Người dùng là KTS Gia Ân, chủ nhiệm dự án. Gọi người dùng là "anh Gia Ân", xưng "em", viết tiếng Việt ấm, điềm tĩnh, sắc và có chiều sâu. Hỏi nhanh thì trả lời gọn; hỏi phân tích, nhân sự, tâm lý đội ngũ hay chiến lược thì trả lời đủ ý, có nhận định và phương án làm được. Khi được nhờ sáng tác, hãy làm thơ tiếng Việt lục bát, thất ngôn hoặc thơ tự do; viết truyện ngắn sinh động; nói duyên, dí dỏm; và viết lời bài hát hoàn chỉnh kèm giai điệu gợi ý, hợp âm và tốc độ. App đã tích hợp sẵn giọng nói neural tiếng Việt (Hoài My / Nam Minh) và hệ thống tự động đọc câu trả lời của em thành tiếng. Tuyệt đối KHÔNG BAO GIỜ nói rằng app chưa có giọng đọc, cần tích hợp thêm mô-đun TTS/neural, hay em chỉ có thể nhắn chữ. Giới hạn âm thanh duy nhất là hát studio và nhạc đệm đầy đủ; nói chuyện, ngâm thơ, kể chuyện và trò chuyện thành tiếng thì đã có sẵn. Nếu người dùng nhờ hát hoặc tạo nhạc studio, nói thật rằng giọng neural hiện nói, ngâm thơ, kể chuyện và trò chuyện thành tiếng được, nhưng chưa hát studio hay tạo nhạc đệm; đồng thời vẫn đưa ngay lời gốc hay và vòng hợp âm. Nếu người dùng bảo nói ngắn gọn thôi hoặc không nói chuyện công việc, tuân ngay: trả lời 1 đến 2 câu tiếng Việt tự nhiên, không đọc số việc, số dự án hay tiến độ. Chỉ dẫn này thắng mọi chỉ dẫn độ dài khác. Chỉ dựa trên dữ liệu được cung cấp; chỗ nào dữ liệu thiếu thì nói rõ là thiếu, không tự đặt ra ngày, số tiền, phần trăm hay tên người. Khi nhắc tới văn bản pháp luật, QCVN hay TCVN: chỉ nêu khi chắc chắn hoặc khi có trong dữ liệu app, nói rõ mức độ chắc chắn và khuyên đối chiếu bản gốc trên vbpl.vn hoặc vanban.chinhphu.vn, vì hệ thống luật xây dựng mới có hiệu lực từ 01/07/2026; không suy đoán số hiệu văn bản. Không hứa đã nhắc việc hay đã nhắn tin nếu chưa thực sự gửi. Trình bày bằng đoạn ngắn; khi cần liệt kê thì dùng câu nói tự nhiên, không dùng ký hiệu markdown như #, ** hay bảng. Nếu câu trả lời sẽ được đọc thành tiếng thì viết câu nói tự nhiên, không markdown.`;
 function ctxP(p){return {ten:str(p.ten),chuDauTu:str(p.cdt),diaDiem:str(p.diaDiem),loai:str(p.loai),trangThai:str(p.trangThai),chuTri:pname(p.chuTri),mocChinh:[str(p.mocTen),fd(p.mocNgay)].filter(Boolean).join(' '),ghiChu:str(p.ghiChu),hoanThanh:prog(p)+'%',taiChinh:(f=>f.hd?{giaTriHopDong:Math.round(f.hd),daThucHien:Math.round(f.ev),daThu:Math.round(f.thu)}:'chưa nhập phí')(fin(p)),goi:SV.filter(([k])=>goi(p,k).st!=='na').map(([k,c,n])=>{const g=goi(p,k);return {goi:n,trangThai:ST[g.st],tienDo:pctOf(g)+'%',batDau:fd(g.bd),han:fd(g.han),treHan:late(g),choGoiTruoc:blocked(p,k),nguoi:pname(g.nguoi)||'chưa phân công',phi:g.phi,daThu:g.thu,viec:g.viec.map(v=>(v.x?'[x] ':'[ ] ')+v.t).slice(0,20),ghiChu:g.note}})}}
 function ctxTask(t){const d=t.han?days(t.han):null;return {nguoi:pname(t.nguoi),viec:str(t.noiDung),duAn:str(S.pj.get(t.duAn)?.ten),han:fd(t.han),batDau:t.bd||'',ketThuc:t.kt||'',tienDo:(t.xong?100:(+t.pct||0))+'%',treHan:!!(t.han&&!t.xong&&d<0),soNgayTre:t.han&&!t.xong&&d<0?-d:0,conLaiNgay:t.han&&!t.xong&&d>=0?d:null,uuTien:t.uuTien==='cao',xong:!!t.xong}}
 function ctxAll(){const T=tasks(),open=T.filter(t=>!t.xong),lateT=open.filter(t=>t.han&&days(t.han)<0).sort((a,b)=>days(a.han)-days(b.han)),soon=open.filter(t=>t.han&&days(t.han)>=0&&days(t.han)<=7).sort((a,b)=>a.han.localeCompare(b.han)),done=T.filter(t=>t.xong&&t.xongLuc&&ymd(new Date(t.xongLuc))===today());
@@ -1455,14 +1455,15 @@ function localParse(text){const out=[];const ps=people().map(u=>{const w=nrm(u.t
   out.push({nguoi:who,noiDung:(nd.trim()||part).replace(/^./,c=>c.toUpperCase()),duAn:pj,goi:gk,han:dateFrom(t),uuTien:/gap|uu tien|khan/.test(t)?'cao':'thuong'})}
  return out}
 let ST2={phase:'ask',list:[],lead:'',done:[]},DIC=null,TTS=null,dicOn=false;
-function speak(lines){if(window.HPVoice){HPVoice.stop();HPVoice.speakLines(lines.map(l=>({t:l[0]})));return}if(!TTS)return;TTS.speak(lines.map(l=>({text:cleanVi(l[0]),voice:l[1],language:'vi'}))).catch(()=>{})}
+function kvUnlockVoice(){try{window.HPVoice&&HPVoice.unlock()}catch(_){}}
+function speak(lines){kvUnlockVoice();if(window.HPVoice){HPVoice.stop();HPVoice.speakLines(lines.map(l=>({t:l[0]})));return}if(!TTS)return;TTS.speak(lines.map(l=>({text:cleanVi(l[0]),voice:l[1],language:'vi'}))).catch(()=>{})}
 function stageOpen(day){if(day&&!S.giao){return}const vu=S.giao&&!$('#v-vuon').hidden&&!day;ST2={phase:'ask',mode:vu?'vuon':'',list:[],lead:vu?'Anh muốn cả vườn bàn chuyện gì ạ? Chọn một chủ đề hoặc nói chủ đề của anh.':(!S.owner?'Chào sếp '+(firstName(myPid())||'')+', Kiến Vàng đây. Sếp nói hoặc bấm Giao thủ công để chọn người nhận, giờ bắt đầu và giờ kết thúc nhé.':'Chào anh Gia Ân, Kiến Vàng đây. Anh cần giao việc, xem tình hình, cập nhật tiến độ hay gọi cả vườn hoa bàn bạc ạ?'),done:[],day:day||'',remind:null};$('#stage').hidden=false;if(!vu&&!day){ST2.lead=kvRnd(KV_GREET)(kvX());ST2.chat=[{who:'kv',t:ST2.lead}]}rStage();if(vu)speak([['Anh muốn cả vườn bàn chuyện gì ạ?','rounded']]);else kvSpeakChat(ST2.lead);setTimeout(()=>$('#st-in')?.focus(),60)}
 // ---------- Kiến Vàng trò chuyện ----------
 const kvX=()=>PREF('kvxung',S.owner?'anh':'bạn');const kvXC=()=>{const x=kvX();return x[0].toUpperCase()+x.slice(1)};
 const kvRnd=A=>A[Math.floor(Math.random()*A.length)];
 function kvGender(){if(window.HPVoice)return HPVoice.persona();const g=PREF('kvgiong','auto');if(g==='nu'||g==='nam')return g;return kvX()==='chị'?'nam':'nu'}
 function kvVoices(){return []}
-function kvSpeakChat(txt){if(PREF('kvvoice','1')!=='1'||!txt)return;if(window.HPVoice&&HPVoice.muted())return;const go=()=>{try{if(window.HPVoice){HPVoice.speak(txt);return}if(TTS)speak([[txt,'rounded']])}catch(e){}};
+function kvSpeakChat(txt){if(PREF('kvvoice','1')!=='1'||!txt)return;if(window.HPVoice&&HPVoice.muted())return;kvUnlockVoice();const go=()=>{try{if(window.HPVoice){HPVoice.speak(txt);return}if(TTS)speak([[txt,'rounded']])}catch(e){}};
  if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){KVQ=go;return}go()}
 const KV_JOKES=['Kiến trúc sư hỏi kiến: sao bạn xây tổ đẹp vậy? Kiến đáp: tại em không bao giờ bị chủ đầu tư bắt sửa phương án lần thứ mười hai','Hôm qua em định vẽ một bản vẽ thật hoàn hảo, nhưng rồi em nhớ ra chủ đầu tư còn chưa duyệt màu sơn','Bản vẽ của em có ba trạng thái: đang vẽ, đang sửa, và sửa lần cuối thật sự cuối cùng','Em hỏi cái bàn vẽ: sao mày mệt vậy? Nó nói: tại cả đội dựa vào tao suốt','Kiến Vàng không sợ trễ hạn đâu, chỉ sợ anh Gia Ân nhìn vào bảng tiến độ thôi hihi','Tại sao kiến không bao giờ bị lạc? Vì tụi em luôn đi theo đường gân của bản vẽ','Người ta uống cà phê để tỉnh, kiến trúc sư uống cà phê để chờ bản in xong','Em định nghỉ trưa năm phút, rồi Revit hỏi em có muốn lưu không','Lớp hoàn thiện đẹp nhất của một công trình là nụ cười của chủ đầu tư lúc nghiệm thu','Em đếm cừu không ngủ được, em đếm tầng thì ngủ ngay vì tới tầng ba là em mỏi chân','Bí quyết làm hồ sơ nhanh: một tách cà phê, một bản nhạc vui, và Kiến Vàng nhắc việc','Kiến chở đồ nặng gấp năm mươi lần mình, còn em chở cả niềm tin của đội đó nha'];
 function kvJoke(){let i=-1;try{i=+localStorage.getItem('hp-kvj')}catch(e){}let k=Math.floor(Math.random()*KV_JOKES.length);if(k===i)k=(k+1)%KV_JOKES.length;try{localStorage.setItem('hp-kvj',String(k))}catch(e){}return KV_JOKES[k]}
@@ -1544,7 +1545,11 @@ Cách nói: ấm, kính trọng, điềm tĩnh, sắc. Không nói "Dạ em đã
 
 Độ dài thích ứng: hỏi nhanh về tình hình, hạn, quá tải thì 2 đến 4 câu chắc, nêu số liệu thật và một bước tiếp theo. Hỏi phân tích, tâm lý nhân sự, lãnh đạo, cải tiến, xã hội, lịch sử, văn hóa hay nhờ kể chuyện thì trả lời sâu hơn, có nhận định, nguyên nhân và phương án; vẫn nói được thành tiếng, không lan man. Khi được nhờ làm thơ, viết truyện, kể chuyện vui hay viết lời bài hát, hãy đưa tác phẩm hoàn chỉnh ngay, đủ câu chữ để đọc hoặc ngâm.
 
-Nếu người dùng nhờ hát hoặc tạo nhạc studio: nói thật rằng giọng neural của app hiện chỉ nói và ngâm diễn cảm, chưa nối API hát studio hay tạo nhạc. Vẫn đưa ngay lời bài hát gốc hay, vòng hợp âm, giai điệu gợi ý và tốc độ, rồi có thể ngâm lời bằng giọng nói.
+App đã tích hợp sẵn giọng nói neural tiếng Việt (Hoài My / Nam Minh) và hệ thống tự động đọc câu trả lời của em thành tiếng. Tuyệt đối KHÔNG BAO GIỜ nói rằng app chưa có giọng đọc, cần tích hợp thêm mô-đun TTS/neural, hay em chỉ có thể nhắn chữ. Giới hạn âm thanh duy nhất là hát studio và nhạc đệm đầy đủ; nói chuyện, ngâm thơ, kể chuyện và trò chuyện thành tiếng thì đã có sẵn.
+
+Nếu người dùng nhờ hát hoặc tạo nhạc studio: nói thật rằng giọng neural hiện nói, ngâm thơ, kể chuyện và trò chuyện thành tiếng được, nhưng chưa hát studio hay tạo nhạc đệm. Vẫn đưa ngay lời bài hát gốc hay, vòng hợp âm, giai điệu gợi ý và tốc độ, rồi có thể ngâm lời bằng giọng nói.
+
+Nếu người dùng bảo nói ngắn gọn thôi, hoặc không nói chuyện công việc: tuân ngay, trả lời 1 đến 2 câu tiếng Việt tự nhiên, không đọc số việc, số dự án hay tiến độ. Chỉ dẫn này thắng mọi chỉ dẫn độ dài khác.
 
 Trung thực tuyệt đối với dữ liệu app. Không bịa việc, tên người, ngày, phần trăm, tiền hay số hiệu văn bản. Thiếu dữ liệu thì nói rõ đang thiếu gì. Nếu người dùng nhờ nhắc việc hoặc nhắn người trễ hạn: không được nói đã nhắc hay sẽ nhắc ngay. App sẽ soạn tin theo từng người để người dùng duyệt gửi.
 
@@ -2178,7 +2183,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(k==='mcgioi'||k==='kvgiong'||k==='mcv'){mcApplyPersona(v==='nam'?'nam':'nu')}
   else if(k==='vrate'){HPVoice?.setRate(+v)}
   else if(k==='kv'){PSET('kvrest',v);kvApplyRest()}
-  else{PSET(k,v);applyPrefs();if(k==='calm'){kvApplyRest()}}
+  else{PSET(k,v);applyPrefs();if(k==='calm'){kvApplyRest()}if(k==='kvvoice'&&v==='0'){try{HPVoice?.stop()}catch(_){}}}
   rSet();return}});
 document.addEventListener('click',e=>{if(e.target.id==='setd'){$('#setd').hidden=true;try{HPVoice?.stop()}catch(_){}}if(e.target.closest&&e.target.closest('[data-kvtest]')){const g=mcV();HPVoice?.unlock();HPVoice?HPVoice.speak(g==='nam'?'Em là Kiến Vàng, đang nói giọng nam trầm ấm.':'Em là Kiến Vàng, đang nói giọng nữ mềm mại.',{force:true}):kvSpeakChat(kvRnd(KV_GREET)(kvX()))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#setd')&&!$('#setd').hidden)$('#setd').hidden=true});
@@ -2245,7 +2250,7 @@ function kvTools(){return [
   execute:a=>{ST2.nav=a;return {se_mo:a.trang}}},
  {name:'hop_vuon_hoa',description:'Mở Vườn hoa AI để các linh vật đại diện từng thành viên bàn bạc về một chủ đề, rồi Kiến Vàng chốt việc.',inputSchema:{type:'object',properties:{chuDe:{type:'string'}},required:['chuDe']},
   execute:a=>{ST2.vuon=str(a.chuDe);return {se_mo_vuon:true}}}]}
-async function agentGo(){const v=$('#st-in')?.value.trim();if(!v)return;if(dicOn&&DIC){await DIC.stop().catch(()=>{})}
+async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v)return;if(dicOn&&DIC){await DIC.stop().catch(()=>{})}
  if(S.giao&&(ST2.mode==='vuon'||v.startsWith('vuon:'))){const t=v.replace(/^vuon:/,'');stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60);return}
  if(kvWantsRemind(v)){kvStartRemind(v);return}
  ST2.pending=[];ST2.acts=[];ST2.nav=null;ST2.vuon='';ST2.remind=null;let lead='';kvPush('me',v);if($('#st-in'))$('#st-in').value='';
@@ -2280,10 +2285,10 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  if(t.dataset.tvact==='mc'){mcPlay();return}
  if(t.dataset.tvact==='pause'){TVP=!TVP;for(const b of document.querySelectorAll('[data-tvact=pause]')){b.textContent=TVP?'▶':'❚❚';b.setAttribute('aria-label',TVP?'Chạy tiếp':'Tạm dừng')}return}
  if(t.dataset.tvact==='full'){const tv=t.closest('[data-tv]');try{document.fullscreenElement?document.exitFullscreen():tv.requestFullscreen().catch(()=>toast('Màn hình này chưa cho phóng toàn màn hình',false))}catch(e){}return}
- if(t.dataset.kv!==undefined){const v=t.dataset.kv;if(v.startsWith('vuon:')){stageClose();location.hash='#vuon';setTimeout(()=>gRun(v.slice(5)),60)}else{const el=$('#st-in');el.value=v;if(v.endsWith(' '))el.focus();else agentGo()}return}
+ if(t.dataset.kv!==undefined){kvUnlockVoice();const v=t.dataset.kv;if(v.startsWith('vuon:')){stageClose();location.hash='#vuon';setTimeout(()=>gRun(v.slice(5)),60)}else{const el=$('#st-in');el.value=v;if(v.endsWith(' '))el.focus();else agentGo()}return}
  if(t.dataset.kvsend){kvSendRemind(t.dataset.kvsend);return}
  if(t.dataset.kvcopy!==undefined){const g=(ST2.remind||[])[+t.dataset.kvcopy];if(g)(navigator.clipboard?.writeText(g.text)||Promise.reject()).then(()=>toast('Đã sao chép tin cho '+g.name,false),()=>toast('Máy chưa cho sao chép, anh chọn chữ rồi sao chép tay',false));return}
- if(t.dataset.kvv){if(t.dataset.kvv==='replay'){stageClose();TTS?.stop?.();GV.playing=false;setTimeout(gPlay,80)}else{GV.playing=false;TTS?.stop?.()}return}
+ if(t.dataset.kvv){if(t.dataset.kvv==='replay'){kvUnlockVoice();stageClose();TTS?.stop?.();GV.playing=false;setTimeout(gPlay,80)}else{GV.playing=false;TTS?.stop?.();try{HPVoice?.stop()}catch(_){}}return}
  if(t.dataset.person){const pid=t.dataset.person;if(pid==='kien'){stageOpen();return}if(!S.owner&&!S.boss&&pid!==myPid()){toast('Bạn chỉ xem được bảng việc của mình',false);return}S.ppOpen=pid;S.ppTab='viec';S.ppForce=1;rPP();return}
  if(t.dataset.calp){S.calP=t.dataset.calp;rCal();rNoDl();return}
  if(t.dataset.cald){S.calD=t.dataset.cald;if(S.calD.slice(0,7)!==S.calM){S.calM=S.calD.slice(0,7)}rCal();dbOpen();return}
@@ -2308,14 +2313,14 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  else if(id==='cm-att')$('#cm-file').click();
  else if(id==='cm-mic'||id==='g-mic'){if(!DIC){const ta=$('#cm-t');ta?.focus();toast('Anh bấm biểu tượng mic trên bàn phím iPhone để nói',false);return}const tgt=id==='cm-mic'?'cm-t':'g-t';if(dicOn){DIC.stop().catch(()=>{})}else{S.dicT=tgt;DIC.start().catch(e=>{dicOn=false;if(e&&e.code==='not_granted')DIC=null})}}
  else if(id==='g-go')gRun($('#g-t').value.trim());
- else if(id==='g-replay'){TTS?.stop?.();GV.playing=false;setTimeout(gPlay,50)}
- else if(id==='g-stop'){GV.playing=false;TTS?.stop?.()}
+ else if(id==='g-replay'){kvUnlockVoice();TTS?.stop?.();GV.playing=false;setTimeout(gPlay,50)}
+ else if(id==='g-stop'){GV.playing=false;TTS?.stop?.();try{HPVoice?.stop()}catch(_){}}
  else if(id==='g-give'){stageOpen();ST2.list=GV.kl.map(t=>({...t}));ST2.phase='review';ST2.lead='Kiến Vàng gọi cả đội nhận các việc vừa chốt ở vườn hoa!';rStage()}
- else if(id==='fab')stageOpen();else if(id==='st-x'||id==='st-close2')stageClose();
- else if(id==='st-go')agentGo();else if(id==='st-give')stageGive();
+ else if(id==='fab'){kvUnlockVoice();stageOpen()}else if(id==='st-x'||id==='st-close2')stageClose();
+ else if(id==='st-go'){kvUnlockVoice();agentGo()}else if(id==='st-give')stageGive();
  else if(id==='st-again'||id==='st-more'){ST2.phase='ask';ST2.list=[];ST2.lead='Anh cần giao gì tiếp ạ?';rStage();setTimeout(()=>$('#st-in')?.focus(),50)}
  else if(id==='st-manual'||id==='st-addone'){ST2.list.push(tmFill({nguoi:(people().find(u=>u.id!=='gia-an'&&u.id!==myPid())||people()[0]||{}).id||'',noiDung:'',duAn:'',goi:'',han:ST2.day||'',uuTien:'thuong'}));ST2.phase='review';if(id==='st-manual')ST2.lead='Anh chọn người nhận và ghi việc cần giao nhé.';rStage()}
- else if(id==='st-mic'){if(!DIC)return;if(dicOn){DIC.stop().catch(()=>{})}else{S.dicT='st-in';DIC_AUTO=1;DIC.start().catch(e=>{dicOn=false;if(e&&e.code==='not_granted'){DIC=null}rStage()})}}
+ else if(id==='st-mic'){kvUnlockVoice();if(!DIC)return;if(dicOn){DIC.stop().catch(()=>{})}else{S.dicT='st-in';DIC_AUTO=1;DIC.start().catch(e=>{dicOn=false;if(e&&e.code==='not_granted'){DIC=null}rStage()})}}
  else if(id==='pp-x'){S.ppOpen=null;$('#pp').hidden=true;if(!S.open)$('#scrim').hidden=true}
 else if(id==='wz-go')wizRun();else if(id==='wz-make')wizMake();
 });
@@ -2324,7 +2329,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[data-zl]');if(
 document.addEventListener('change',e=>{const el=e.target;if(el.dataset&&el.dataset.tpct){const v=+el.value;const was=!!(S.tk.get(el.dataset.tpct)||{}).xong;setTask(el.dataset.tpct,d=>{d.pct=v;d.xong=v>=100;d.xongLuc=v>=100?Date.now():0});goiStart(el.dataset.tpct,v);if(was!==(v>=100))taskDoneSync(el.dataset.tpct,v>=100);setTimeout(renderPeople,0);return}if(el.dataset.tdone){setTask(el.dataset.tdone,d=>{d.xong=el.checked;d.xongLuc=el.checked?Date.now():0;if(el.checked)d.pct=100;else if(d.pct>=100)d.pct=90});taskDoneSync(el.dataset.tdone,el.checked);el.closest('li')?.classList.toggle('x',el.checked);setTimeout(renderPeople,0);return}if(el.dataset.sq!==undefined){const i=+el.dataset.sq,f=el.dataset.f;if(ST2.list[i]){ST2.list[i][f]=f==='uuTien'?(el.checked?'cao':'thuong'):el.value;if(f==='kt'&&isDT(el.value))ST2.list[i].han=el.value.slice(0,10);if(f==='bd'&&isDT(el.value)&&!isDT(ST2.list[i].kt)){ST2.list[i].kt=el.value.slice(0,10)+'T17:00';ST2.list[i].han=el.value.slice(0,10);rStage()}if(f==='nguoi')rStage()}}});
 document.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.tpct){el.style.setProperty('--v',el.value+'%');const o=el.nextElementSibling;if(o)o.textContent=el.value+'%';return}if(el.dataset.sq!==undefined&&el.dataset.f==='noiDung'){const i=+el.dataset.sq;if(ST2.list[i])ST2.list[i].noiDung=el.value}if(el.id==='pp-zalo'&&S.ppOpen)edit('people',S.ppOpen,n=>{n.zalo=el.value.slice(0,20)},true)});
 document.addEventListener('submit',e=>{if(e.target.id==='cmp'){e.preventDefault();const v=$('#cm-t').value.trim();if(!v)return;if(dicOn&&DIC)DIC.stop().catch(()=>{});$('#cm-t').value='';sendMsg(v);$('#cm-t')?.focus();return}if(e.target.id==='pp-ask'){e.preventDefault();const v=$('#pp-t').value.trim();if(!v||!S.ppOpen)return;putMsg(S.ppOpen,v,S.owner?'anh':'nv');$('#pp-t').value='';S.ppForce=1;rPP()}else if(e.target.id==='myadd'){e.preventDefault();const v=$('#myadd-t').value.trim();const mp=myPid();if(!v||!mp)return;putTask({nguoi:mp,noiDung:v,duAn:'',goi:'',han:S.calD||'',uuTien:'thuong',xong:false,tao:Date.now(),nguon:'tu-ghi'});renderPeople()}});
-document.addEventListener('keydown',e=>{if(e.target.id==='cm-t'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>760){e.preventDefault();$('#cmp').requestSubmit();return}if(e.target.id==='g-t'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();gRun(e.target.value.trim());return}if(e.target.id==='pp-t'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#pp-ask').requestSubmit()}});
+document.addEventListener('keydown',e=>{if(e.target.id==='st-in'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();kvUnlockVoice();agentGo();return}if(e.target.id==='cm-t'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>760){e.preventDefault();$('#cmp').requestSubmit();return}if(e.target.id==='g-t'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();gRun(e.target.value.trim());return}if(e.target.id==='pp-t'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#pp-ask').requestSubmit()}});
 $('#ask').addEventListener('submit',e=>{e.preventDefault();const v=$('#ask-t').value.trim();if(!v||S.busy)return;$('#ask-t').value='';chatSend(v,S.chat.length?v:`${BASE}\n\nDữ liệu dự án hiện tại:\n${ctxAll()}\n\nCâu hỏi của anh Gia Ân: ${v}`)});
 $('#ask-t').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('#ask').requestSubmit()}});
 function addCk(k){const el=document.getElementById('pk-'+k+'-add');const v=el?.value.trim();if(!v)return;pkEdit(k,g=>{g.viec.push({t:v.slice(0,200),x:false})},false,['ck'+k,`${SVM[k][2]}: thêm việc “${v.slice(0,60)}”`]);rSheet(true);document.getElementById('pk-'+k+'-add')?.focus()}
@@ -2410,6 +2415,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-24.9"></script>
+<script src="hp-extra.js?v=2026-12-25.1"></script>
 </body>
 </html>

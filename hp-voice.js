@@ -287,21 +287,20 @@
         if (ctx.state === 'suspended') {
           try { ctx.resume(); } catch (e) {}
         }
-        if (!ctxPrimed) {
-          try {
-            var silent = ctx.createBuffer(1, 1, 22050);
-            var prime = ctx.createBufferSource();
-            prime.buffer = silent;
-            prime.connect(ctx.destination);
-            prime.start(0);
-            ctxPrimed = true;
-          } catch (e) {}
-        }
+        try {
+          var silent = ctx.createBuffer(1, 1, 22050);
+          var prime = ctx.createBufferSource();
+          prime.buffer = silent;
+          prime.connect(ctx.destination);
+          prime.start(0);
+          ctxPrimed = true;
+        } catch (e) {}
       }
     } catch (e) {}
     try {
       var a = ensureAudioEl();
-      if (!a._hpUnlocked) {
+      var needPrime = !speaking && (!a._hpUnlocked || !a.getAttribute('src'));
+      if (needPrime) {
         a.src = SILENT_WAV;
         var p = a.play();
         if (p && p.then) p.then(function () { try { a.pause(); a.currentTime = 0; } catch (e) {} a._hpUnlocked = true; }, function () {});
@@ -872,6 +871,7 @@
         try { audio.currentTime = 0; } catch (e) {}
         try { audio.onended = null; audio.onerror = null; audio.onplaying = null; } catch (e) {}
         try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
+        audio._hpUnlocked = false;
       }
     } catch (e) {}
     var ends = playEnds.splice(0, playEnds.length);
