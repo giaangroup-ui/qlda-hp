@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-24.7';</script>
+<script>window.__HP_APP_VER='2026-12-24.8';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
@@ -17,9 +17,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-24.7"></script>
-<script src="app-shim.js?v=2026-12-24.7"></script>
-<script src="hp-voice.js?v=2026-12-24.7"></script>
+<script src="firebase-config.js?v=2026-12-24.8"></script>
+<script src="app-shim.js?v=2026-12-24.8"></script>
+<script src="hp-voice.js?v=2026-12-24.8"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -780,7 +780,8 @@ html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.
 .lawl li small{display:block;font-size:12.5px;color:#cfe6dc;margin-top:2px}
 .lawl .ck{display:inline-block;margin-top:4px;font-size:11.5px;padding:1px 7px;border-radius:999px;background:rgba(255,111,89,.25);color:#ffd0c8}
 .lawl .ck.ok{background:rgba(200,241,105,.2);color:var(--neon)}
-.lawbox .more{margin-top:10px;min-height:40px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;padding:0 16px;font-size:14px}
+.lawbox .more,.lawbox .lawrf{margin-top:10px;min-height:40px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;padding:0 16px;font-size:14px}
+.lawbox .lawrf{margin:0 0 10px}
 .lawbox .lempty{font-size:14px;color:#cfe6dc;margin:4px 0 6px}
 .lawd{position:fixed;inset:0;z-index:72;background:rgba(0,40,30,.72);display:grid;place-items:end center;padding:0}
 @media(min-width:700px){.lawd{place-items:center;padding:16px}}
@@ -938,7 +939,7 @@ html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.
  <div class="band"><div class="in">
   <p style="margin:0 0 8px"><a href="#vuon" class="mut">‹ Vườn hoa AI</a></p><h2><span class="spark"></span>Trợ lý điều hành dự án</h2>
   <p class="mut" style="margin:-4px 0 16px">Trợ lý đọc dữ liệu dự án trong app này, gợi ý và soạn thảo. Mọi thay đổi vẫn do anh quyết định.</p>
-  <div class="noai" id="noai">Trợ lý AI đang tắt. Quản trị nối trạm AI trong Cài đặt để bật.</div>
+  <div class="noai" id="noai">Trợ lý AI đang kết nối. Nếu dòng này còn hiện, bạn tải lại app rồi thử lại.</div>
   <div class="ai" hidden>
    <div class="qa" id="qa">
     <button data-qa="week"><b>Báo cáo tiến độ tuần</b><small>Đủ thể thức, sẵn để copy gửi Giám đốc</small></button>
@@ -1238,14 +1239,14 @@ function aiErr(e){if(e&&e.hpMsg)return e.hpMsg;if(e&&e.code==='not_granted'){S.a
 function setBusy(b){S.busy=b;for(const el of document.querySelectorAll('[data-qa],#ai-brief,#ask-b,#wz-go,[data-aick],[data-aipk],#ai-pr'))el.disabled=b}
 async function aiText(prompt,out,o={}){if(!S.ai||S.busy)return null;setBusy(true);out.textContent='Trợ lý đang đọc dữ liệu…';try{const r=await S.ai(prompt,{modelTier:o.tier||'default',cache:false,onText:({text})=>{out.textContent=text}});out.textContent=r.text;return r.text}catch(e){out.textContent=aiErr(e);return null}finally{setBusy(false)}}
 async function aiJson(prompt,out){if(!S.ai||S.busy)return null;setBusy(true);out.textContent='Trợ lý đang phân tích…';try{const v=await S.ai.json(prompt,{modelTier:'default'});out.textContent='';return v}catch(e){out.textContent=aiErr(e);return null}finally{setBusy(false)}}
-function showAi(){for(const el of document.querySelectorAll('.ai'))el.hidden=!S.ai;$('#noai').hidden=!!S.ai;if(!S.ai&&S.aiTried)$('#noai').textContent=S.owner?'Trợ lý AI đang tắt. Anh vào Cài đặt, mục Trợ lý AI Claude cho cả đội, dán địa chỉ trạm để bật; các phần quản lý khác vẫn hoạt động bình thường.':'Trợ lý AI đang tắt hoặc bạn đã dùng hết lượt hôm nay; các phần quản lý khác vẫn hoạt động bình thường.';rSheet(true)}
+function showAi(){for(const el of document.querySelectorAll('.ai'))el.hidden=!S.ai;$('#noai').hidden=!!S.ai;if(!S.ai&&S.aiTried)$('#noai').textContent='Trợ lý AI chưa sẵn sàng. Bạn tải lại app rồi thử lại; các phần quản lý khác vẫn hoạt động bình thường.';rSheet(true)}
 const QA={
  week:()=>`${BASE}\n\nSoạn BÁO CÁO TIẾN ĐỘ DỰ ÁN TUẦN của nhóm thiết kế, dạng văn bản thuần để dán vào Word. Thể thức: dòng 1 bên trái "CÔNG TY CP TƯ VẤN THIẾT KẾ ĐẦU TƯ XÂY DỰNG HỢP PHÁT", tiếp theo "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM" và "Độc lập – Tự do – Hạnh phúc"; tiêu đề "BÁO CÁO TIẾN ĐỘ DỰ ÁN" kèm "Tuần từ ${fd(weeks(1)[0])} đến ${fd(addD(weeks(1)[0],6))}"; mục I. Tình hình chung (số dự án, gói trễ, giá trị thực hiện và đã thu nếu có); II. Tình hình từng dự án (đã làm, đang làm, vướng mắc, kế hoạch tuần tới); III. Đề xuất, kiến nghị. Cuối văn bản căn phải: "TP. Hồ Chí Minh, ngày ${+today().slice(8)} tháng ${+today().slice(5,7)} năm ${today().slice(0,4)}", dòng "NGƯỜI LẬP", dòng "(Ký, ghi rõ họ tên)". Không thêm khối ký của bên khác. Dữ liệu:\n${ctxAll()}`,
  risk:()=>`${BASE}\n\nRà soát toàn bộ danh mục dự án và liệt kê tối đa 6 rủi ro cần anh chú ý nhất, sắp theo mức nghiêm trọng: gói trễ hạn, gói đang chờ gói trước, hồ sơ pháp lý dễ vướng (PCCC, môi trường, quy hoạch, giấy phép) theo loại công trình, gói chưa có người phụ trách hay chưa có hạn. Mỗi rủi ro: tên dự án, vấn đề, việc nên làm ngay. Dữ liệu:\n${ctxAll()}`,
  team:()=>`${BASE}\n\nPhân tích khối lượng việc của từng người trong nhóm (gói đang làm, chờ duyệt, chưa làm, hạn nộp). Chỉ ra ai đang quá tải, ai còn trống, và đề xuất cụ thể nên chuyển gói nào cho ai, có lý do. Dữ liệu:\n${ctxAll()}`,
  money:()=>`${BASE}\n\nPhân tích tình hình thu tiền theo từng dự án: gói nào đã hoàn thành hoặc gần xong mà chưa thu đủ, nên đề nghị thanh toán đợt nào, tổng còn phải thu. Nếu chưa có phí thì nói rõ cần nhập phí ở gói nào. Dữ liệu:\n${ctxAll()}`};
 const QAT={week:'Soạn báo cáo tiến độ tuần',risk:'Rủi ro cần chú ý',team:'Cân đối nhân sự',money:'Tình hình thu tiền'};
-function rChat(){$('#chat').innerHTML=S.chat.map((m,i)=>`<div class="msg ${m.role==='user'?'u':'a'}" id="m${i}">${esc(m.show||m.content)}${m.role==='assistant'&&m.content?`<button class="btn line sm cp" data-copy="${i}">Sao chép</button>`:''}</div>`).join('')}
+function rChat(){$('#chat').innerHTML=S.chat.map((m,i)=>`<div class="msg ${m.role==='user'?'u':'a'}" id="m${i}">${esc(m.show||m.content)}${m.role==='assistant'&&m.content?`<button class="btn line sm cp" data-copy="${i}">Sao chép</button><button class="btn line sm" data-speak="${i}">Nghe</button>`:''}</div>`).join('')}
 async function chatSend(show,prompt){if(!S.ai||S.busy)return;S.chat.push({role:'user',content:prompt,show});S.chat.push({role:'assistant',content:''});rChat();const i=S.chat.length-1;const el=$('#m'+i);
  const msgs=S.chat.slice(0,-1).slice(-12).map((m,j,a)=>({role:m.role,content:m.content}));if(msgs[0].role!=='user')msgs.shift();
  const t=await aiText(msgs,el);S.chat[i].content=t||el.textContent;rChat();el.scrollIntoView?.({block:'nearest'})}
@@ -1740,7 +1741,7 @@ function agents(){const pp=people().slice(0,12);let gi=0,fi=0;const used=new Set
  const L=[pin({id:'kien',ten:'Kiến Vàng',cr:'kien',x:47,y:98.5,fly:false})];
  for(const u of pp){const cr=crOf(u.id),pk=GPMAP[crKey(cr)];if(pk&&!used.has(pk)){L.push(pin({id:u.id,ten:nameTag(u.id),cr}));continue}const fly=GFLY.has(crKey(cr)),p=fly?GFL[fi++%GFL.length]:GG[gi++%GG.length];L.push({id:u.id,ten:nameTag(u.id),cr,x:p[0],y:p[1],fly})}
  return L}
-function gBub(cur){return (cur?`<div class="gbub" role="status">${crit(cur.ai==='kien'?'kien':crOf(cur.ai),'cr')}<span><b>${esc(cur.ai==='kien'?'Kiến Vàng':pname(cur.ai))}</b>${esc(cur.noi)}</span></div>`:`<div class="gbub">${crit('kien','cr')}<span><b>Kiến Vàng</b>${S.ai?'Anh muốn cả vườn bàn chuyện gì ạ? Anh bấm Kiến Vàng ở góc phải để chọn hoặc nói chủ đề.':(S.owner?'Trợ lý AI đang tắt, nhưng cả vườn vẫn bàn được bằng số liệu việc thật. Anh bấm Kiến Vàng, chọn một chủ đề hoặc nói chủ đề; bấm vào con vật của ai để xem bảng việc của người đó nhé.':'Trợ lý AI đang tắt nên cả vườn chưa bàn chuyện được. Bạn bấm vào linh vật của mình để xem bảng việc nhé.')}</span></div>`)}
+function gBub(cur){return (cur?`<div class="gbub" role="status">${crit(cur.ai==='kien'?'kien':crOf(cur.ai),'cr')}<span><b>${esc(cur.ai==='kien'?'Kiến Vàng':pname(cur.ai))}</b>${esc(cur.noi)}</span></div>`:`<div class="gbub">${crit('kien','cr')}<span><b>Kiến Vàng</b>${S.ai?'Anh muốn cả vườn bàn chuyện gì ạ? Anh bấm Kiến Vàng ở góc phải để chọn hoặc nói chủ đề.':'Cả vườn đang sẵn sàng bàn bằng số liệu việc thật. Anh bấm Kiến Vàng, chọn một chủ đề hoặc nói chủ đề; bấm vào con vật của ai để xem bảng việc của người đó nhé.'}</span></div>`)}
 function agThought(id){if(id==='kien'){const L=tasks().filter(t=>!t.xong&&t.han&&days(t.han)<0).length;return L?`Có ${L} việc trễ hạn`:'Cả đội đang giữ nhịp'}
  const T=tasks().filter(t=>t.nguoi===id&&!t.xong);const g=items().filter(x=>x.g.nguoi===id&&x.g.st!=='xong'&&x.g.st!=='na');
  const c=[];if(T[0])c.push(cut(str(T[0].noiDung),26));if(g[0])c.push(g[0].n+' '+(+g[0].g.pct||0)+'%');if(T.length>1)c.push(`Còn ${T.length} việc`);if(!c.length)c.push('Đang chờ việc mới','Sẵn sàng nhận việc');return c[Math.floor(Math.random()*c.length)]}
@@ -1811,7 +1812,7 @@ function gLocal(topic){const q=nrm(topic),A=agents().filter(a=>a.id!=='kien'&&a.
   if(idle.length)say('kien',`${idle.join(', ')} chưa có việc mở, sẵn sàng nhận việc mới.`)
   const lt=I.reduce((s,x)=>s+x.late,0);say('kien',lt?`Em chốt: còn ${lt} việc, gói trễ hạn, các bạn có tên báo hạn mới trong hôm nay. Ai cần phụ thì nhắn nhóm dự án.`:'Em chốt: cả đội đang đúng tiến độ, giữ nhịp nha!')}
  GV.lines=L.slice(0,14);GV.kl=K.slice(0,6)}
-async function gRun(topic){if(!topic||S.busy)return;if(!S.ai){GV={lines:[],i:-1,kl:[],playing:false};gLocal(topic);const st=$('#gstat');if(st)st.textContent='Trợ lý AI đang tắt nên cả vườn bàn bằng số liệu việc thật của đội.';rGarden();if(GV.lines.length)gPlay();return}GV={lines:[],i:-1,kl:[],playing:false};const A=agents();setBusy(true);$('#gstat').textContent='Các bạn linh vật đang bàn bạc…';
+async function gRun(topic){if(!topic||S.busy)return;if(!S.ai){GV={lines:[],i:-1,kl:[],playing:false};gLocal(topic);const st=$('#gstat');if(st)st.textContent='Cả vườn đang bàn bằng số liệu việc thật của đội.';rGarden();if(GV.lines.length)gPlay();return}GV={lines:[],i:-1,kl:[],playing:false};const A=agents();setBusy(true);$('#gstat').textContent='Các bạn linh vật đang bàn bạc…';
  const ag=A.filter(a=>a.id!=='kien'&&a.id!=='gia-an').map(a=>({id:a.id,ten:pname(a.id),vaiTro:str(S.pp.get(a.id)?.vaiTro),linhVat:CR[a.cr][0],viecDangGiao:tasks().filter(t=>t.nguoi===a.id&&!t.xong).map(t=>str(t.noiDung)+(t.han?' (hạn '+fd(t.han)+')':'')).slice(0,8),goiDangLam:items().filter(x=>x.g.nguoi===a.id&&x.g.st!=='xong').map(x=>x.n+' · '+str(x.p.ten)+(x.g.han?' (hạn '+fd(x.g.han)+')':'')).slice(0,8)}));
  try{const r=await S.ai.json(`${BASE}\n\nĐây là "Vườn hoa": mỗi thành viên nhóm có một linh vật AI đại diện, nói thay cho tình hình công việc của người đó; Kiến Vàng là tiểu đội trưởng điều phối. Hãy viết một cuộc trò chuyện ngắn, tự nhiên, vui vẻ nhưng thực tế giữa các linh vật về chủ đề anh Gia Ân đưa ra. Mỗi linh vật chỉ nói về việc có trong dữ liệu của mình (không bịa việc, ngày, số liệu); thiếu dữ liệu thì nói là chưa có. Kiến Vàng mở đầu và chốt lại. 6 đến 12 lượt, mỗi lượt dưới 40 chữ, xưng hô thân mật như đồng đội. Trả về đúng JSON {"loi":[{"ai":"kien hoặc id thành viên","noi":"..."}],"ketLuan":[{"nguoi":"id thành viên","noiDung":"việc cụ thể bắt đầu bằng động từ","duAn":"id dự án hoặc rỗng","han":"YYYY-MM-DD hoặc rỗng"}]} — ketLuan tối đa 6 việc, có thể rỗng. Hôm nay ${fd(today())}.\nThành viên: ${JSON.stringify(ag)}\nDự án: ${JSON.stringify(projects().filter(p=>p.trangThai==='Đang làm').map(p=>({id:p.id,ten:p.ten,hoanThanh:prog(p)+'%'})))}\n\nChủ đề của anh Gia Ân: ${topic}`,{modelTier:'default'});
   const ids=new Set(A.map(a=>a.id));GV.lines=(Array.isArray(r?.loi)?r.loi:[]).filter(l=>l&&ids.has(l.ai)&&str(l.noi)).slice(0,14).map(l=>({ai:l.ai,noi:str(l.noi).slice(0,300)}));
@@ -1855,15 +1856,31 @@ const LAWOK=/^(?:[a-z0-9-]+\.)*(?:vbpl\.vn|chinhphu\.vn|gov\.vn|quochoi\.vn)$/i;
 let LAWN=8;
 function lawSafeUrl(u){try{const x=new URL(str(u));return x.protocol==='https:'&&LAWOK.test(x.hostname)?x.href:''}catch(e){return ''}}
 function lawHost(u){try{return new URL(str(u)).hostname}catch(e){return ''}}
-function lawList(){return [...S.law].map(([id,v])=>({id,tieuDe:str(v.tieuDe).slice(0,220),loai:LAWT[v.loai]?v.loai:'Khác',soHieu:str(v.soHieu).slice(0,80),ngayBanHanh:isD(v.ngayBanHanh)?v.ngayBanHanh:'',coQuan:str(v.coQuan).slice(0,120),ngayHieuLuc:isD(v.ngayHieuLuc)?v.ngayHieuLuc:'',tomTat:str(v.tomTat).slice(0,500),nguon:str(v.nguon),mucChac:v.mucChac==='da-doi-chieu'?'da-doi-chieu':'can-doi-chieu',linhVuc:str(v.linhVuc).slice(0,40),capNhat:+v.capNhat||0})).filter(x=>x.tieuDe).sort((a,b)=>(b.ngayBanHanh||'').localeCompare(a.ngayBanHanh||'')||b.capNhat-a.capNhat)}
+function lawList(){return [...S.law].map(([id,v])=>({id,tieuDe:str(v.tieuDe).slice(0,220),loai:LAWT[v.loai]?v.loai:'Khác',soHieu:str(v.soHieu).slice(0,80),ngayBanHanh:isD(v.ngayBanHanh)?v.ngayBanHanh:'',coQuan:str(v.coQuan).slice(0,120),ngayHieuLuc:isD(v.ngayHieuLuc)?v.ngayHieuLuc:'',tomTat:str(v.tomTat).slice(0,500),nguon:str(v.nguon)||str(v.url),mucChac:v.mucChac==='da-doi-chieu'?'da-doi-chieu':'can-doi-chieu',linhVuc:str(v.linhVuc).slice(0,40),capNhat:+v.capNhat||0})).filter(x=>x.tieuDe).sort((a,b)=>(b.ngayBanHanh||'').localeCompare(a.ngayBanHanh||'')||b.capNhat-a.capNhat)}
 function lawTag(x){if(!x.ngayHieuLuc)return 'chưa rõ hiệu lực';const d=days(x.ngayHieuLuc);return d>0?'hiệu lực '+fd(x.ngayHieuLuc):'đang hiệu lực'}
 function lawTv(){const lim=Date.now()-60*864e5;return lawList().filter(x=>x.capNhat>=lim||(!x.capNhat&&x.ngayBanHanh&&days(x.ngayBanHanh)>=-60))}
+const LAW_URL='https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-law';
+const LAW_LS='hp-law-cache-v1';
+const LAW_TTL=6*3600*1000;
+let LAW_FS=new Map(),LAW_LIVE=new Map(),LAW_BUSY=0;
+function lawMerge(){S.law=new Map(LAW_LIVE);for(const [id,v] of LAW_FS)S.law.set(id,v)}
+function lawPutLive(items){LAW_LIVE=new Map();for(const it of items||[]){if(!it||!it.id||!str(it.tieuDe))continue;LAW_LIVE.set(String(it.id),{...it,nguon:str(it.nguon)||str(it.url)})}lawMerge()}
+function lawCacheRead(){try{const raw=JSON.parse(localStorage.getItem(LAW_LS)||'null');return raw&&Array.isArray(raw.items)?raw:null}catch(e){return null}}
+function lawCacheWrite(payload){try{localStorage.setItem(LAW_LS,JSON.stringify(payload))}catch(e){}}
+function lawStale(c){if(!c||!Array.isArray(c.items)||!c.items.length)return true;if(c.day&&c.day!==today())return true;return Date.now()-(+c.at||0)>LAW_TTL}
+async function lawFetch(force){if(LAW_BUSY&&!force)return;LAW_BUSY=1;try{const cached=lawCacheRead();if(cached&&cached.items.length){lawPutLive(cached.items);try{rTv();rLaw()}catch(e){}}
+ if(!force&&cached&&!lawStale(cached))return;
+ const r=await fetch(LAW_URL+(force?'?refresh=1':''),{cache:'no-store'});const j=await r.json();
+ if(!j||!j.ok||!Array.isArray(j.items)||!j.items.length)return;
+ lawPutLive(j.items);lawCacheWrite({at:Date.now(),day:today(),updatedAt:j.updatedAt||Date.now(),items:j.items});try{rTv();rLaw()}catch(e){}}catch(e){}finally{LAW_BUSY=0}}
 function rLaw(){const box=$('#lawbox');if(!box)return;const L=lawList();
- box.innerHTML=`<h3><span class="lb">LUẬT</span>Văn bản pháp luật mới</h3><p class="lsub">Xây dựng, quy hoạch, PCCC, môi trường và thiết kế. Bản tin tự cập nhật mỗi ngày, luôn kèm nguồn chính thức.</p>${L.length?`<ul class="lawl">${L.slice(0,LAWN).map(x=>`<li data-law="${esc(x.id)}" tabindex="0" role="button"><span class="lb">${esc(x.loai)}</span><span><b>${esc(x.tieuDe)}</b><small>${esc([x.soHieu,x.coQuan,x.ngayBanHanh?'ban hành '+fd(x.ngayBanHanh):''].filter(Boolean).join(' · '))}</small><small>${esc(lawTag(x))}${x.linhVuc?' · '+esc(x.linhVuc):''}</small><span class="ck${x.mucChac==='da-doi-chieu'?' ok':''}">${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</span></span></li>`).join('')}</ul>${L.length>LAWN?`<button class="more" data-lawmore>Xem thêm ${L.length-LAWN} văn bản</button>`:''}`:`<p class="lempty">Chưa có tin nào. Bản tin pháp luật sẽ tự nạp văn bản mới mỗi ngày.</p>`}`}
+ box.innerHTML=`<h3><span class="lb">LUẬT</span>Văn bản pháp luật mới</h3><p class="lsub">Xây dựng, quy hoạch, PCCC, môi trường và thiết kế. Bản tin tự cập nhật mỗi ngày, luôn kèm nguồn chính thức.</p><button class="lawrf" data-lawrefresh type="button">Làm mới bản tin</button>${L.length?`<ul class="lawl">${L.slice(0,LAWN).map(x=>`<li data-law="${esc(x.id)}" tabindex="0" role="button"><span class="lb">${esc(x.loai)}</span><span><b>${esc(x.tieuDe)}</b><small>${esc([x.soHieu,x.coQuan,x.ngayBanHanh?'ban hành '+fd(x.ngayBanHanh):''].filter(Boolean).join(' · '))}</small><small>${esc(lawTag(x))}${x.linhVuc?' · '+esc(x.linhVuc):''}</small><span class="ck${x.mucChac==='da-doi-chieu'?' ok':''}">${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</span></span></li>`).join('')}</ul>${L.length>LAWN?`<button class="more" data-lawmore>Xem thêm ${L.length-LAWN} văn bản</button>`:''}`:`<p class="lempty">Đang nạp văn bản pháp luật mới từ nguồn chính thức. Nếu mạng chậm, anh bấm Làm mới bản tin.</p>`}`}
 function lawOpen(id){const x=lawList().find(v=>v.id===id);if(!x)return;const u=lawSafeUrl(x.nguon),h=lawHost(x.nguon);const el=$('#lawd');
- el.innerHTML=`<div class="box"><span class="lb" style="display:inline-grid">${esc(LAWT[x.loai])}</span><h2 id="lawd-t">${esc(x.tieuDe)}</h2><dl>${x.soHieu?`<dt>Số hiệu</dt><dd>${esc(x.soHieu)}</dd>`:''}${x.ngayBanHanh?`<dt>Ban hành</dt><dd>${fd(x.ngayBanHanh)}</dd>`:''}${x.coQuan?`<dt>Cơ quan</dt><dd>${esc(x.coQuan)}</dd>`:''}<dt>Hiệu lực</dt><dd>${x.ngayHieuLuc?fd(x.ngayHieuLuc)+(days(x.ngayHieuLuc)>0?' (sắp tới)':''):'Chưa rõ'}</dd>${x.linhVuc?`<dt>Lĩnh vực</dt><dd>${esc(x.linhVuc)}</dd>`:''}<dt>Mức chắc chắn</dt><dd>${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</dd>${x.capNhat?`<dt>Cập nhật</dt><dd>${new Date(x.capNhat).toLocaleDateString('vi-VN')}</dd>`:''}</dl>${x.tomTat?`<p class="sum">${esc(x.tomTat)}</p>`:''}<p class="warn">Tóm tắt chỉ để tham khảo nhanh. Trước khi dùng trong hồ sơ, anh đối chiếu bản gốc ở nguồn chính thức.</p><div class="act">${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Mở nguồn ${esc(h)}</a>`:(h?`<span class="mut sm">Nguồn ${esc(h)} không thuộc trang chính thức nên app không mở.</span>`:'')}<button class="btn line" data-lawx>Đóng</button></div></div>`;
+ el.innerHTML=`<div class="box"><span class="lb" style="display:inline-grid">${esc(LAWT[x.loai])}</span><h2 id="lawd-t">${esc(x.tieuDe)}</h2><dl>${x.soHieu?`<dt>Số hiệu</dt><dd>${esc(x.soHieu)}</dd>`:''}${x.ngayBanHanh?`<dt>Ban hành</dt><dd>${fd(x.ngayBanHanh)}</dd>`:''}${x.coQuan?`<dt>Cơ quan</dt><dd>${esc(x.coQuan)}</dd>`:''}<dt>Hiệu lực</dt><dd>${x.ngayHieuLuc?fd(x.ngayHieuLuc)+(days(x.ngayHieuLuc)>0?' (sắp tới)':''):'Chưa rõ'}</dd>${x.linhVuc?`<dt>Lĩnh vực</dt><dd>${esc(x.linhVuc)}</dd>`:''}<dt>Mức chắc chắn</dt><dd>${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</dd>${x.capNhat?`<dt>Cập nhật</dt><dd>${new Date(x.capNhat).toLocaleDateString('vi-VN')}</dd>`:''}</dl>${x.tomTat?`<p class="sum">${esc(x.tomTat)}</p>`:''}<p class="warn">Tóm tắt chỉ để tham khảo nhanh. Trước khi dùng trong hồ sơ, anh đối chiếu bản gốc ở nguồn chính thức.</p><div class="act">${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Mở nguồn ${esc(h)}</a>`:(h?`<span class="mut sm">Nguồn ${esc(h)} không thuộc trang chính thức nên app không mở.</span>`:'')}<button class="btn line" data-lawspeak="${esc(x.id)}">Nghe văn bản</button><button class="btn line" data-lawx>Đóng</button></div></div>`;
  el.hidden=false;el.querySelector('[data-lawx]').focus()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-lawx]')||e.target.id==='lawd'){$('#lawd').hidden=true;try{HPVoice?.stop()}catch(_){}return}
+ if(e.target.closest('[data-lawrefresh]')){lawFetch(true);return}
+ if(e.target.closest('[data-lawspeak]')){const x=lawList().find(v=>v.id===e.target.closest('[data-lawspeak]').dataset.lawspeak);if(x){try{HPVoice?.unlock();HPVoice?.speak([LAWT[x.loai],x.soHieu,x.tieuDe,x.tomTat].filter(Boolean).join('. '),{force:true})}catch(_){}}return}
  if(e.target.closest('[data-lawmore]')){LAWN+=10;rLaw();return}const li=e.target.closest('[data-law]');if(li)lawOpen(li.dataset.law)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lawd').hidden){$('#lawd').hidden=true;return}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-law]')){e.preventDefault();lawOpen(e.target.dataset.law)}});
 
@@ -2199,6 +2216,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(t.dataset.f&&t.classList.contains('chip')){S.f=t.dataset.f;rList();return}
  if(t.dataset.qa){chatSend(QAT[t.dataset.qa],QA[t.dataset.qa]());return}
  if(t.dataset.copy){const m=S.chat[+t.dataset.copy];if(m)navigator.clipboard?.writeText(m.content).then(()=>toast('Đã sao chép',false),()=>toast('Chưa sao chép được, anh chọn chữ rồi sao chép tay',false));return}
+ if(t.dataset.speak){const m=S.chat[+t.dataset.speak];if(m&&m.content){try{HPVoice?.unlock();HPVoice?.speak(m.content,{force:true})}catch(_){}}return}
  if(t.dataset.pdel){const id=t.dataset.pdel,u=S.pp.get(id);ask(`Xóa “${u?.ten||''}” khỏi danh sách nhân sự? Các gói đang giao cho người này sẽ chuyển sang chưa phân công.`,()=>{undoSt.push({col:'people',id,d:u});S.pp.delete(id);save('people',id,null);rPe();render();toast('Đã xóa nhân sự',true)});return}
 if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(true);return}
  if(t.dataset.ctab){S.ctab=t.dataset.ctab;rChat();return}
@@ -2302,7 +2320,7 @@ addEventListener('claude:export',e=>e.detail.setRows('#list',projects().map(p=>{
 $('#key').innerHTML=Object.entries(ST).map(([s,l])=>`<span>${dot({st:s,pct:50,viec:[],han:''})}${l}</span>`).join('')+`<span><i class="dot cho late"></i>Trễ hạn</span><span><i class="dot cho blk"></i>Chờ gói trước</span>`;
 $('#fab-ant').innerHTML=crit('kien','cr');try{applyPrefs()}catch(e){}try{kvInit()}catch(e){}try{gateShow()}catch(e){}tvClock();applyRole();
 $('#today').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric',year:'numeric'});
-show();render();
+show();render();try{lawFetch(false)}catch(e){}
 
 function setFrom(col,snap){const M=new Map();for(const d of snap.docs){const v=d.data();if(v&&typeof v==='object')M.set(d.id,v)}
  const O=col==='projects'?S.pj:S.pp;for(const [id,v] of O)if(dirty(col,id))M.set(id,v);for(const k of Object.keys(pend)){const j=k.lastIndexOf('/'),c=k.slice(0,j),id=k.slice(j+1);if(c===col&&pend[k].d===null)M.delete(id)}
@@ -2322,7 +2340,7 @@ use('db').then(db=>{if(!db){clearTimeout(timer);localMode();return}S.db=db;
  try{subProj();
  const setM=(M)=>s=>{const keep=new Map([...M].filter(([id])=>pend[(M===S.cm?'chat':'kho')+'/'+id]||busy[(M===S.cm?'chat':'kho')+'/'+id]));M.clear();for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')M.set(d.id,v)}for(const [id,v] of keep)M.set(id,v);if(M===S.cm){if(!$('#v-chat').hidden){rChatRooms();rThread()}else badge()}else rKho()};
  db.collection('chat').where('room','==','chung').onSnapshot(mergeSnap(S.cm,'chat',v=>v.room==='chung'),()=>{});db.collection('kho').where('duAn','==','').onSnapshot(mergeSnap(S.kho,'kho',v=>!v.duAn),()=>{});
- db.collection('lawNews').limit(300).onSnapshot(s=>{S.law.clear();for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')S.law.set(d.id,v)}try{rTv();rLaw()}catch(e){}},()=>{});
+ db.collection('lawNews').limit(300).onSnapshot(s=>{LAW_FS=new Map();for(const d of s.docs){const v=d.data();if(v&&typeof v==='object')LAW_FS.set(d.id,v)}lawMerge();try{rTv();rLaw()}catch(e){}},()=>{});
  db.collection('people').onSnapshot({includeMetadataChanges:true},s=>{if(snapOk('people',s)){ready();return}setFrom('people',s);ready();syncSubs();render()},dbErr)}catch(e){dbErr(e)}});
 use('user').then(async u=>{S.user=u;if(u){try{S.owner=!!(await u.isOwner())}catch{S.owner=false}try{S.boss=!!(u.isBoss&&await u.isBoss())}catch{S.boss=false}try{setLv(u.level?await u.level():(S.boss?2:1))}catch{setLv(S.boss?2:1)}try{S.me=await u.id()}catch{S.me=null}}S.uidReady=true;applyRole();syncSubs();render()});
 use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=document.getElementById(S.dicT||'st-in');if(el&&text)el.value=(el.value?el.value.trimEnd()+' ':'')+text});d.onPartial(({text})=>{const l=$('#st-lead');if(l&&text)l.textContent='… '+text});d.onState(({state})=>{dicOn=state==='listening';for(const k of ['cm-mic']){const b=document.getElementById(k);if(b)b.classList.toggle('on',dicOn&&S.dicT==='cm-t')}const m=$('#st-mic');if(m){m.classList.toggle('on',dicOn);m.setAttribute('aria-label',dicOn?'Dừng nghe':'Nói để giao việc')}if(!dicOn){const l=$('#st-lead');if(l&&ST2.phase==='ask')l.textContent=ST2.lead;
@@ -2331,7 +2349,7 @@ use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=d
 use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
-window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today};
+window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({open:S.open,opk:[...S.opk],stab:S.stab}));
@@ -2339,6 +2357,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-24.7"></script>
+<script src="hp-extra.js?v=2026-12-24.8"></script>
 </body>
 </html>
