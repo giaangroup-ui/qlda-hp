@@ -11,9 +11,14 @@
   var listeners = [];
   var speaking = false;
   var stopFlag = 0;
+  var halted = false;
   var audio = null;
   var keepTimer = 0;
   var unlocked = false;
+  var playEnds = [];
+  var playTimers = [];
+  var synthEnd = null;
+  var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
 
   var NUMW = '(\\d+(?:[.,]\\d+)*)';
   var VIR = [
@@ -195,18 +200,69 @@
   var sources = [];
   var bufCache = {};
 
+  function isiOS() {
+    try {
+      return /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    } catch (e) { return false; }
+  }
+  function absUrl(src) {
+    try { return new URL(String(src || ''), document.baseURI || location.href).href; } catch (e) { return src; }
+  }
+  function aliveToken(token) { return !halted && token === stopFlag; }
+
   function audioCtx() {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     if (!actx || actx.state === 'closed') actx = new AC();
-    if (actx.state === 'suspended') actx.resume();
+    if (actx.state === 'suspended') {
+      try { actx.resume(); } catch (e) {}
+    }
     return actx;
+  }
+  function ensureRunning() {
+    var c = audioCtx();
+    if (!c) return Promise.resolve(null);
+    if (c.state === 'running') return Promise.resolve(c);
+    try {
+      var p = c.resume();
+      if (p && p.then) return p.then(function () { return c; }, function () { return c; });
+    } catch (e) {}
+    return Promise.resolve(c);
+  }
+
+  function ensureAudioEl() {
+    if (audio) return audio;
+    audio = new Audio();
+    audio.setAttribute('playsinline', 'true');
+    audio.setAttribute('webkit-playsinline', 'true');
+    audio.playsInline = true;
+    audio.preload = 'auto';
+    try { audio.preservesPitch = true; } catch (e) {}
+    return audio;
   }
 
   function unlock() {
-    if (unlocked) { try { audioCtx(); } catch (e) {} return; }
     unlocked = true;
     try { audioCtx(); } catch (e) {}
+    try {
+      var c = actx;
+      if (c) {
+        var b = c.createBuffer(1, 1, 22050);
+        var s = c.createBufferSource();
+        s.buffer = b;
+        s.connect(c.destination);
+        s.start(0);
+      }
+    } catch (e) {}
+    try {
+      var a = ensureAudioEl();
+      if (!a._hpUnlocked) {
+        a.src = SILENT_WAV;
+        var p = a.play();
+        if (p && p.then) p.then(function () { try { a.pause(); a.currentTime = 0; } catch (e) {} a._hpUnlocked = true; }, function () {});
+        else a._hpUnlocked = true;
+      }
+    } catch (e) {}
     try {
       if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
         var u = new SpeechSynthesisUtterance(' ');
@@ -217,6 +273,7 @@
 
   function startKeep() {
     stopKeep();
+    if (isiOS()) return;
     keepTimer = setInterval(function () {
       try {
         if (speechSynthesis.speaking && !speechSynthesis.paused) {
@@ -228,93 +285,160 @@
   }
   function stopKeep() { if (keepTimer) { clearInterval(keepTimer); keepTimer = 0; } }
 
-  function playHtml(src) {
+  function clearPlayTimers() {
+    for (var i = 0; i < playTimers.length; i++) try { clearTimeout(playTimers[i]); } catch (e) {}
+    playTimers = [];
+  }
+  function later(fn, ms) {
+    var id = setTimeout(fn, ms);
+    playTimers.push(id);
+    return id;
+  }
+
+  function killSynth() {
+    try {
+      if (!window.speechSynthesis) return;
+      speechSynthesis.cancel();
+      try { speechSynthesis.pause(); } catch (e) {}
+      speechSynthesis.cancel();
+    } catch (e) {}
+  }
+
+  function playHtml(src, token) {
     return new Promise(function (resolve) {
+      if (!aliveToken(token)) return resolve('stop');
+      var a = ensureAudioEl();
+      var done = false;
+      var finish = function (st) {
+        if (done) return;
+        done = true;
+        try { a.onended = null; a.onerror = null; } catch (e) {}
+        resolve(st);
+      };
+      playEnds.push(finish);
       try {
-        audio = audio || new Audio();
-        audio.pause();
-        audio.src = src;
-        audio.playbackRate = rate();
-        audio.onended = function () { resolve(true); };
-        audio.onerror = function () { resolve(false); };
-        var p = audio.play();
-        if (p && p.catch) p.catch(function () { resolve(false); });
-      } catch (e) { resolve(false); }
+        try { a.pause(); } catch (e) {}
+        a.src = absUrl(src);
+        try { a.load(); } catch (e) {}
+        a.playbackRate = 1;
+        a.onended = function () { finish(aliveToken(token) ? 'ok' : 'stop'); };
+        a.onerror = function () { finish(aliveToken(token) ? 'fail' : 'stop'); };
+        var p = a.play();
+        if (p && p.then) p.then(function () { a._hpUnlocked = true; }, function () { finish(aliveToken(token) ? 'fail' : 'stop'); });
+      } catch (e) { finish('fail'); }
+    });
+  }
+
+  function decodeBuf(c, ab) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var ok = function (buf) { if (!settled) { settled = true; resolve(buf); } };
+      var bad = function (err) { if (!settled) { settled = true; reject(err || new Error('decode')); } };
+      try {
+        var p = c.decodeAudioData(ab.slice(0), ok, bad);
+        if (p && p.then) p.then(ok, bad);
+      } catch (e) { bad(e); }
     });
   }
 
   function loadBuf(src) {
-    if (bufCache[src]) return bufCache[src];
-    bufCache[src] = fetch(src).then(function (r) {
-      if (!r.ok) throw new Error('missing ' + src);
+    var key = absUrl(src);
+    if (bufCache[key]) return bufCache[key];
+    bufCache[key] = fetch(key).then(function (r) {
+      if (!r.ok) throw new Error('missing ' + key);
       return r.arrayBuffer();
     }).then(function (ab) {
-      var c = audioCtx();
-      if (!c) throw new Error('no audio context');
-      return c.decodeAudioData(ab.slice(0));
+      return ensureRunning().then(function (c) {
+        if (!c) throw new Error('no audio context');
+        return decodeBuf(c, ab);
+      });
     }).catch(function (err) {
-      delete bufCache[src];
+      delete bufCache[key];
       throw err;
     });
-    return bufCache[src];
+    return bufCache[key];
   }
 
   function playBuffer(buf, token, gapAfter) {
-    return new Promise(function (resolve) {
-      var c = audioCtx();
-      if (!c || token !== stopFlag) return resolve(false);
-      var src = c.createBufferSource();
-      var gain = c.createGain();
-      var speed = rate();
-      src.buffer = buf;
-      src.playbackRate.value = speed;
-      src.connect(gain);
-      gain.connect(c.destination);
-      var now = c.currentTime;
-      var dur = buf.duration / speed;
-      var fade = Math.min(0.02, dur / 5);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(1, now + fade);
-      if (dur > fade * 2) {
-        gain.gain.setValueAtTime(1, now + dur - fade);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-      }
-      sources.push(src);
-      var finished = false;
-      var end = function (ok) { if (!finished) { finished = true; resolve(ok); } };
-      src.onended = function () { end(token === stopFlag); };
-      try { src.start(now); } catch (e) { end(false); }
-      setTimeout(function () { end(token === stopFlag); }, Math.ceil(dur * 1000) + 500);
-    }).then(function (ok) {
-      if (!ok || !gapAfter) return ok;
-      return delay(gapAfter, token);
+    return ensureRunning().then(function (c) {
+      return new Promise(function (resolve) {
+        if (!c || c.state !== 'running' || !aliveToken(token)) return resolve(aliveToken(token) ? 'fail' : 'stop');
+        var src = c.createBufferSource();
+        var gain = c.createGain();
+        src.buffer = buf;
+        src.playbackRate.value = 1;
+        src.connect(gain);
+        gain.connect(c.destination);
+        var now = c.currentTime;
+        var dur = buf.duration;
+        var fade = Math.min(0.02, dur / 5);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(1, now + fade);
+        if (dur > fade * 2) {
+          gain.gain.setValueAtTime(1, now + dur - fade);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        }
+        sources.push(src);
+        var finished = false;
+        var end = function (st) { if (!finished) { finished = true; resolve(st); } };
+        playEnds.push(end);
+        src.onended = function () { end(aliveToken(token) ? 'ok' : 'stop'); };
+        try { src.start(now); } catch (e) { end('fail'); }
+        later(function () { end(aliveToken(token) ? 'ok' : 'stop'); }, Math.ceil(dur * 1000) + 500);
+      });
+    }).then(function (st) {
+      if (st !== 'ok' || !gapAfter) return st;
+      return delay(gapAfter, token).then(function (ok) { return ok ? 'ok' : 'stop'; });
     });
   }
 
-  function playUrl(src) {
-    return playSeq([src], ++stopFlagWait());
+  async function playHtmlSeq(urls, token) {
+    for (var k = 0; k < urls.length; k++) {
+      if (!aliveToken(token)) return 'stop';
+      var played = await playHtml(urls[k], token);
+      if (played !== 'ok') return played;
+      if (k < urls.length - 1) {
+        var d = await delay(80, token);
+        if (!d) return 'stop';
+      }
+    }
+    return aliveToken(token) ? 'ok' : 'stop';
   }
-  function stopFlagWait() { return stopFlag; }
+
+  async function playWebSeq(urls, token) {
+    var bufs = [];
+    for (var i = 0; i < urls.length; i++) {
+      if (!aliveToken(token)) return 'stop';
+      bufs.push(await loadBuf(urls[i]));
+    }
+    for (var j = 0; j < bufs.length; j++) {
+      if (!aliveToken(token)) return 'stop';
+      var st = await playBuffer(bufs[j], token, j < bufs.length - 1 ? 80 : 0);
+      if (st !== 'ok') return st;
+    }
+    return aliveToken(token) ? 'ok' : 'stop';
+  }
 
   async function playSeq(urls, token) {
-    if (!urls || !urls.length) return false;
+    if (!urls || !urls.length) return 'fail';
+    if (!aliveToken(token)) return 'stop';
+    unlock();
     try {
-      unlock();
-      var bufs = [];
-      for (var i = 0; i < urls.length; i++) bufs.push(await loadBuf(urls[i]));
-      for (var j = 0; j < bufs.length && token === stopFlag; j++) {
-        var ok = await playBuffer(bufs[j], token, j < bufs.length - 1 ? 80 : 0);
-        if (!ok) return false;
+      if (isiOS()) {
+        var htmlFirst = await playHtmlSeq(urls, token);
+        if (htmlFirst === 'ok' || htmlFirst === 'stop') return htmlFirst;
+        return await playWebSeq(urls, token);
       }
-      return token === stopFlag;
+      try {
+        var web = await playWebSeq(urls, token);
+        if (web === 'ok' || web === 'stop') return web;
+      } catch (e) {
+        if (!aliveToken(token)) return 'stop';
+      }
+      return await playHtmlSeq(urls, token);
     } catch (e) {
-      if (urls.length === 1) return playHtml(urls[0]);
-      for (var k = 0; k < urls.length && token === stopFlag; k++) {
-        var played = await playHtml(urls[k]);
-        if (!played) return false;
-        if (k < urls.length - 1) await delay(80, token);
-      }
-      return token === stopFlag;
+      if (!aliveToken(token)) return 'stop';
+      try { return await playHtmlSeq(urls, token); } catch (e2) { return aliveToken(token) ? 'fail' : 'stop'; }
     }
   }
 
@@ -356,7 +480,7 @@
   function speakSynth(text, token) {
     return waitVoices().then(function () {
       return new Promise(function (resolve) {
-        if (token !== stopFlag) return resolve();
+        if (!aliveToken(token)) return resolve();
         var sy = window.speechSynthesis;
         if (!sy || !window.SpeechSynthesisUtterance) return resolve();
         var male = persona() === 'nam';
@@ -368,21 +492,45 @@
         u.rate = pr.rate;
         u.pitch = pr.pitch;
         var done = false;
-        var end = function () { if (!done) { done = true; resolve(); } };
+        var end = function () { if (!done) { done = true; if (synthEnd === end) synthEnd = null; resolve(); } };
+        synthEnd = end;
         u.onend = u.onerror = end;
-        setTimeout(end, Math.max(4500, text.length * 140 / pr.rate));
+        later(end, Math.max(4500, text.length * 140 / pr.rate));
         try { sy.speak(u); } catch (e) { end(); }
       });
     });
   }
 
   function delay(ms, token) {
-    return new Promise(function (r) { setTimeout(function () { r(token === stopFlag); }, ms); });
+    return new Promise(function (r) { later(function () { r(aliveToken(token)); }, ms); });
+  }
+
+  function stillGoing(token, alive) {
+    return aliveToken(token) && (!alive || alive());
+  }
+
+  async function speakClipOrText(clip, text, token, alive) {
+    if (!stillGoing(token, alive)) return 'stop';
+    if (clip) {
+      var st = await playSeq([clip], token);
+      if (st === 'stop' || !stillGoing(token, alive)) return 'stop';
+      if (st === 'ok') return 'ok';
+    }
+    if (!text) return 'fail';
+    var parts = chunk(text);
+    for (var i = 0; i < parts.length && stillGoing(token, alive); i++) {
+      await speakSynth(parts[i], token);
+      if (!stillGoing(token, alive)) return 'stop';
+      if (i < parts.length - 1) await delay(pauseFor(parts[i]), token);
+    }
+    return stillGoing(token, alive) ? 'ok' : 'stop';
   }
 
   async function speak(text, opt) {
     opt = opt || {};
     if (muted() && !opt.force) return;
+    stop();
+    halted = false;
     var token = ++stopFlag;
     speaking = true;
     emit({ state: 'start', text: String(text || '') });
@@ -391,17 +539,13 @@
       var clip = opt.clip || knownClip(text);
       if (clip) {
         emit({ state: 'chunk', text: String(text || ''), clip: clip });
-        var ok = await playSeq([clip], token);
-        if (!ok && text) {
-          var parts0 = chunk(text);
-          for (var i0 = 0; i0 < parts0.length && token === stopFlag; i0++) await speakSynth(parts0[i0], token);
-        }
+        await speakClipOrText(clip, text, token);
       } else {
         var parts = chunk(text);
-        for (var i = 0; i < parts.length && token === stopFlag; i++) {
+        for (var i = 0; i < parts.length && aliveToken(token); i++) {
           emit({ state: 'chunk', text: parts[i], index: i, total: parts.length });
           await speakSynth(parts[i], token);
-          if (token !== stopFlag) break;
+          if (!aliveToken(token)) break;
           if (i < parts.length - 1) await delay(pauseFor(parts[i]), token);
         }
       }
@@ -415,12 +559,14 @@
   }
 
   async function speakLines(lines, onIdx, alive) {
+    stop();
+    halted = false;
     var token = ++stopFlag;
     speaking = true;
     emit({ state: 'start' });
     startKeep();
     try {
-      for (var i = 0; i < lines.length && token === stopFlag && (!alive || alive()); i++) {
+      for (var i = 0; i < lines.length && stillGoing(token, alive); i++) {
         if (onIdx) try { onIdx(i); } catch (e) {}
         var item = lines[i];
         var text = typeof item === 'string' ? item : (item && (item.t || item.text)) || '';
@@ -429,14 +575,14 @@
         emit({ state: 'chunk', text: text, index: i, total: lines.length });
         if (muted()) { await delay(Math.min(2200, 700 + text.length * 18), token); continue; }
         if (item && item.parts && item.parts.length) {
-          for (var pi = 0; pi < item.parts.length && token === stopFlag && (!alive || alive()); pi++) {
+          for (var pi = 0; pi < item.parts.length && stillGoing(token, alive); pi++) {
             var part = item.parts[pi] || {};
             if (part.clip) {
-              var partOk = await playSeq([part.clip], token);
-              if (!partOk && part.text) await speakSynth(clean(part.text), token);
+              var partSt = await speakClipOrText(part.clip, part.text, token, alive);
+              if (partSt === 'stop') return;
             } else if (part.text) {
               var partBits = chunk(part.text);
-              for (var pb = 0; pb < partBits.length && token === stopFlag; pb++) {
+              for (var pb = 0; pb < partBits.length && stillGoing(token, alive); pb++) {
                 await speakSynth(partBits[pb], token);
                 if (pb < partBits.length - 1) await delay(pauseFor(partBits[pb]), token);
               }
@@ -445,28 +591,34 @@
           }
         } else if ((clips && clips.length) || clip) {
           var played = await playSeq(clips && clips.length ? clips : [clip], token);
-          if (!played) {
+          if (played === 'stop' || !stillGoing(token, alive)) return;
+          if (played !== 'ok') {
             var partsF = chunk(text);
-            for (var kf = 0; kf < partsF.length && token === stopFlag && (!alive || alive()); kf++) {
+            for (var kf = 0; kf < partsF.length && stillGoing(token, alive); kf++) {
               await speakSynth(partsF[kf], token);
               if (kf < partsF.length - 1) await delay(pauseFor(partsF[kf]), token);
             }
           } else {
             if (item.tail) {
               var tails = chunk(item.tail);
-              for (var ti = 0; ti < tails.length && token === stopFlag && (!alive || alive()); ti++) {
+              for (var ti = 0; ti < tails.length && stillGoing(token, alive); ti++) {
                 await speakSynth(tails[ti], token);
                 if (ti < tails.length - 1) await delay(pauseFor(tails[ti]), token);
               }
             }
-            if (item.clipsAfter && item.clipsAfter.length) await playSeq(item.clipsAfter, token);
+            if (item.clipsAfter && item.clipsAfter.length) {
+              var after = await playSeq(item.clipsAfter, token);
+              if (after === 'stop' || !stillGoing(token, alive)) return;
+            }
           }
         } else {
           var known = knownClip(text);
-          if (known && await playSeq([known], token)) { /* neural greeting */ }
-          else {
+          if (known) {
+            var kst = await speakClipOrText(known, text, token, alive);
+            if (kst === 'stop') return;
+          } else {
             var parts = chunk(text);
-            for (var k = 0; k < parts.length && token === stopFlag && (!alive || alive()); k++) {
+            for (var k = 0; k < parts.length && stillGoing(token, alive); k++) {
               await speakSynth(parts[k], token);
               if (k < parts.length - 1) await delay(pauseFor(parts[k]), token);
             }
@@ -484,22 +636,33 @@
   }
 
   function stop() {
+    halted = true;
     stopFlag++;
     speaking = false;
     stopKeep();
-    try { speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
-    try { if (audio) { audio.pause(); audio.removeAttribute('src'); } } catch (e) {}
-    try { for (var si = 0; si < sources.length; si++) sources[si].stop(); } catch (e) {}
+    clearPlayTimers();
+    killSynth();
+    if (synthEnd) { try { synthEnd(); } catch (e) {} synthEnd = null; }
+    try {
+      if (audio) {
+        audio.pause();
+        try { audio.currentTime = 0; } catch (e) {}
+      }
+    } catch (e) {}
+    for (var si = 0; si < sources.length; si++) {
+      try { sources[si].stop(); } catch (e) {}
+    }
     sources = [];
+    var ends = playEnds.splice(0, playEnds.length);
+    for (var ei = 0; ei < ends.length; ei++) try { ends[ei]('stop'); } catch (e) {}
     emit({ state: 'stop' });
   }
 
   function clipIf(name) { return 'voice/' + name; }
 
-  document.addEventListener('pointerdown', function once() {
-    document.removeEventListener('pointerdown', once, true);
-    unlock();
-  }, true);
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, function () { unlock(); }, true);
+  });
 
   try {
     if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', function () {});
@@ -522,6 +685,7 @@
     unlock: unlock,
     clipIf: clipIf,
     speaking: function () { return speaking; },
+    halted: function () { return halted; },
     on: on,
     label: function () { return persona() === 'nam' ? 'Nam — trầm ấm, nam tính' : 'Nữ — mềm mại, điệu'; }
   };

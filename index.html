@@ -17,8 +17,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script src="app-shim.js"></script>
-<script src="hp-voice.js"></script>
+<script src="app-shim.js?v=2026-12-24.4"></script>
+<script src="hp-voice.js?v=2026-12-24.4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1920,9 +1920,9 @@ function mcScript(){const SL=tvSlides(),K=k=>SL.find(x=>x.k===k);const L=[];cons
  L.push({k:L[L.length-1].k,clip:'voice/mc-ket-'+mcV()+'.mp3',t:'Bản tin đến đây là hết. Chúc mọi người làm việc hiệu quả, hẹn gặp lại ở bản tin sau.'});
  return L.map(l=>({k:l.k,key:l.key||null,clip:l.clip||null,clips:l.clips||null,clipsAfter:l.clipsAfter||null,tail:l.tail||'',parts:l.parts||null,t:l.t.replace(/\s+·\s+/g,', ').replace(/\s+/g,' ')}))}
 function mcShow(k){const SL=tvSlides();const i=SL.findIndex(x=>x.k===k);if(i>=0&&i!==TVI){TVI=i;rTv()}}
-function mcUi(on){document.body.classList.toggle('mc-on',!!on);for(const tv of document.querySelectorAll('[data-tv]')){tv.classList.toggle('mc',on);tv.classList.toggle('talk',false);const f=tv.querySelector('.mcf');if(f&&!f.querySelector('img'))f.insertAdjacentHTML('afterbegin',crit('kien','cr'));const n=tv.querySelector('.mcn');if(n)n.textContent=mcName();const v=tv.querySelector('.mcv');if(v)v.textContent=mcVoiceTag();const cap=tv.querySelector('.mccap');if(cap&&!on)cap.textContent='Kiến Vàng sẵn sàng đọc bản tin.';const b=tv.querySelector('[data-tvact=mc]');if(b)b.setAttribute('aria-label',on?'Dừng MC':'MC đọc bản tin')}}
-function mcStop(){MC.on=false;try{TTS?.stop?.()}catch(e){}piStop();mcUi(false);TVP=MC.keep}
-async function mcPlay(){if(MC.on){mcStop();return}const L=mcScript();MC.on=true;MC.keep=TVP;TVP=true;mcUi(true);mcShow(L[0].k);
+function mcUi(on){document.body.classList.toggle('mc-on',!!on);for(const tv of document.querySelectorAll('[data-tv]')){tv.classList.toggle('mc',on);tv.classList.toggle('talk',false);const f=tv.querySelector('.mcf');if(f&&!f.querySelector('img'))f.insertAdjacentHTML('afterbegin',crit('kien','cr'));const n=tv.querySelector('.mcn');if(n)n.textContent=mcName();const v=tv.querySelector('.mcv');if(v)v.textContent=mcVoiceTag();const cap=tv.querySelector('.mccap');if(cap&&!on)cap.textContent='Kiến Vàng sẵn sàng đọc bản tin.';const b=tv.querySelector('[data-tvact=mc]');if(b){b.setAttribute('aria-label',on?'Dừng MC':'MC đọc bản tin');const sp=b.querySelector('span');if(sp)sp.textContent=on?'Dừng':'MC'}}}
+function mcStop(){MC.on=false;try{TTS?.stop?.()}catch(e){}piStop();try{HPVoice?.stop()}catch(e){}try{speechSynthesis?.cancel()}catch(e){}mcUi(false);TVP=MC.keep}
+async function mcPlay(){if(MC.on){mcStop();return}try{HPVoice?.unlock()}catch(e){}const L=mcScript();MC.on=true;MC.keep=TVP;TVP=true;mcUi(true);mcShow(L[0].k);
  try{if(window.HPVoice)await HPVoice.speakLines(L,i=>{if(MC.on&&L[i])mcShow(L[i].k)},()=>MC.on);
  else if(TTS)await TTS.speak(L.map((l,i)=>({text:cleanVi(l.t),voice:'rounded',language:'vi',id:'mc'+i})));
  else toast('Máy này chưa có giọng đọc tiếng Việt',false)}catch(e){if(MC.on)toast('MC chưa đọc được, anh bấm lại giúp em',false)}
@@ -1971,7 +1971,7 @@ function kvInit(){if(KV.init)return;KV.init=true;kvPark();KV.tx=KV.x;KV.ty=KV.y;
 
 
 /* ---------- cổng chào Kiến Vàng ---------- */
-const GA={ctx:null,nodes:[],muted:false,timer:null};
+const GA={ctx:null,nodes:[],muted:false,timer:null,speakTimer:null};
 function natureStart(){if(PREF('nature','1')==='0')return;if(SSN.k&&PREF('nhacnoel','1')==='1'){musStart();return}try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const c=GA.ctx=new AC();const out=c.createGain();out.gain.value=0;out.connect(c.destination);GA.out=out;out.gain.linearRampToValueAtTime(.55,c.currentTime+2.5);
  const len=c.sampleRate*4,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2}
  const mk=(f,q,g)=>{const s=c.createBufferSource();s.buffer=buf;s.loop=true;const bp=c.createBiquadFilter();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=q;const gn=c.createGain();gn.gain.value=g;s.connect(bp);bp.connect(gn);gn.connect(out);s.start();GA.nodes.push(s);return {bp,gn}};
@@ -1996,11 +1996,11 @@ async function gateSpeak(L){const box=$('#gsay2'),g=$('#gate');g.classList.add('
   else{for(const t of L){box.textContent=t;await new Promise(r=>setTimeout(r,2600))}}}catch(e){}
  g.classList.remove('talk');box.textContent=L[L.length-1]}
 function gateShow(){const g=$('#gate');if(!g)return;if(PREF('gate','1')==='0')return;let seen=false;try{seen=sessionStorage.getItem('hp-gate')==='1'}catch(e){}if(seen)return;$('#gant').innerHTML=crit('kien','cr');g.hidden=false;$('#g-open').focus()}
-function gateIn(){const g=$('#gate');try{sessionStorage.setItem('hp-gate','1')}catch(e){}natureStop();piStop();try{TTS?.stop?.()}catch(e){}try{HPVoice?.stop()}catch(e){}g.hidden=true}
+function gateIn(){const g=$('#gate');try{sessionStorage.setItem('hp-gate','1')}catch(e){}clearTimeout(GA.speakTimer);GA.speakTimer=null;natureStop();piStop();try{TTS?.stop?.()}catch(e){}try{HPVoice?.stop()}catch(e){}g.hidden=true}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
- if(t.id==='g-open'){const g=$('#gate');t.hidden=true;$('#g-in').hidden=false;$('#g-mute').hidden=false;g.querySelector('.gnote').hidden=true;g.classList.add('on');natureStart();setTimeout(()=>{if(!g.hidden)gateSpeak(gateLines())},1600);$('#g-in').focus();return}
+ if(t.id==='g-open'){const g=$('#gate');t.hidden=true;$('#g-in').hidden=false;$('#g-mute').hidden=false;g.querySelector('.gnote').hidden=true;g.classList.add('on');try{HPVoice?.unlock()}catch(_){ }natureStart();clearTimeout(GA.speakTimer);GA.speakTimer=null;if(!GA.muted)gateSpeak(gateLines());$('#g-in').focus();return}
  if(t.id==='g-in'){gateIn();return}
- if(t.id==='g-mute'){GA.muted=!GA.muted;t.textContent=GA.muted?'Bật tiếng':'Tắt tiếng';if(GA.muted){natureStop();musStop();piStop();try{TTS?.stop?.()}catch(_){ }try{HPVoice?.stop()}catch(_){}}else natureStart();return}
+ if(t.id==='g-mute'){GA.muted=!GA.muted;t.textContent=GA.muted?'Bật tiếng':'Tắt tiếng';if(GA.muted){clearTimeout(GA.speakTimer);GA.speakTimer=null;natureStop();musStop();piStop();try{TTS?.stop?.()}catch(_){ }try{HPVoice?.stop()}catch(_){ }try{speechSynthesis?.cancel()}catch(_){ }const g=$('#gate');if(g)g.classList.remove('talk')}else{natureStart();if(!$('#gate').hidden)gateSpeak(gateLines())}return}
  if(t.id==='inv-open'){const p=$('#invp');p.hidden=!p.hidden;t.textContent=p.hidden?'Mời nhập đội':'Thu gọn';return}
  if(t.id==='inv-copy'||t.id==='inv-msg'){const link=$('#inv-link').textContent;const txt=t.id==='inv-copy'?link:`Mời bạn vào app QLDA Hợp Phát của nhóm Kiến trúc Hợp Phát: ${link}\nBạn chỉ cần mở link, bấm Đăng nhập bằng Google, rồi chọn đúng tên mình là xong. Trên iPhone mở bằng Safari, bấm Chia sẻ, Thêm vào Màn hình chính để dùng như ứng dụng.`;
   (navigator.clipboard?.writeText(txt)||Promise.reject()).then(()=>toast(t.id==='inv-copy'?'Đã chép link app':'Đã chép lời mời, anh dán vào Zalo',false),()=>toast('Máy chưa cho chép, anh giữ tay vào link để chép',false));return}});
@@ -2076,7 +2076,7 @@ document.addEventListener('pointerdown',()=>{if(KVQ){const f=KVQ;KVQ=null;setTim
 function kvBrief(full){if(!S.uidReady)return;const r=kvBriefText(full);try{clearTimeout(KV.t);if(!KV.rest)KV.t=setTimeout(kvWander,10000)}catch(e){}try{kvSay(r.short.replace(/ phần trăm/g,'%'),9000)}catch(e){}kvSpeak(r.say)}
 function kvGreet(){stageOpen()}
 // Tự nhắc: lúc mở app, sau đó cách nhau ít nhất 2 giờ 30, tối đa 4 lần mỗi ngày. Tắt được trong Cài đặt.
-function kvAutoTick(first){if(PREF('kvnhac','1')!=='1'||document.hidden||!S.uidReady||S.mode==='load'||!$('#stage').hidden)return;
+function kvAutoTick(first){if(PREF('kvnhac','1')!=='1'||document.hidden||!S.uidReady||S.mode==='load'||!$('#stage').hidden||MC.on||window.HPVoice?.speaking?.())return;
  const d=today();let day='',c=0,last=0;try{day=localStorage.getItem('hp-kvn-d')||'';c=+localStorage.getItem('hp-kvn-c')||0;last=+localStorage.getItem('hp-kvn-t')||0}catch(e){}
  if(day!==d){day=d;c=0}if(c>=4)return;if(!first&&Date.now()-last<2.5*3600e3)return;if(first&&Date.now()-last<20*60e3)return;
  try{localStorage.setItem('hp-kvn-d',day);localStorage.setItem('hp-kvn-c',String(c+1));localStorage.setItem('hp-kvn-t',String(Date.now()))}catch(e){}
@@ -2338,6 +2338,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js"></script>
+<script src="hp-extra.js?v=2026-12-24.4"></script>
 </body>
 </html>
