@@ -251,5 +251,5 @@
   window.__fbSignOut = function () { ready.then(function (fb) { fb.auth.signOut(); }); };
   window.__fbMembers = function () { return authed.then(function (a) { return a; }); };
 
-  if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () {}); });
+  if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js', { scope: './', updateViaCache: 'none' }).catch(function () {}); });
 })();

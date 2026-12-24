@@ -16,3 +16,10 @@ hp-extra.js, sw.js, version.json (2026-12-21.2). Không đổi luật Firestore 
 - Đi tuần cho quản trị và người có quyền Quản lý (những người thấy nút Kiến Vàng).
 - Trước đây máy bật "giảm hiệu ứng" (Windows tắt hiệu ứng động) làm Kiến Vàng và con bọ ở ô logo đứng yên. Nay chỉ dừng khi chọn trong app: Cài đặt › Chuyển động › Giảm chuyển động, hoặc nút "Cho Kiến Vàng nghỉ". Cờ "nghỉ" cũ được bỏ một lần để Kiến Vàng đi lại.
 - Tệp đổi: index.html, version.json (2026-12-21.3), sw.js (qlda-hp-v11). Luật Firestore như 2026-12-21.1.
+
+# Bản 2026-12-24.6 — Tự cập nhật im lặng cho mọi máy
+- Mỗi lần mở app, máy so `window.__HP_APP_VER` với `version.json`. Lệch bản thì tự tải lại, không hiện dòng "Có bản mới", không toast "Đã cập nhật".
+- Đang gõ dở thì chờ; gõ xong hoặc mở lại app thì cập nhật. Giọng đọc đang phát không chặn cập nhật.
+- Service worker đăng ký với `updateViaCache: 'none'`. Tệp JS gắn `?v=2026-12-24.6`, SW khớp theo pathname và luôn lấy mạng trước.
+- iPhone mở lại từ BFCache cũng kiểm tra bản mới ngay.
+- Tệp đổi: `index.html`, `hp-extra.js`, `app-shim.js`, `sw.js` (`qlda-hp-v26`), `version.json` (`2026-12-24.6`). Luật Firestore không đổi.
