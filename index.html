@@ -1955,7 +1955,7 @@ const KV={x:0,y:0,tx:0,ty:0,mode:'idle',raf:0,t:null,rest:false,last:0,init:fals
 try{if(!localStorage.getItem('hp-kvrest-v2')){localStorage.removeItem('hp-kvrest');localStorage.setItem('hp-kvrest-v2','1')}}catch(e){}
 const kvRest=()=>{try{return localStorage.getItem('hp-kvrest')==='1'}catch(e){return false}};
 // Kiến Vàng đi khắp màn hình (cả thanh bên, đầu trang); chỉ dừng ở chỗ trống, không đứng che nút bấm
-function kvBounds(){const W=innerWidth,H=innerHeight,desk=W>=960;return {x0:6,x1:Math.max(6,W-80),y0:8,y1:Math.max(8,H-(desk?84:96))}}
+function kvBounds(){const W=innerWidth,H=innerHeight,desk=W>=960;let y1=Math.max(8,H-(desk?84:96));const ask=document.querySelector('#v-tro-ly:not([hidden]) #ask');if(ask){const top=ask.getBoundingClientRect().top;if(top>90)y1=Math.min(y1,Math.max(90,top-78))}return {x0:6,x1:Math.max(6,W-80),y0:8,y1}}
 function kvFree(x,y){const el=$('#fab');if(!el||!document.elementFromPoint)return true;const pe=el.style.pointerEvents;el.style.pointerEvents='none';let ok=true;try{const pts=[];for(let dx=6;dx<=66;dx+=15)for(let dy=6;dy<=66;dy+=15)pts.push([dx,dy]);pts.push([36,36],[-40,-20],[110,-20],[36,-44]);for(const [dx,dy] of pts){const e=document.elementFromPoint(x+dx,y+dy);if(e&&e.closest&&e.closest('button,a,input,select,textarea,label,summary,[role=button],[role=tab],[data-open],[data-cald],[data-person],[data-claim],.prow,.stn,iframe,video,.msg,#ask,#chat,h1,h2,h3,h4,.bmh,.bmr,.thr-h')){ok=false;break}}}catch(_){}el.style.pointerEvents=pe;return ok}
 function kvPick(b){for(let i=0;i<14;i++){const x=b.x0+Math.random()*(b.x1-b.x0),y=b.y0+Math.random()*(b.y1-b.y0);if(kvFree(x,y))return [x,y]}return [b.x1-6,b.y1]}
 function kvSet(){const el=$('#fab');el.style.setProperty('--kx',KV.x.toFixed(1)+'px');el.style.setProperty('--ky',KV.y.toFixed(1)+'px');const b=kvBounds();el.classList.toggle('edgeL',KV.x<b.x0+90);el.classList.toggle('edgeR',KV.x>innerWidth-170);el.classList.toggle('low',KV.y<150)}
@@ -1976,7 +1976,7 @@ function kvSpots(){const out=[];const vis=e=>{if(!e||!e.offsetParent&&getCompute
 const KVIDLE=['Kiến Vàng đi tuần đây ạ','Cần giao việc thì chạm vào em nha','Cả đội đang làm việc chăm chỉ','Để em xem có việc nào trễ không','Hôm nay mình đẩy nhanh dự án nào ạ?'];
 const KVIDLE2=['Kiến Vàng đi tuần đây','Chạm vào em để trò chuyện nha','Cả đội cố lên nào','Để em xem việc nào sắp đến hạn','Nhớ ghi nhật ký công việc hôm nay nha'];
 function kvNext(){clearTimeout(KV.t);if(KV.rest)return;KV.t=setTimeout(kvWander,2500+Math.random()*4500)}
-function kvWander(){if(KV.rest||document.hidden||!$('#stage').hidden){kvNext();return}const b=kvBounds();const sp=Math.random()<.45?kvSpots():[];
+function kvWander(){if(KV.rest||document.hidden||!$('#stage').hidden){kvNext();return}const b=kvBounds();if(KV.y>b.y1){kvGo(Math.min(KV.x,b.x1),b.y1,false);return}const sp=Math.random()<.45?kvSpots():[];
  if(sp.length){const s=sp[Math.floor(Math.random()*sp.length)];const right=s.r.right+8+72<innerWidth;const x=right?s.r.right+6:s.r.left-78;const y=s.above?s.r.top-80:s.r.top+s.r.height/2-40;kvGo(x,y,false,()=>{kvSay(s.t,5000);if(!kvFree(KV.x,KV.y)){clearTimeout(KV.t);KV.t=setTimeout(kvWander,5500)}});return}
  const [x,y]=kvPick(b);kvGo(x,y,Math.random()<.35,()=>{if(Math.random()<.4){const A=S.giao?KVIDLE:KVIDLE2;kvSay(A[Math.floor(Math.random()*A.length)],3500)}})}
 function kvFlee(cx,cy){if(KV.rest)return;const cxk=KV.x+36,cyk=KV.y+36;if(Math.hypot(cx-cxk,cy-cyk)>110)return;const b=kvBounds();
