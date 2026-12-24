@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-25.2';</script>
+<script>window.__HP_APP_VER='2026-12-25.3';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
@@ -17,9 +17,9 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-25.2"></script>
-<script src="app-shim.js?v=2026-12-25.2"></script>
-<script src="hp-voice.js?v=2026-12-25.2"></script>
+<script src="firebase-config.js?v=2026-12-25.3"></script>
+<script src="app-shim.js?v=2026-12-25.3"></script>
+<script src="hp-voice.js?v=2026-12-25.3"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -263,6 +263,14 @@ html.calm *{transition:none!important}
 .bob{animation:bob 2.4s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-5px)}}
 .stage{position:fixed;inset:0;z-index:55;background:radial-gradient(120% 80% at 50% 0%,#0d6a5b 0%,#00463c 55%,#05302a 100%);color:#fff;overflow-y:auto;overscroll-behavior:contain;padding:max(10px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#hp-sleep-screen{position:fixed;inset:0;z-index:240;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));background:#000;color:#d7e4dc;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#hp-sleep-screen[hidden]{display:none!important}
+#hp-sleep-screen .hp-sleep-in{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:28rem}
+#hp-sleep-screen img{width:72px;height:72px;object-fit:contain;opacity:.72;filter:drop-shadow(0 8px 18px rgba(0,0,0,.45))}
+#hp-sleep-clock{margin:0;font:600 clamp(42px,12vw,72px)/1 "Inter Tight",Inter,sans-serif;letter-spacing:.04em;color:#eef6f1}
+#hp-sleep-line{margin:0;font-size:16px;line-height:1.45;color:#9bb0a6}
+#hp-sleep-wake{min-height:48px;padding:0 22px;border-radius:999px;border:1.5px solid rgba(200,241,105,.38);background:rgba(200,241,105,.1);color:#e6f5c8;font-weight:600}
+:root.hp-sleeping, :root.hp-sleeping body{overflow:hidden;background:#000}
 .st-in{max-width:860px;margin:0 auto}
 .st-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .st-top b{font:600 15px "Inter Tight",sans-serif;color:var(--lime)}
@@ -977,6 +985,7 @@ html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.
 <div class="lawd" id="lawd" hidden role="dialog" aria-modal="true" aria-labelledby="lawd-t"></div>
 <button class="fab kvw" id="fab" aria-label="Gọi Kiến Vàng giao việc"><em>Kiến Vàng · AI</em><span class="kvsh" aria-hidden="true"></span><span class="kvb"><span class="kvwing l" aria-hidden="true"></span><span class="kvwing r" aria-hidden="true"></span><span class="bob" id="fab-ant" style="display:grid"></span></span><span class="kvsay" aria-hidden="true" hidden></span></button>
 <div class="stage" id="stage" hidden role="dialog" aria-modal="true" aria-label="Kiến Vàng giao việc"><div class="st-in"><div class="st-top"><b>Kiến Vàng · trợ lý</b><button id="kv-rest" class="kvrest">Cho Kiến Vàng nghỉ</button><button id="st-x">Đóng</button></div><div class="kvvoicebar" id="kv-voicebar"><button id="kv-vmute" type="button" aria-pressed="true">🔊 Đang bật tiếng</button><button id="kv-vplay" type="button" aria-label="Nghe câu trả lời của Kiến Vàng">🔊 Nghe</button></div><div id="st-body"></div></div></div>
+<div id="hp-sleep-screen" hidden role="dialog" aria-modal="true" aria-label="Màn hình nghỉ" tabindex="-1"><div class="hp-sleep-in"><img src="icons/b07.webp" alt="Kiến Vàng" width="72" height="72"><p id="hp-sleep-clock">--:--</p><p id="hp-sleep-line">Kiến Vàng đang nghỉ · Hẹn gặp lại anh</p><button type="button" id="hp-sleep-wake">Chạm để mở lại app</button></div></div>
 <div class="ring" id="ring" hidden role="dialog" aria-modal="true"></div>
 <input type="file" id="cm-file" hidden accept="image/*,video/*,application/pdf,.pdf,.txt,.csv,.md,.json">
 <aside class="sheet" id="pp" hidden aria-label="Việc và hộp thư"></aside>
@@ -1471,6 +1480,34 @@ function kvGender(){if(window.HPVoice)return HPVoice.persona();const g=PREF('kvg
 function kvVoices(){return []}
 function kvSpeakChat(txt){if(PREF('kvvoice','1')!=='1'||!txt)return;if(window.HPVoice&&HPVoice.muted())return;kvUnlockVoice();const go=()=>{try{if(window.HPVoice){HPVoice.speak(txt);return}if(TTS)speak([[txt,'rounded']])}catch(e){}};
  if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){KVQ=go;return}go()}
+let KVBYE=0,SLEEPCLK=0;
+function kvSleeping(){const el=$('#hp-sleep-screen');return !!(el&&!el.hidden)}
+function kvFarewellNorm(v){return nrm(v).replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim()}
+function kvIsFarewell(v){const n=kvFarewellNorm(v);if(!n)return false;
+ if(/\b(nghi phep|ngay nghi|lich nghi|nghi le|xin nghi|nghi om|nghi bu|phep nam|nghi viec)\b/.test(n))return false;
+ const core=n.replace(/^(da|oi)\s+/,'').replace(/^(em|kien vang)\s+/,'').replace(/\s+(nha|nhe|a)$/,'').trim();
+ if(/^(tam biet|bye|goodbye|chao tam biet)( (em|anh|chi|ban))?$/.test(core))return true;
+ if(/^(tat app|dong app|ngu ngon|hen gap lai|nghi nha|nghi nhe|nghi thoi)( (em|anh|chi|ban))?$/.test(core))return true;
+ if(n.length<=48&&/^(da )?(tam biet|bye|goodbye)( (em|anh|chi|ban))?( (nha|nhe|a))?$/.test(n))return true;
+ if(n.length<=48&&/^(da )?(tat app|dong app|ngu ngon|hen gap lai)( (em|nha|nhe|a))*$/.test(n))return true;
+ if(/^(da )?(em )?nghi (nha|nhe)$/.test(n))return true;
+ return false}
+function kvGoodbyeText(){const x=kvX();return `Dạ tạm biệt ${x}, chúc ${x} nghỉ ngơi thật ngon nha. Em chuyển app sang màn hình nghỉ đây ạ.`}
+function kvSleepClock(){const el=$('#hp-sleep-clock');if(!el)return;el.textContent=new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit',hour12:false})}
+function kvShowSleep(){const el=$('#hp-sleep-screen');if(!el)return;const line=$('#hp-sleep-line');if(line)line.textContent=`Kiến Vàng đang nghỉ · Hẹn gặp lại ${kvX()}`;
+ kvSleepClock();el.hidden=false;document.documentElement.classList.add('hp-sleeping');clearInterval(SLEEPCLK);SLEEPCLK=setInterval(kvSleepClock,1000);try{el.focus()}catch(_){}}
+function kvWakeSleep(){const el=$('#hp-sleep-screen');if(!el||el.hidden)return;el.hidden=true;document.documentElement.classList.remove('hp-sleeping');clearInterval(SLEEPCLK);SLEEPCLK=0;KVBYE=0}
+async function kvByeGo(v){if(KVBYE)return;KVBYE=1;kvPush('me',v);if($('#st-in'))$('#st-in').value='';
+ const goodbye=kvGoodbyeText();ST2.lead=goodbye;kvPush('kv',goodbye);rStage();try{kvVoiceUi()}catch(_){}
+ const muted=kvVoiceOff();let speakP=null;
+ if(!muted){kvUnlockVoice();try{if(window.HPVoice)speakP=HPVoice.speak(goodbye,{force:true});else if(TTS)speakP=speak([[goodbye,'rounded']])}catch(_){}}
+ const t0=Date.now(),waitMs=muted?1200:6000;
+ await Promise.race([Promise.resolve(speakP).catch(()=>{}),new Promise(r=>setTimeout(r,waitMs))]);
+ const left=1200-(Date.now()-t0);if(left>0)await new Promise(r=>setTimeout(r,left));
+ try{if(dicOn&&DIC)await DIC.stop().catch(()=>{})}catch(_){}
+ try{HPVoice?.stop()}catch(_){}try{TTS?.stop?.()}catch(_){}try{speechSynthesis?.cancel()}catch(_){}
+ stageClose();try{window.close()}catch(_){}
+ kvShowSleep()}
 const KV_JOKES=['Kiến trúc sư hỏi kiến: sao bạn xây tổ đẹp vậy? Kiến đáp: tại em không bao giờ bị chủ đầu tư bắt sửa phương án lần thứ mười hai','Hôm qua em định vẽ một bản vẽ thật hoàn hảo, nhưng rồi em nhớ ra chủ đầu tư còn chưa duyệt màu sơn','Bản vẽ của em có ba trạng thái: đang vẽ, đang sửa, và sửa lần cuối thật sự cuối cùng','Em hỏi cái bàn vẽ: sao mày mệt vậy? Nó nói: tại cả đội dựa vào tao suốt','Kiến Vàng không sợ trễ hạn đâu, chỉ sợ anh Gia Ân nhìn vào bảng tiến độ thôi hihi','Tại sao kiến không bao giờ bị lạc? Vì tụi em luôn đi theo đường gân của bản vẽ','Người ta uống cà phê để tỉnh, kiến trúc sư uống cà phê để chờ bản in xong','Em định nghỉ trưa năm phút, rồi Revit hỏi em có muốn lưu không','Lớp hoàn thiện đẹp nhất của một công trình là nụ cười của chủ đầu tư lúc nghiệm thu','Em đếm cừu không ngủ được, em đếm tầng thì ngủ ngay vì tới tầng ba là em mỏi chân','Bí quyết làm hồ sơ nhanh: một tách cà phê, một bản nhạc vui, và Kiến Vàng nhắc việc','Kiến chở đồ nặng gấp năm mươi lần mình, còn em chở cả niềm tin của đội đó nha'];
 function kvJoke(){let i=-1;try{i=+localStorage.getItem('hp-kvj')}catch(e){}let k=Math.floor(Math.random()*KV_JOKES.length);if(k===i)k=(k+1)%KV_JOKES.length;try{localStorage.setItem('hp-kvj',String(k))}catch(e){}return KV_JOKES[k]}
 function kvTeam(){const T=tasks().filter(t=>!t.xong);const by=new Map();for(const t of T)by.set(t.nguoi,(by.get(t.nguoi)||0)+1);const L=T.filter(t=>t.han&&days(t.han)<0);
@@ -2037,7 +2074,7 @@ function kvSpots(){const out=[];const vis=e=>{if(!e||!e.offsetParent&&getCompute
 const KVIDLE=['Kiến Vàng đi tuần đây ạ','Cần giao việc thì chạm vào em nha','Cả đội đang làm việc chăm chỉ','Để em xem có việc nào trễ không','Hôm nay mình đẩy nhanh dự án nào ạ?'];
 const KVIDLE2=['Kiến Vàng đi tuần đây','Chạm vào em để trò chuyện nha','Cả đội cố lên nào','Để em xem việc nào sắp đến hạn','Nhớ ghi nhật ký công việc hôm nay nha'];
 function kvNext(){clearTimeout(KV.t);if(KV.rest)return;KV.t=setTimeout(kvWander,2500+Math.random()*4500)}
-function kvWander(){if(KV.rest||document.hidden||!$('#stage').hidden){kvNext();return}const b=kvBounds();if(KV.y>b.y1){kvGo(Math.min(KV.x,b.x1),b.y1,false);return}const sp=Math.random()<.45?kvSpots():[];
+function kvWander(){if(KV.rest||document.hidden||!$('#stage').hidden||kvSleeping()){kvNext();return}const b=kvBounds();if(KV.y>b.y1){kvGo(Math.min(KV.x,b.x1),b.y1,false);return}const sp=Math.random()<.45?kvSpots():[];
  if(sp.length){const s=sp[Math.floor(Math.random()*sp.length)];const right=s.r.right+8+72<innerWidth;const x=right?s.r.right+6:s.r.left-78;const y=s.above?s.r.top-80:s.r.top+s.r.height/2-40;kvGo(x,y,false,()=>{kvSay(s.t,5000);if(!kvFree(KV.x,KV.y)){clearTimeout(KV.t);KV.t=setTimeout(kvWander,5500)}});return}
  const [x,y]=kvPick(b);kvGo(x,y,Math.random()<.35,()=>{if(Math.random()<.4){const A=S.giao?KVIDLE:KVIDLE2;kvSay(A[Math.floor(Math.random()*A.length)],3500)}})}
 function kvFlee(cx,cy){if(KV.rest)return;const cxk=KV.x+36,cyk=KV.y+36;if(Math.hypot(cx-cxk,cy-cyk)>110)return;const b=kvBounds();
@@ -2158,7 +2195,7 @@ document.addEventListener('pointerdown',()=>{if(KVQ){const f=KVQ;KVQ=null;setTim
 function kvBrief(full){if(!S.uidReady)return;const r=kvBriefText(full);try{clearTimeout(KV.t);if(!KV.rest)KV.t=setTimeout(kvWander,10000)}catch(e){}try{kvSay(r.short.replace(/ phần trăm/g,'%'),9000)}catch(e){}kvSpeak(r.say)}
 function kvGreet(){stageOpen()}
 // Tự nhắc: lúc mở app, sau đó cách nhau ít nhất 2 giờ 30, tối đa 4 lần mỗi ngày. Tắt được trong Cài đặt.
-function kvAutoTick(first){if(PREF('kvnhac','1')!=='1'||document.hidden||!S.uidReady||S.mode==='load'||!$('#stage').hidden||MC.on||window.HPVoice?.speaking?.()||window.HPVoice?.muted?.())return;
+function kvAutoTick(first){if(PREF('kvnhac','1')!=='1'||document.hidden||!S.uidReady||S.mode==='load'||!$('#stage').hidden||kvSleeping()||MC.on||window.HPVoice?.speaking?.()||window.HPVoice?.muted?.())return;
  const d=today();let day='',c=0,last=0;try{day=localStorage.getItem('hp-kvn-d')||'';c=+localStorage.getItem('hp-kvn-c')||0;last=+localStorage.getItem('hp-kvn-t')||0}catch(e){}
  if(day!==d){day=d;c=0}if(c>=4)return;if(!first&&Date.now()-last<2.5*3600e3)return;if(first&&Date.now()-last<20*60e3)return;
  try{localStorage.setItem('hp-kvn-d',day);localStorage.setItem('hp-kvn-c',String(c+1));localStorage.setItem('hp-kvn-t',String(Date.now()))}catch(e){}
@@ -2257,6 +2294,7 @@ function kvTools(){return [
  {name:'hop_vuon_hoa',description:'Mở Vườn hoa AI để các linh vật đại diện từng thành viên bàn bạc về một chủ đề, rồi Kiến Vàng chốt việc.',inputSchema:{type:'object',properties:{chuDe:{type:'string'}},required:['chuDe']},
   execute:a=>{ST2.vuon=str(a.chuDe);return {se_mo_vuon:true}}}]}
 async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v)return;if(dicOn&&DIC){await DIC.stop().catch(()=>{})}
+ if(kvIsFarewell(v)){await kvByeGo(v);return}
  if(S.giao&&(ST2.mode==='vuon'||v.startsWith('vuon:'))){const t=v.replace(/^vuon:/,'');stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60);return}
  if(kvWantsRemind(v)){kvStartRemind(v);return}
  ST2.pending=[];ST2.acts=[];ST2.nav=null;ST2.vuon='';ST2.remind=null;let lead='';kvPush('me',v);if($('#st-in'))$('#st-in').value='';
@@ -2376,7 +2414,8 @@ $('#q').addEventListener('input',e=>{S.q=e.target.value;rList()});
 $('#kho-q').addEventListener('input',e=>{S.kq=e.target.value;rKho()});
 $('#cm-file').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const r=S.croom;const file=await upload(f,{room:r,duAn:r.startsWith('p-')?r.slice(2):'',toKho:!r.startsWith('r-')});if(file){const keep=S.croom;S.croom=r;sendMsg('',file);S.croom=keep}});
 $('#kho-file').addEventListener('change',async e=>{const fs=[...(e.target.files||[])];e.target.value='';for(const f of fs){await upload(f,{room:null,duAn:$('#kho-dp').value,toKho:true})}rKho()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#dlg').hidden)$('#dlg').hidden=true;else if(!$('#stage').hidden)stageClose();else if(S.ppOpen){S.ppOpen=null;$('#pp').hidden=true;$('#scrim').hidden=true}else if(!$('#wiz').hidden)$('#wiz').hidden=true;else if(S.open)closeSheet()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(kvSleeping()){kvWakeSleep();return}if(!$('#dlg').hidden)$('#dlg').hidden=true;else if(!$('#stage').hidden)stageClose();else if(S.ppOpen){S.ppOpen=null;$('#pp').hidden=true;$('#scrim').hidden=true}else if(!$('#wiz').hidden)$('#wiz').hidden=true;else if(S.open)closeSheet()}});
+$('#hp-sleep-screen')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();kvWakeSleep()});
 addEventListener('resize',()=>{if(S.open)$('#scrim').hidden=innerWidth<960});
 const VIEWS=['dieu-hanh','du-an','tien-do','lich','nhan-su','chat','vuon','tro-ly'];
 function show(){const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'dieu-hanh';document.body.classList.toggle('tro-ly-on',v==='tro-ly');for(const s of document.querySelectorAll('main>section'))s.hidden=s.id!=='v-'+v;for(const a of document.querySelectorAll('nav.tabs a'))a.toggleAttribute('aria-current',a.dataset.v===v||(v==='tien-do'&&a.dataset.v==='du-an')||(v==='tro-ly'&&a.dataset.v==='vuon'));if(v==='chat')rChat();if(v==='vuon')rGarden();if(v==='tro-ly')try{rTroLy();showAi()}catch(e){}try{mbInit()}catch(e){}}
@@ -2423,6 +2462,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-25.2"></script>
+<script src="hp-extra.js?v=2026-12-25.3"></script>
 </body>
 </html>
