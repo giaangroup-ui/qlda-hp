@@ -1297,6 +1297,7 @@
   async function ccRemindTick(opt) {
     opt = opt || {};
     var now = opt.now || CC_REMIND.now || new Date();
+    if (!(now instanceof Date)) now = new Date(now);
     var out = { fired: '', skipped: '', today: '', min: 0, dow: 0 };
     CC_REMIND.last = out;
     if (!A || !A.user) { out.skipped = 'login'; return out; }
