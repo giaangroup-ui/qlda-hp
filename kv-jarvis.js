@@ -55,7 +55,7 @@
     css.textContent = [
       '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;',
       'padding:max(18px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));',
-      'background:rgba(4,14,18,.94);color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent}',
+      'background:rgba(4,14,18,.94);color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent;pointer-events:auto;touch-action:manipulation}',
       '#kv-jarvis-overlay[hidden]{display:none!important}',
       '#kv-jarvis-overlay:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 42%,rgba(0,245,255,.16),transparent 42%),radial-gradient(circle at 50% 58%,rgba(139,92,246,.12),transparent 48%)}',
       '#kv-jarvis-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;width:min(560px,100%)}',
@@ -111,16 +111,36 @@
     document.body.appendChild(ov);
     S.canvas = $('kv-jarvis-canvas');
     S.ctx = S.canvas.getContext('2d');
-    $('kv-jarvis-mute').addEventListener('click', function (e) { e.preventDefault(); toggleMute(); });
-    $('kv-jarvis-end').addEventListener('click', function (e) { e.preventDefault(); closeSession(false); });
+    function overlayControl(el) {
+      return !!(el && el.closest && el.closest('button, a, input, textarea, select, canvas, [data-mcg]'));
+    }
+    function swallowOverlay(e) {
+      if (!e) return;
+      try { e.stopPropagation(); } catch (err) {}
+    }
+    ov.addEventListener('pointerdown', swallowOverlay);
+    ov.addEventListener('pointerup', swallowOverlay);
+    ov.addEventListener('mousedown', swallowOverlay);
+    ov.addEventListener('mouseup', swallowOverlay);
+    ov.addEventListener('touchstart', swallowOverlay, { passive: true });
+    ov.addEventListener('touchend', swallowOverlay, { passive: true });
+    ov.addEventListener('click', function (e) {
+      swallowOverlay(e);
+      if (!overlayControl(e.target)) {
+        try { e.preventDefault(); } catch (err) {}
+      }
+    });
+    $('kv-jarvis-mute').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleMute(); });
+    $('kv-jarvis-end').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeSession(false); });
     $('kv-jarvis-voices').addEventListener('click', function (e) {
       var b = e.target.closest('[data-mcg]');
       if (!b) return;
       e.preventDefault();
+      e.stopPropagation();
       pickVoice(b.getAttribute('data-mcg'));
     });
     fillVoices();
-    S.canvas.addEventListener('click', function (e) { e.preventDefault(); onOrbTap(); });
+    S.canvas.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); onOrbTap(); });
     window.addEventListener('resize', resizeCanvas);
     return ov;
   }
@@ -589,6 +609,9 @@
         if (stage) stage.hidden = false;
       } catch (e) {}
     }
+    try {
+      if (window.HPX && HPX._upd && typeof HPX._upd.tryApply === 'function') setTimeout(function () { HPX._upd.tryApply(); }, 0);
+    } catch (e) {}
   }
 
   function speakLevel() {
