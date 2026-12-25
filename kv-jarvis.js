@@ -1,11 +1,11 @@
-/* QLDA Hợp Phát – phiên nói chuyện liên tục kiểu J.A.R.V.I.S. với Kiến Vàng.
-   Bấm mic: mở quả cầu giữa màn hình, nghe liên tục, ngừng 3 giây thì gửi câu.
-   Kiến Vàng nói xong thì tự nghe tiếp. Nói tạm biệt thì chào rồi vào màn hình nghỉ. */
+/* QLDA Hợp Phát – phiên nói chuyện liên tục kiểu J.A.R.V.I.S. với Kiến Vàng
+   hoặc linh vật AI cá nhân. Bấm mic: mở quả cầu giữa màn hình, nghe liên tục,
+   ngừng 3 giây thì gửi câu. Nói xong thì tự nghe tiếp. Nói tạm biệt thì chào
+   rồi vào màn hình nghỉ. */
 (function () {
   'use strict';
 
   var SILENCE_MS = 3000;
-  var COLORS = ['#00f5ff', '#8b5cf6', '#34d399', '#fbbf24', '#f43f5e'];
   var isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
 
@@ -27,10 +27,12 @@
     speakEnergy: 0.2,
     raf: 0,
     t0: 0,
+    lastTs: 0,
     analyser: null,
     micStream: null,
     audioCtx: null,
     freq: null,
+    time: null,
     replyWait: 0,
     speakWatch: 0,
     thinkAt: 0,
@@ -40,13 +42,33 @@
     canvas: null,
     ctx: null,
     dpr: 1,
-    cssSize: 240
+    cssSize: 250,
+    nodes: null,
+    vis: {
+      energy: 0.16,
+      breath: 0.22,
+      hueShift: 0,
+      rotX: 0.38,
+      rotY: 0,
+      ringSpeed: 0.42
+    }
   };
 
   function $(id) { return document.getElementById(id); }
   function host() { return window.__KVJarvisHost || null; }
   function hp() { return window.HPVoice || null; }
   function now() { return Date.now(); }
+
+  function agentInfo() {
+    try {
+      var H = host();
+      if (H && typeof H.agentInfo === 'function') {
+        var info = H.agentInfo();
+        if (info && info.name) return info;
+      }
+    } catch (e) {}
+    return { pid: 'kien', name: 'Kiến Vàng', label: 'Kiến Vàng', img: 'icons/b07.webp', role: 'Trợ lý' };
+  }
 
   function injectCss() {
     if ($('kv-jarvis-css')) return;
@@ -55,12 +77,15 @@
     css.textContent = [
       '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;',
       'padding:max(18px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));',
-      'background:rgba(4,14,18,.94);color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent;pointer-events:auto;touch-action:manipulation}',
+      'background:radial-gradient(120% 80% at 50% 18%,rgba(8,28,42,.92),rgba(3,8,14,.96) 58%,rgba(2,6,10,.98));color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent;pointer-events:auto;touch-action:manipulation}',
       '#kv-jarvis-overlay[hidden]{display:none!important}',
-      '#kv-jarvis-overlay:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 42%,rgba(0,245,255,.16),transparent 42%),radial-gradient(circle at 50% 58%,rgba(139,92,246,.12),transparent 48%)}',
-      '#kv-jarvis-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:14px;width:min(560px,100%)}',
-      '#kv-jarvis-orbwrap{position:relative;width:240px;height:240px;display:grid;place-items:center}',
-      '#kv-jarvis-canvas{width:240px;height:240px;display:block;cursor:pointer;border-radius:50%;background:transparent}',
+      '#kv-jarvis-overlay:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 38%,rgba(0,245,255,.18),transparent 40%),radial-gradient(circle at 50% 62%,rgba(139,92,246,.14),transparent 50%),radial-gradient(circle at 50% 50%,rgba(251,191,36,.06),transparent 62%)}',
+      '#kv-jarvis-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:12px;width:min(560px,100%)}',
+      '#kv-jarvis-who{display:flex;align-items:center;justify-content:center;gap:10px;max-width:100%;padding:6px 12px 6px 6px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(0,245,255,.28);box-shadow:0 0 24px rgba(0,245,255,.12)}',
+      '#kv-jarvis-mascot{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,245,255,.45))}',
+      '#kv-jarvis-name{font:700 14.5px Inter,system-ui,sans-serif;color:#e8fbff;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,78vw)}',
+      '#kv-jarvis-orbwrap{position:relative;width:250px;height:250px;display:grid;place-items:center}',
+      '#kv-jarvis-canvas{width:250px;height:250px;display:block;cursor:pointer;border-radius:50%;background:transparent}',
       '#kv-jarvis-ring{position:absolute;inset:-10px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s}',
       '#kv-jarvis-ring.on{opacity:1}',
       '#kv-jarvis-ring svg{width:100%;height:100%;transform:rotate(-90deg)}',
@@ -79,8 +104,8 @@
       '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:4px}',
       '#kv-jarvis-actions button{min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 14px Inter,system-ui,sans-serif}',
       '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
-      '@media(max-width:480px){#kv-jarvis-voices button{padding:0 9px;font-size:12.5px}}',
-      '@media(min-width:768px){#kv-jarvis-orbwrap,#kv-jarvis-canvas{width:280px;height:280px}}'
+      '@media(max-width:480px){#kv-jarvis-voices button{padding:0 9px;font-size:12.5px}#kv-jarvis-mascot{width:36px;height:36px}#kv-jarvis-name{font-size:13.5px}}',
+      '@media(min-width:768px){#kv-jarvis-orbwrap,#kv-jarvis-canvas{width:300px;height:300px}#kv-jarvis-mascot{width:48px;height:48px}}'
     ].join('');
     document.head.appendChild(css);
   }
@@ -96,21 +121,22 @@
     ov.setAttribute('aria-modal', 'true');
     ov.setAttribute('aria-label', 'Phiên nói chuyện với Kiến Vàng');
     ov.innerHTML = '<div id="kv-jarvis-stage">' +
+      '<div id="kv-jarvis-who"><img id="kv-jarvis-mascot" src="icons/b07.webp" alt=""><span id="kv-jarvis-name">Kiến Vàng</span></div>' +
       '<div id="kv-jarvis-orbwrap">' +
       '<div id="kv-jarvis-ring" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="56"></circle><circle class="fg" id="kv-jarvis-ringfg" cx="60" cy="60" r="56" stroke-dasharray="351.86" stroke-dashoffset="351.86"></circle></svg></div>' +
-      '<canvas id="kv-jarvis-canvas" width="240" height="240" aria-label="Quả cầu Kiến Vàng"></canvas>' +
+      '<canvas id="kv-jarvis-canvas" width="250" height="250" aria-label="Quả cầu hologram"></canvas>' +
       '<div id="kv-jarvis-count"></div></div>' +
       '<p id="kv-jarvis-status">🎙️ Đang nghe… (ngừng 3 giây để gửi)</p>' +
       '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
       '<p id="kv-jarvis-caption" aria-live="polite">Anh nói đi, em đang nghe.</p>' +
-      '<div id="kv-jarvis-voices" role="group" aria-label="Giọng Kiến Vàng"></div>' +
+      '<div id="kv-jarvis-voices" role="group" aria-label="Giọng nói"></div>' +
       '<div id="kv-jarvis-actions">' +
       '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
       '<button type="button" id="kv-jarvis-end">⏹ Kết thúc phiên nói chuyện</button>' +
       '</div></div>';
     document.body.appendChild(ov);
     S.canvas = $('kv-jarvis-canvas');
-    S.ctx = S.canvas.getContext('2d');
+    S.ctx = S.canvas.getContext('2d', { alpha: true });
     function overlayControl(el) {
       return !!(el && el.closest && el.closest('button, a, input, textarea, select, canvas, [data-mcg]'));
     }
@@ -148,12 +174,17 @@
   function resizeCanvas() {
     if (!S.canvas) return;
     var desk = window.innerWidth >= 768;
-    S.cssSize = desk ? 280 : 240;
+    S.cssSize = desk ? 300 : 250;
     S.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     S.canvas.style.width = S.cssSize + 'px';
     S.canvas.style.height = S.cssSize + 'px';
     S.canvas.width = Math.round(S.cssSize * S.dpr);
     S.canvas.height = Math.round(S.cssSize * S.dpr);
+    var wrap = $('kv-jarvis-orbwrap');
+    if (wrap) {
+      wrap.style.width = S.cssSize + 'px';
+      wrap.style.height = S.cssSize + 'px';
+    }
   }
 
   function setStatus(text) {
@@ -169,15 +200,30 @@
     var el = $('kv-jarvis-tap');
     if (el) el.classList.toggle('on', !!on);
   }
+  function syncAgentBadge() {
+    var info = agentInfo();
+    var name = $('kv-jarvis-name');
+    var img = $('kv-jarvis-mascot');
+    var ov = $('kv-jarvis-overlay');
+    if (name) name.textContent = info.label || info.name;
+    if (img) {
+      img.src = info.img || 'icons/b07.webp';
+      img.alt = info.name || '';
+    }
+    if (ov) ov.setAttribute('aria-label', 'Phiên nói chuyện với ' + (info.name || 'Kiến Vàng'));
+    var canvas = $('kv-jarvis-canvas');
+    if (canvas) canvas.setAttribute('aria-label', 'Quả cầu ' + (info.name || 'Kiến Vàng'));
+  }
   function setPhase(phase) {
     S.phase = phase;
     if (!S.history.length || S.history[S.history.length - 1] !== phase) S.history.push(phase);
     if (phase === 'thinking') S.thinkAt = now();
     var ov = $('kv-jarvis-overlay');
     if (ov) ov.setAttribute('data-phase', phase);
+    var nm = agentInfo().name || 'Kiến Vàng';
     if (phase === 'listening') setStatus('🎙️ Đang nghe… (ngừng 3 giây để gửi)');
-    else if (phase === 'thinking') setStatus('✨ Kiến Vàng đang suy nghĩ…');
-    else if (phase === 'speaking') setStatus('🔊 Kiến Vàng đang trả lời… (chạm quả cầu để ngắt lời)');
+    else if (phase === 'thinking') setStatus('✨ ' + nm + ' đang suy nghĩ…');
+    else if (phase === 'speaking') setStatus('🔊 ' + nm + ' đang trả lời… (chạm quả cầu để ngắt lời)');
     else if (phase === 'paused') setStatus('🎙️ Chạm quả cầu để nói tiếp');
   }
   function voiceList() {
@@ -307,6 +353,7 @@
     S.micStream = null;
     S.analyser = null;
     S.freq = null;
+    S.time = null;
     try { if (S.audioCtx && S.audioCtx.state !== 'closed') S.audioCtx.close(); } catch (e) {}
     S.audioCtx = null;
   }
@@ -333,6 +380,7 @@
         S.audioCtx = ctx;
         S.analyser = an;
         S.freq = new Uint8Array(an.frequencyBinCount);
+        S.time = new Uint8Array(an.fftSize);
       } catch (e) {
         var tracks = stream.getTracks();
         for (var j = 0; j < tracks.length; j++) try { tracks[j].stop(); } catch (e2) {}
@@ -341,12 +389,26 @@
   }
 
   function analyserLevel() {
-    if (!S.analyser || !S.freq) return 0;
+    if (!S.analyser) return 0;
     try {
-      S.analyser.getByteFrequencyData(S.freq);
-      var sum = 0;
-      for (var i = 0; i < S.freq.length; i++) sum += S.freq[i];
-      return Math.min(1, (sum / S.freq.length) / 90);
+      var rms = 0;
+      if (S.time) {
+        S.analyser.getByteTimeDomainData(S.time);
+        var acc = 0;
+        for (var i = 0; i < S.time.length; i++) {
+          var v = (S.time[i] - 128) / 128;
+          acc += v * v;
+        }
+        rms = Math.sqrt(acc / S.time.length);
+      }
+      var spec = 0;
+      if (S.freq) {
+        S.analyser.getByteFrequencyData(S.freq);
+        var sum = 0;
+        for (var k = 0; k < S.freq.length; k++) sum += S.freq[k];
+        spec = (sum / S.freq.length) / 90;
+      }
+      return Math.min(1, Math.max(rms * 2.4, spec));
     } catch (e) { return 0; }
   }
 
@@ -368,7 +430,7 @@
     if (!Ctor) {
       setTap(true);
       setPhase('paused');
-      setCaption('Máy này chưa nhận giọng nói trên trình duyệt. Anh dùng ô chữ trên màn hình Kiến Vàng giúp em.');
+      setCaption('Máy này chưa nhận giọng nói trên trình duyệt. Anh dùng ô chữ trên màn hình trò chuyện giúp em.');
       return;
     }
     stopRec();
@@ -635,102 +697,232 @@
     return Math.max(S.listenEnergy, live);
   }
 
-  function draw() {
-    if (!S.active || !S.ctx || !S.canvas) return;
-    S.raf = requestAnimationFrame(draw);
-    var ctx = S.ctx;
-    var w = S.canvas.width;
-    var h = S.canvas.height;
-    var cx = w / 2;
-    var cy = h / 2;
-    var t = (now() - S.t0) / 1000;
-    var phase = S.phase;
-    var energy = 0.16;
-    if (phase === 'listening') energy = listenLevel();
-    else if (phase === 'thinking') energy = 0.42 + 0.12 * Math.sin(t * 3.2);
-    else if (phase === 'speaking') energy = speakLevel();
-    else energy = 0.14 + 0.04 * Math.sin(t * 1.6);
+  function spring(cur, target, k, dt) {
+    return cur + (target - cur) * (1 - Math.exp(-k * dt));
+  }
 
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+  function fibNodes() {
+    if (S.nodes) return S.nodes;
+    var N = 168;
+    var ga = Math.PI * (3 - Math.sqrt(5));
+    var out = [];
+    for (var i = 0; i < N; i++) {
+      var y = 1 - (i / (N - 1)) * 2;
+      var r = Math.sqrt(Math.max(0, 1 - y * y));
+      var th = ga * i;
+      out.push({ x: Math.cos(th) * r, y: y, z: Math.sin(th) * r, i: i });
+    }
+    S.nodes = out;
+    return out;
+  }
+
+  function rot3(p, rx, ry) {
+    var cy = Math.cos(ry), sy = Math.sin(ry);
+    var x1 = p.x * cy + p.z * sy;
+    var z1 = -p.x * sy + p.z * cy;
+    var cx = Math.cos(rx), sx = Math.sin(rx);
+    return { x: x1, y: p.y * cx - z1 * sx, z: p.y * sx + z1 * cx };
+  }
+
+  function project(p, R) {
+    var f = 2.55 / (2.55 - p.z);
+    return { x: p.x * R * f, y: p.y * R * f, s: f, z: p.z };
+  }
+
+  function hsla(h, s, l, a) {
+    return 'hsla(' + ((h % 360) + 360) % 360 + ',' + s + '%,' + l + '%,' + a + ')';
+  }
+
+  function phasePalette(phase, hue) {
+    if (phase === 'thinking') return { h1: 42 + hue, h2: 28 + hue, h3: 18 + hue, sat: 92 };
+    if (phase === 'speaking') return { h1: 48 + hue, h2: 186 + hue, h3: 312 + hue, sat: 90 };
+    if (phase === 'listening') return { h1: 188 + hue, h2: 214 + hue, h3: 268 + hue, sat: 94 };
+    return { h1: 190 + hue, h2: 250 + hue, h3: 42 + hue, sat: 80 };
+  }
+
+  function strokeClosed(ctx, pts) {
+    if (!pts.length) return;
+    var n = pts.length;
+    ctx.beginPath();
+    ctx.moveTo((pts[n - 1].x + pts[0].x) * 0.5, (pts[n - 1].y + pts[0].y) * 0.5);
+    for (var i = 0; i < n; i++) {
+      var p = pts[i];
+      var q = pts[(i + 1) % n];
+      ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) * 0.5, (p.y + q.y) * 0.5);
+    }
+    ctx.closePath();
+  }
+
+  function plasmaPts(count, radius, t, energy, seed, cadence) {
+    var pts = [];
+    for (var i = 0; i < count; i++) {
+      var a = (i / count) * Math.PI * 2;
+      var w = Math.sin(a * 3 + t * (1.15 + seed * 0.22) + seed) * (0.045 + energy * 0.09);
+      w += Math.sin(a * 5 - t * (1.7 + seed * 0.18) + seed * 1.7) * (0.028 + energy * 0.06);
+      w += Math.sin(a * 8 + t * (2.4 + cadence) + seed) * (0.016 + energy * 0.05);
+      w += Math.sin(t * (3.1 + cadence * 2) + seed) * energy * 0.035;
+      var rr = radius * (1 + w);
+      pts.push({ x: Math.cos(a) * rr, y: Math.sin(a) * rr });
+    }
+    return pts;
+  }
+
+  function drawHudRing(ctx, radius, t, speed, dir, energy, pal, segs, ticks) {
+    var rot = t * speed * dir;
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.globalCompositeOperation = 'lighter';
-
-    var base = Math.min(w, h) * 0.22;
-    var pulse = base * (1 + energy * 0.38);
-
-    var glow = ctx.createRadialGradient(0, 0, pulse * 0.1, 0, 0, pulse * 2.15);
-    glow.addColorStop(0, 'rgba(0,245,255,0.55)');
-    glow.addColorStop(0.35, 'rgba(139,92,246,0.28)');
-    glow.addColorStop(0.7, 'rgba(244,63,94,0.12)');
-    glow.addColorStop(1, 'rgba(4,14,18,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, pulse * 2.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    var plasma = ctx.createRadialGradient(-pulse * 0.22, -pulse * 0.28, pulse * 0.08, 0, 0, pulse);
-    plasma.addColorStop(0, 'rgba(255,255,255,0.95)');
-    plasma.addColorStop(0.18, 'rgba(0,245,255,0.9)');
-    plasma.addColorStop(0.42, 'rgba(139,92,246,0.78)');
-    plasma.addColorStop(0.68, 'rgba(52,211,153,0.55)');
-    plasma.addColorStop(0.86, 'rgba(251,191,36,0.42)');
-    plasma.addColorStop(1, 'rgba(244,63,94,0.18)');
-    ctx.fillStyle = plasma;
-    ctx.beginPath();
-    ctx.arc(0, 0, pulse, 0, Math.PI * 2);
-    ctx.fill();
-
-    var rings = phase === 'thinking' ? 5 : 4;
-    for (var r = 0; r < rings; r++) {
-      var rad = pulse * (1.18 + r * 0.16);
+    ctx.rotate(rot);
+    ctx.lineCap = 'round';
+    for (var s = 0; s < segs; s++) {
+      var a0 = (s / segs) * Math.PI * 2 + 0.08;
+      var a1 = a0 + (Math.PI * 2 / segs) * 0.62;
       ctx.beginPath();
-      var steps = 72;
-      for (var i = 0; i <= steps; i++) {
-        var a = (i / steps) * Math.PI * 2;
-        var wobble = Math.sin(a * (3 + r) + t * (phase === 'thinking' ? 4.4 : 2.1) + r) * (6 + energy * 16) * S.dpr;
-        var rr = rad + wobble;
-        var x = Math.cos(a + t * (0.25 + r * 0.08)) * rr;
-        var y = Math.sin(a + t * (0.25 + r * 0.08)) * rr;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      ctx.strokeStyle = COLORS[r % COLORS.length];
-      ctx.globalAlpha = 0.28 + energy * 0.45;
-      ctx.lineWidth = (1.4 + energy * 2.2) * S.dpr;
+      ctx.arc(0, 0, radius, a0, a1);
+      ctx.strokeStyle = hsla(s % 2 ? pal.h1 : pal.h2, pal.sat, 62, 0.28 + energy * 0.5);
+      ctx.lineWidth = 1.15 + energy * 0.7;
       ctx.stroke();
     }
-    ctx.globalAlpha = 1;
-
-    if (phase === 'thinking') {
-      for (var k = 0; k < 3; k++) {
+    if (ticks) {
+      for (var i = 0; i < ticks; i++) {
+        var ang = (i / ticks) * Math.PI * 2;
+        var inner = radius - (i % 6 === 0 ? 7 : 3.4);
         ctx.beginPath();
-        ctx.arc(0, 0, pulse * (0.55 + k * 0.18), t * (2.4 + k) , t * (2.4 + k) + 1.4);
-        ctx.strokeStyle = COLORS[(k + 1) % COLORS.length];
-        ctx.lineWidth = 3.2 * S.dpr;
+        ctx.moveTo(Math.cos(ang) * inner, Math.sin(ang) * inner);
+        ctx.lineTo(Math.cos(ang) * radius, Math.sin(ang) * radius);
+        ctx.strokeStyle = hsla(pal.h1, 80, 72, i % 6 === 0 ? 0.55 : 0.22);
+        ctx.lineWidth = i % 6 === 0 ? 1.2 : 0.7;
         ctx.stroke();
       }
     }
-
-    var sparks = 18;
-    for (var s = 0; s < sparks; s++) {
-      var ang = t * (0.7 + (s % 5) * 0.13) + s * 0.72;
-      var orbit = pulse * (1.35 + (s % 4) * 0.12) + Math.sin(t * 3 + s) * 8 * S.dpr * energy;
-      var sx = Math.cos(ang) * orbit;
-      var sy = Math.sin(ang * 1.03) * orbit;
+    var dots = 5;
+    for (var d = 0; d < dots; d++) {
+      var da = (d / dots) * Math.PI * 2 + t * 0.4;
       ctx.beginPath();
-      ctx.fillStyle = COLORS[s % COLORS.length];
-      ctx.globalAlpha = 0.45 + energy * 0.5;
-      ctx.arc(sx, sy, (1.4 + energy * 2.4) * S.dpr, 0, Math.PI * 2);
+      ctx.fillStyle = hsla(pal.h3, 95, 70, 0.7 + energy * 0.25);
+      ctx.arc(Math.cos(da) * radius, Math.sin(da) * radius, 1.7 + energy * 1.1, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.restore();
+  }
+
+  function draw() {
+    if (!S.active || !S.ctx || !S.canvas) return;
+    S.raf = requestAnimationFrame(draw);
+    var ts = (typeof performance !== 'undefined' && performance.now) ? performance.now() : now();
+    var dt = S.lastTs ? Math.min(0.05, Math.max(0.001, (ts - S.lastTs) / 1000)) : 0.016;
+    S.lastTs = ts;
+
+    var ctx = S.ctx;
+    var css = S.cssSize;
+    var t = (now() - S.t0) / 1000;
+    var phase = S.phase;
+    var raw = 0.16;
+    if (phase === 'listening') raw = listenLevel();
+    else if (phase === 'thinking') raw = 0.4 + 0.1 * Math.sin(t * 2.4);
+    else if (phase === 'speaking') {
+      var cadence = 0.55 + 0.45 * Math.abs(Math.sin(t * 7.4) * Math.sin(t * 3.1));
+      raw = Math.max(speakLevel(), 0.22 + cadence * 0.38);
+    } else raw = 0.14 + 0.04 * Math.sin(t * 1.4);
+
+    var vis = S.vis;
+    vis.energy = spring(vis.energy, raw, 7.2, dt);
+    vis.breath = spring(vis.breath, 0.18 + vis.energy * 0.55 + 0.08 * Math.sin(t * 1.35), 4.4, dt);
+    var hueTarget = phase === 'thinking' ? 18 : phase === 'speaking' ? 8 * Math.sin(t * 0.7) : phase === 'listening' ? -6 : 0;
+    vis.hueShift = spring(vis.hueShift, hueTarget, 3.2, dt);
+    vis.rotX = spring(vis.rotX, 0.34 + 0.08 * Math.sin(t * 0.37), 2.4, dt);
+    vis.rotY += (phase === 'thinking' ? 0.55 : 0.28 + vis.energy * 0.22) * dt;
+    vis.ringSpeed = spring(vis.ringSpeed, phase === 'thinking' ? 0.92 : phase === 'speaking' ? 0.62 : 0.4, 3.6, dt);
+
+    var energy = vis.energy;
+    var pal = phasePalette(phase, vis.hueShift);
+    var R = css * 0.205 * (1 + vis.breath * 0.18);
+
+    ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
+    ctx.clearRect(0, 0, css, css);
+    ctx.save();
+    ctx.translate(css / 2, css / 2);
+    ctx.globalCompositeOperation = 'lighter';
+
+    var auraR = R * (2.35 + vis.breath * 0.35);
+    var aura = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, auraR);
+    aura.addColorStop(0, hsla(pal.h1, pal.sat, 62, 0.34 + energy * 0.22));
+    aura.addColorStop(0.28, hsla(pal.h2, pal.sat, 52, 0.18 + energy * 0.12));
+    aura.addColorStop(0.58, hsla(pal.h3, 80, 48, 0.08 + energy * 0.08));
+    aura.addColorStop(1, 'rgba(4,10,16,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.fill();
+
+    var nodes = fibNodes();
+    var proj = [];
+    for (var i = 0; i < nodes.length; i++) {
+      var rp = rot3(nodes[i], vis.rotX, vis.rotY);
+      var pr = project(rp, R * 1.02);
+      pr.i = i;
+      proj.push(pr);
+    }
+    proj.sort(function (a, b) { return a.z - b.z; });
+
+    ctx.lineWidth = 0.7;
+    for (var c = 0; c < proj.length; c += 3) {
+      var aN = proj[c];
+      if (aN.z < -0.15) continue;
+      var bN = proj[(c + 7) % proj.length];
+      var dx = aN.x - bN.x, dy = aN.y - bN.y;
+      if (dx * dx + dy * dy > (R * 0.55) * (R * 0.55)) continue;
+      ctx.beginPath();
+      ctx.moveTo(aN.x, aN.y);
+      ctx.lineTo(bN.x, bN.y);
+      ctx.strokeStyle = hsla(pal.h1, 90, 70, 0.08 + energy * 0.16);
+      ctx.stroke();
+    }
+
+    for (var n = 0; n < proj.length; n++) {
+      var p = proj[n];
+      var depth = (p.z + 1) * 0.5;
+      var spark = energy > 0.55 && (n % 11 === 0) ? energy * 2.4 : 0;
+      var rad = (0.85 + depth * 1.55 + energy * 0.7 + spark) * p.s;
+      var alpha = 0.18 + depth * 0.62 + energy * 0.2;
+      ctx.beginPath();
+      ctx.fillStyle = hsla(n % 5 === 0 ? pal.h3 : pal.h1, 96, 68 + depth * 18, alpha);
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    var shells = phase === 'thinking' ? 4 : 3;
+    var samples = 112;
+    for (var sh = 0; sh < shells; sh++) {
+      var cadence = phase === 'speaking' ? 0.8 : 0.2;
+      var pts = plasmaPts(samples, R * (1.08 + sh * 0.11), t, energy, sh + 1, cadence);
+      strokeClosed(ctx, pts);
+      ctx.strokeStyle = hsla(sh % 2 ? pal.h2 : pal.h1, pal.sat, 64, 0.22 + energy * 0.38);
+      ctx.lineWidth = 1.15 + energy * 1.15;
+      ctx.stroke();
+    }
+
+    var ringTight = phase === 'thinking' ? 0.92 : 1;
+    drawHudRing(ctx, R * 1.42 * ringTight, t, vis.ringSpeed, 1, energy, pal, 7, 48);
+    drawHudRing(ctx, R * 1.62 * ringTight, t, vis.ringSpeed * 0.72, -1, energy, pal, 5, 36);
+    drawHudRing(ctx, R * 1.84 * ringTight, t, vis.ringSpeed * 0.48, 1, energy, pal, 9, 60);
+
+    var coreR = R * (0.42 + energy * 0.08);
+    var core = ctx.createRadialGradient(-coreR * 0.18, -coreR * 0.22, coreR * 0.04, 0, 0, coreR);
+    core.addColorStop(0, 'rgba(255,255,255,0.96)');
+    core.addColorStop(0.22, hsla(pal.h1, 100, 78, 0.92));
+    core.addColorStop(0.55, hsla(pal.h2, 90, 58, 0.7));
+    core.addColorStop(1, hsla(pal.h3, 80, 42, 0.08));
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.restore();
   }
 
   function startDraw() {
     stopDraw();
     S.t0 = now();
+    S.lastTs = 0;
     resizeCanvas();
     S.raf = requestAnimationFrame(draw);
   }
@@ -746,10 +938,13 @@
     S.interim = '';
     S.listenEnergy = 0.16;
     S.needTap = false;
+    S.vis.energy = 0.16;
+    S.vis.breath = 0.22;
     var ov = $('kv-jarvis-overlay');
     ov.hidden = false;
     muteUi();
     fillVoices();
+    syncAgentBadge();
     setCaption('Anh nói đi, em đang nghe.');
     setTap(false);
     setPhase('listening');
@@ -823,7 +1018,8 @@
     transcript: transcript,
     simulateResult: simulateResult,
     commit: commitUtterance,
-    syncVoices: syncVoices
+    syncVoices: syncVoices,
+    syncAgent: syncAgentBadge
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ensureDom(); bindVoice(); });
