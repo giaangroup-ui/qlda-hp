@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-25.5';</script>
+<script>window.__HP_APP_VER='2026-12-25.6';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
@@ -17,9 +17,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-25.5"></script>
-<script src="app-shim.js?v=2026-12-25.5"></script>
-<script src="hp-voice.js?v=2026-12-25.5"></script>
+<script src="firebase-config.js?v=2026-12-25.6"></script>
+<script src="app-shim.js?v=2026-12-25.6"></script>
+<script src="hp-voice.js?v=2026-12-25.6"></script>
+<script src="kv-jarvis.js?v=2026-12-25.6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1498,7 +1499,9 @@ function kvShowSleep(){const el=$('#hp-sleep-screen');if(!el)return;const line=$
  kvSleepClock();el.hidden=false;document.documentElement.classList.add('hp-sleeping');clearInterval(SLEEPCLK);SLEEPCLK=setInterval(kvSleepClock,1000);try{el.focus()}catch(_){}}
 function kvWakeSleep(){const el=$('#hp-sleep-screen');if(!el||el.hidden)return;el.hidden=true;document.documentElement.classList.remove('hp-sleeping');clearInterval(SLEEPCLK);SLEEPCLK=0;KVBYE=0}
 async function kvByeGo(v){if(KVBYE)return;KVBYE=1;kvPush('me',v);if($('#st-in'))$('#st-in').value='';
+ try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active())KV_VOICE_SESSION.beginClose()}catch(_){}
  const goodbye=kvGoodbyeText();ST2.lead=goodbye;kvPush('kv',goodbye);rStage();try{kvVoiceUi()}catch(_){}
+ try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()){const cap=document.getElementById('kv-jarvis-caption');if(cap)cap.textContent=goodbye}}catch(_){}
  const muted=kvVoiceOff();let speakP=null;
  if(!muted){kvUnlockVoice();try{if(window.HPVoice)speakP=HPVoice.speak(goodbye,{force:true});else if(TTS)speakP=speak([[goodbye,'rounded']])}catch(_){}}
  const t0=Date.now(),waitMs=muted?1200:6000;
@@ -1506,6 +1509,7 @@ async function kvByeGo(v){if(KVBYE)return;KVBYE=1;kvPush('me',v);if($('#st-in'))
  const left=1200-(Date.now()-t0);if(left>0)await new Promise(r=>setTimeout(r,left));
  try{if(dicOn&&DIC)await DIC.stop().catch(()=>{})}catch(_){}
  try{HPVoice?.stop()}catch(_){}try{TTS?.stop?.()}catch(_){}try{speechSynthesis?.cancel()}catch(_){}
+ try{if(window.KV_VOICE_SESSION)KV_VOICE_SESSION.finishClose()}catch(_){}
  stageClose();try{window.close()}catch(_){}
  kvShowSleep()}
 const KV_JOKES=['Kiến trúc sư hỏi kiến: sao bạn xây tổ đẹp vậy? Kiến đáp: tại em không bao giờ bị chủ đầu tư bắt sửa phương án lần thứ mười hai','Hôm qua em định vẽ một bản vẽ thật hoàn hảo, nhưng rồi em nhớ ra chủ đầu tư còn chưa duyệt màu sơn','Bản vẽ của em có ba trạng thái: đang vẽ, đang sửa, và sửa lần cuối thật sự cuối cùng','Em hỏi cái bàn vẽ: sao mày mệt vậy? Nó nói: tại cả đội dựa vào tao suốt','Kiến Vàng không sợ trễ hạn đâu, chỉ sợ anh Gia Ân nhìn vào bảng tiến độ thôi hihi','Tại sao kiến không bao giờ bị lạc? Vì tụi em luôn đi theo đường gân của bản vẽ','Người ta uống cà phê để tỉnh, kiến trúc sư uống cà phê để chờ bản in xong','Em định nghỉ trưa năm phút, rồi Revit hỏi em có muốn lưu không','Lớp hoàn thiện đẹp nhất của một công trình là nụ cười của chủ đầu tư lúc nghiệm thu','Em đếm cừu không ngủ được, em đếm tầng thì ngủ ngay vì tới tầng ba là em mỏi chân','Bí quyết làm hồ sơ nhanh: một tách cà phê, một bản nhạc vui, và Kiến Vàng nhắc việc','Kiến chở đồ nặng gấp năm mươi lần mình, còn em chở cả niềm tin của đội đó nha'];
@@ -1622,7 +1626,8 @@ function kvSendRemind(mode){const G=ST2.remind||[];if(!G.length)return;
  if(mode==='chung'){const txt='Kiến Vàng nhắc việc trễ hạn:\n\n'+G.map(g=>g.text).join('\n\n');if(!kvPostChung(txt)){toast('Chưa gửi được phòng chung. Anh chọn tên mình ở trang Đội trước.',false);return}
   ST2.remindSent='chung';ST2.lead=`Đã đăng tin nhắc việc lên phòng chung Hợp Phát cho ${G.map(g=>g.name).join(', ')}. Nội dung lấy từ việc trễ hạn thật trên app. App chưa tự đẩy thông báo điện thoại cho tin này.`;
   ST2.remind=null;kvPush('kv',ST2.lead);rStage();kvSpeakChat(ST2.lead)}}
-function stageClose(){$('#stage').hidden=true;if(dicOn&&DIC)DIC.stop().catch(()=>{});TTS?.stop?.();piStop();try{HPVoice?.stop()}catch(e){}}
+function stageClose(){try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&!KV_VOICE_SESSION.closing())KV_VOICE_SESSION.close()}catch(_){}
+ $('#stage').hidden=true;if(dicOn&&DIC)DIC.stop().catch(()=>{});TTS?.stop?.();piStop();try{HPVoice?.stop()}catch(e){}}
 function projOpts(sel){return `<option value="">Việc chung</option>`+projects().filter(p=>p.trangThai!=='Hoàn thành').map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.ten)}</option>`).join('')}
 function goiOpts(sel){return `<option value="">—</option>`+SV.map(([k,c,n])=>`<option value="${k}"${k===sel?' selected':''}>${n}</option>`).join('')}
 function rStage(){const b=$('#st-body');const L=ST2.list;
@@ -1630,8 +1635,8 @@ function rStage(){const b=$('#st-body');const L=ST2.list;
  if(ST2.phase==='ask'){const vu=ST2.mode==='vuon';const chips=vu?KV_CHIPS.filter(c=>c[1].startsWith('vuon:')):S.giao?[...KV_CHIPS,['Kể chuyện vui','Kể chuyện vui đi em']]:KV_CHAT_CHIPS;const C=(ST2.chat||[]).slice(0,-1).slice(-8);
  if(C.length)h=`<div class="kvc">${C.map(m=>`<p class="${m.who==='me'?'u':'k'}">${esc(m.t)}</p>`).join('')}</div>`+h;
  if(ST2.remind&&ST2.remind.length)h+=`<div class="kvrem" id="kv-remind">${ST2.remind.map((g,i)=>`<article><b>${esc(g.name)} · ${g.list.length} việc trễ</b><p>${esc(g.text)}</p><div class="kvrem-act"><button class="btn line sm" data-kvcopy="${i}" style="color:#fff;border-color:rgba(230,245,200,.45)">Sao chép tin này</button></div></article>`).join('')}<p class="note">Kiến Vàng chưa gửi tin nào. App chưa tự đẩy thông báo điện thoại cho tin nhắc việc. Anh chọn gửi vào hộp thư, đăng phòng chung, hoặc sao chép.</p><div class="st-act"><button class="btn neon" data-kvsend="inbox">Gửi vào hộp thư từng người</button><button class="btn line" data-kvsend="chung" style="color:#fff;border-color:rgba(230,245,200,.45)">Đăng phòng chung</button><button class="btn line" data-kvsend="copy" style="color:#fff;border-color:rgba(230,245,200,.45)">Sao chép tất cả</button></div></div>`;
- h+=`<div class="say">${DIC?`<button class="mic${dicOn?' on':''}" id="st-mic" aria-label="${dicOn?'Dừng nghe':'Nói với Kiến Vàng'}"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<textarea id="st-in" placeholder="${vu?'Chủ đề cho cả vườn bàn':S.giao?'Nói chuyện hoặc giao việc, ví dụ: hôm nay có việc gì? Giao Thi Thi hoàn thiện hồ sơ PCCC trước thứ sáu':'Nói chuyện với Kiến Vàng, ví dụ: hôm nay em có việc gì? Kể chuyện vui đi'}"></textarea></div>
- <p class="st-hint">${DIC?'Bấm nút mic rồi nói tự nhiên, nói xong ngừng một chút là em tự gửi. Bấm lần nữa để dừng.':'Trên iPhone, anh chạm vào ô chữ rồi bấm biểu tượng mic trên bàn phím để nói.'}</p>
+ h+=`<div class="say">${(DIC||window.SpeechRecognition||window.webkitSpeechRecognition)?`<button class="mic${dicOn||(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active())?' on':''}" id="st-mic" aria-label="${(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active())?'Đang trong phiên nói chuyện':'Nói với Kiến Vàng'}"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<textarea id="st-in" placeholder="${vu?'Chủ đề cho cả vườn bàn':S.giao?'Nói chuyện hoặc giao việc, ví dụ: hôm nay có việc gì? Giao Thi Thi hoàn thiện hồ sơ PCCC trước thứ sáu':'Nói chuyện với Kiến Vàng, ví dụ: hôm nay em có việc gì? Kể chuyện vui đi'}"></textarea></div>
+ <p class="st-hint">${(DIC||window.SpeechRecognition||window.webkitSpeechRecognition)?'Bấm nút mic để vào phiên nói chuyện. Anh nói xong, ngừng 3 giây là em trả lời. Nói tạm biệt để kết thúc.':'Trên iPhone, anh chạm vào ô chữ rồi bấm biểu tượng mic trên bàn phím để nói.'}</p>
  <div class="kvchips">${chips.map(c=>`<button data-kv="${esc(c[1])}">${esc(c[0])}</button>`).join('')}</div>
  ${vu&&GV.lines.length?`<div class="kvchips"><button data-kvv="replay">Nghe lại cuộc bàn</button><button data-kvv="stop">Dừng đọc</button></div>`:''}
  <div class="st-act"><button class="btn neon" id="st-go">${vu?'Cả vườn bàn ngay':'Gửi cho Kiến Vàng'}</button>${vu||!S.giao?'':'<button class="btn line" id="st-manual" style="color:#fff;border-color:rgba(230,245,200,.45)">Giao thủ công</button>'}</div>`}
@@ -2294,9 +2299,10 @@ function kvTools(){return [
  {name:'hop_vuon_hoa',description:'Mở Vườn hoa AI để các linh vật đại diện từng thành viên bàn bạc về một chủ đề, rồi Kiến Vàng chốt việc.',inputSchema:{type:'object',properties:{chuDe:{type:'string'}},required:['chuDe']},
   execute:a=>{ST2.vuon=str(a.chuDe);return {se_mo_vuon:true}}}]}
 async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v)return;if(dicOn&&DIC){await DIC.stop().catch(()=>{})}
+ try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&!kvIsFarewell(v)){const cap=document.getElementById('kv-jarvis-caption');if(cap)cap.textContent=v}}catch(_){}
  if(kvIsFarewell(v)){await kvByeGo(v);return}
  if(S.giao&&(ST2.mode==='vuon'||v.startsWith('vuon:'))){const t=v.replace(/^vuon:/,'');stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60);return}
- if(kvWantsRemind(v)){kvStartRemind(v);return}
+ if(kvWantsRemind(v)){kvStartRemind(v);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}return}
  ST2.pending=[];ST2.acts=[];ST2.nav=null;ST2.vuon='';ST2.remind=null;let lead='';kvPush('me',v);if($('#st-in'))$('#st-in').value='';
  if(S.ai){ST2.lead='Kiến Vàng đang suy nghĩ…';ST2.thinking=1;rStage();const out=()=>$('#st-lead');
   try{const view=VIEWS.find(x=>!$('#v-'+x).hidden)||'dieu-hanh';
@@ -2306,8 +2312,8 @@ async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v
  lead=kvPlain(lead);const leadShow=lead.replace(/ phần trăm/g,'%');
  if(ST2.vuon){const t=ST2.vuon;stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60);return}
  if(ST2.nav){const n=ST2.nav;speak([[lead||'Kiến Vàng mở trang ngay.','rounded']]);stageClose();location.hash='#'+n.trang;if(n.duAn&&S.pj.has(n.duAn))setTimeout(()=>openSheet(n.duAn),80);return}
- if(ST2.pending.length){ST2.list=ST2.pending.map(tmFill);ST2.phase='review';ST2.lead=lead||(ST2.list.length>1?`Cả đội nghiêm. Kiến Vàng gọi tập hợp: ${[...new Set(ST2.list.map(t=>CR[crOf(t.nguoi)][0]+' '+firstName(t.nguoi)))].join(', ')}. Nhận nhiệm vụ. `:`${firstName(ST2.list[0].nguoi)||'Bạn'} nhận việc này giúp anh.`);rStage();speak([[ST2.lead,'rounded'],...ST2.list.slice(0,6).map(t=>[`${firstName(t.nguoi)} nhận việc: ${t.noiDung}`,voiceOf(t.nguoi)])]);return}
- ST2.lead=leadShow+(ST2.acts.length?'\n\n'+ST2.acts.map(a=>'✓ '+a).join('\n'):'');kvPush('kv',ST2.lead);if(ST2.acts.length)renderPeople();$('#st-in')&&($('#st-in').value='');rStage();kvSpeakChat(lead)}
+ if(ST2.pending.length){ST2.list=ST2.pending.map(tmFill);ST2.phase='review';ST2.lead=lead||(ST2.list.length>1?`Cả đội nghiêm. Kiến Vàng gọi tập hợp: ${[...new Set(ST2.list.map(t=>CR[crOf(t.nguoi)][0]+' '+firstName(t.nguoi)))].join(', ')}. Nhận nhiệm vụ. `:`${firstName(ST2.list[0].nguoi)||'Bạn'} nhận việc này giúp anh.`);rStage();speak([[ST2.lead,'rounded'],...ST2.list.slice(0,6).map(t=>[`${firstName(t.nguoi)} nhận việc: ${t.noiDung}`,voiceOf(t.nguoi)])]);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}return}
+ ST2.lead=leadShow+(ST2.acts.length?'\n\n'+ST2.acts.map(a=>'✓ '+a).join('\n'):'');kvPush('kv',ST2.lead);if(ST2.acts.length)renderPeople();$('#st-in')&&($('#st-in').value='');rStage();kvSpeakChat(lead);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
@@ -2366,7 +2372,7 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  else if(id==='st-go'){kvUnlockVoice();agentGo()}else if(id==='st-give')stageGive();
  else if(id==='st-again'||id==='st-more'){ST2.phase='ask';ST2.list=[];ST2.lead='Anh cần giao gì tiếp ạ?';rStage();setTimeout(()=>$('#st-in')?.focus(),50)}
  else if(id==='st-manual'||id==='st-addone'){ST2.list.push(tmFill({nguoi:(people().find(u=>u.id!=='gia-an'&&u.id!==myPid())||people()[0]||{}).id||'',noiDung:'',duAn:'',goi:'',han:ST2.day||'',uuTien:'thuong'}));ST2.phase='review';if(id==='st-manual')ST2.lead='Anh chọn người nhận và ghi việc cần giao nhé.';rStage()}
- else if(id==='st-mic'){kvUnlockVoice();if(!DIC)return;if(dicOn){DIC.stop().catch(()=>{})}else{S.dicT='st-in';DIC_AUTO=1;DIC.start().catch(e=>{dicOn=false;if(e&&e.code==='not_granted'){DIC=null}rStage()})}}
+ else if(id==='st-mic'){kvUnlockVoice();if(window.KV_VOICE_SESSION){KV_VOICE_SESSION.open();return}if(!DIC)return;if(dicOn){DIC.stop().catch(()=>{})}else{S.dicT='st-in';DIC_AUTO=1;DIC.start().catch(e=>{dicOn=false;if(e&&e.code==='not_granted'){DIC=null}rStage()})}}
  else if(id==='pp-x'){S.ppOpen=null;$('#pp').hidden=true;if(!S.open)$('#scrim').hidden=true}
 else if(id==='wz-go')wizRun();else if(id==='wz-make')wizMake();
 });
@@ -2414,7 +2420,7 @@ $('#q').addEventListener('input',e=>{S.q=e.target.value;rList()});
 $('#kho-q').addEventListener('input',e=>{S.kq=e.target.value;rKho()});
 $('#cm-file').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;const r=S.croom;const file=await upload(f,{room:r,duAn:r.startsWith('p-')?r.slice(2):'',toKho:!r.startsWith('r-')});if(file){const keep=S.croom;S.croom=r;sendMsg('',file);S.croom=keep}});
 $('#kho-file').addEventListener('change',async e=>{const fs=[...(e.target.files||[])];e.target.value='';for(const f of fs){await upload(f,{room:null,duAn:$('#kho-dp').value,toKho:true})}rKho()});
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(kvSleeping()){kvWakeSleep();return}if(!$('#dlg').hidden)$('#dlg').hidden=true;else if(!$('#stage').hidden)stageClose();else if(S.ppOpen){S.ppOpen=null;$('#pp').hidden=true;$('#scrim').hidden=true}else if(!$('#wiz').hidden)$('#wiz').hidden=true;else if(S.open)closeSheet()}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(kvSleeping()){kvWakeSleep();return}if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()){KV_VOICE_SESSION.close();return}if(!$('#dlg').hidden)$('#dlg').hidden=true;else if(!$('#stage').hidden)stageClose();else if(S.ppOpen){S.ppOpen=null;$('#pp').hidden=true;$('#scrim').hidden=true}else if(!$('#wiz').hidden)$('#wiz').hidden=true;else if(S.open)closeSheet()}});
 $('#hp-sleep-screen')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();kvWakeSleep()});
 addEventListener('resize',()=>{if(S.open)$('#scrim').hidden=innerWidth<960});
 const VIEWS=['dieu-hanh','du-an','tien-do','lich','nhan-su','chat','vuon','tro-ly'];
@@ -2454,6 +2460,7 @@ use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=d
 use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
+window.__KVJarvisHost={send:async function(text){const el=$('#st-in');if(el)el.value=String(text||'');await agentGo()},isFarewell:kvIsFarewell,closeStage:stageClose};
 window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
@@ -2462,6 +2469,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-25.5"></script>
+<script src="hp-extra.js?v=2026-12-25.6"></script>
 </body>
 </html>
