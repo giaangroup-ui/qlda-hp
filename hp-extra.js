@@ -296,6 +296,13 @@
   }
   function isBusy() {
     try {
+      if (window.KV_VOICE_SESSION && typeof window.KV_VOICE_SESSION.active === 'function' && window.KV_VOICE_SESSION.active()) return true;
+      var st = document.getElementById('stage');
+      if (st && !st.hidden) return true;
+      var ov = document.getElementById('kv-jarvis-overlay');
+      if (ov && !ov.hidden) return true;
+      if (window.HPVoice && typeof window.HPVoice.isSpeaking === 'function' && window.HPVoice.isSpeaking()) return true;
+      if (window.HPVoice && typeof window.HPVoice.speaking === 'function' && window.HPVoice.speaking()) return true;
       var a = document.activeElement;
       if (a && a.isContentEditable && String(a.textContent || '').trim()) return true;
       var els = document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=number], input[type=url], input[type=password]');
@@ -370,6 +377,15 @@
     addEventListener('focus', function () { if (PEND) tryApply(); else checkVersion(false); });
     addEventListener('pageshow', function (ev) { if (ev && ev.persisted) checkVersion(false); else if (PEND) tryApply(); });
     document.addEventListener('focusout', function () { if (PEND) setTimeout(tryApply, 0); });
+    document.addEventListener('hp-voice', function (ev) {
+      var d = ev && ev.detail || {};
+      if (PEND && (d.state === 'end' || d.state === 'stop')) setTimeout(tryApply, 0);
+    });
+    document.addEventListener('click', function (ev) {
+      var t = ev && ev.target;
+      if (!PEND || !t || !t.closest) return;
+      if (t.closest('#st-x') || t.closest('#st-close2') || t.closest('#kv-jarvis-end') || t.closest('#hp-sleep-wake') || t.closest('#hp-sleep-screen')) setTimeout(tryApply, 40);
+    }, true);
     setInterval(function () { checkVersion(false); }, 5 * 60 * 1000);
     if (!('serviceWorker' in navigator)) return;
     var hadCtl = !!navigator.serviceWorker.controller;
@@ -1358,6 +1374,6 @@
     ccRemindStart();
   }
 
-  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, builtinAi: BUILTIN_AI, builtinTest: builtinTest, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } } };
+  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, builtinAi: BUILTIN_AI, builtinTest: builtinTest, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } }, _upd: { isBusy: isBusy, wantUpdate: wantUpdate, tryApply: tryApply, pending: function () { return PEND; }, reloading: function () { return RELOADING; } } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { boot(); swWatch(); }); else { boot(); swWatch(); }
 })();

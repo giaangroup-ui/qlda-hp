@@ -1036,6 +1036,7 @@
     unlock: unlock,
     clipIf: clipIf,
     speaking: function () { return speaking; },
+    isSpeaking: function () { return speaking; },
     energy: energy,
     halted: function () { return halted; },
     runId: function () { return speechRunId; },
