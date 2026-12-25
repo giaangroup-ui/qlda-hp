@@ -33,6 +33,9 @@
     freq: null,
     replyWait: 0,
     speakWatch: 0,
+    thinkAt: 0,
+    speakUiTimer: 0,
+    history: [],
     lastVoiceAt: 0,
     canvas: null,
     ctx: null,
@@ -136,6 +139,8 @@
   }
   function setPhase(phase) {
     S.phase = phase;
+    if (!S.history.length || S.history[S.history.length - 1] !== phase) S.history.push(phase);
+    if (phase === 'thinking') S.thinkAt = now();
     var ov = $('kv-jarvis-overlay');
     if (ov) ov.setAttribute('data-phase', phase);
     if (phase === 'listening') setStatus('🎙️ Đang nghe… (ngừng 3 giây để gửi)');
@@ -387,7 +392,12 @@
       try { talking = !!(hp() && hp().speaking && hp().speaking()); } catch (e) {}
       if (talking) {
         saw = true;
-        setPhase('speaking');
+        var wait = 0;
+        if (S.phase === 'thinking' && S.thinkAt) wait = Math.max(0, 480 - (now() - S.thinkAt));
+        if (wait) {
+          clearTimeout(S.speakUiTimer);
+          S.speakUiTimer = setTimeout(showSpeaking, wait);
+        } else showSpeaking();
         S.speakWatch = setTimeout(tick, 120);
         return;
       }
@@ -508,6 +518,7 @@
     S.active = false;
     S.closing = false;
     S.phase = 'idle';
+    clearTimeout(S.speakUiTimer);
     haltAll();
     hideOverlay();
     setTap(false);
@@ -646,6 +657,7 @@
     try { hp() && hp().stop && hp().stop(); } catch (e) {}
     S.active = true;
     S.closing = false;
+    S.history = [];
     S.finals = '';
     S.interim = '';
     S.listenEnergy = 0.16;
@@ -672,12 +684,20 @@
     closeSession(true);
   }
 
+  function showSpeaking() {
+    if (!S.active) return;
+    setPhase('speaking');
+  }
+
   function onVoice(ev) {
     if (!S.active || !ev) return;
     if (ev.state === 'start' || ev.state === 'chunk') {
       if (ev.text) setCaption(String(ev.text));
-      if (!S.closing) setPhase('speaking');
-      else setPhase('speaking');
+      var wait = 0;
+      if (S.phase === 'thinking' && S.thinkAt) wait = Math.max(0, 480 - (now() - S.thinkAt));
+      clearTimeout(S.speakUiTimer);
+      if (wait) S.speakUiTimer = setTimeout(showSpeaking, wait);
+      else showSpeaking();
     }
   }
 
@@ -713,6 +733,7 @@
     active: function () { return S.active; },
     closing: function () { return S.closing; },
     phase: function () { return S.phase; },
+    history: function () { return S.history.slice(); },
     transcript: transcript,
     simulateResult: simulateResult,
     commit: commitUtterance
