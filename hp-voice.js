@@ -310,8 +310,44 @@
     return audio;
   }
 
+  function jarvisHoldsMic() {
+    try {
+      var J = window.KV_VOICE_SESSION;
+      if (!J) return false;
+      if (typeof J.holdsMic === 'function') return !!J.holdsMic();
+      return !!(J.active && J.active());
+    } catch (e) { return false; }
+  }
+
   function setPlaybackSession() {
-    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+    try {
+      if (!navigator.audioSession) return;
+      // iPhone: playback-only session làm SpeechRecognition câm dù mic cam vẫn sáng.
+      if (jarvisHoldsMic() && !speaking) {
+        try { navigator.audioSession.type = 'play-and-record'; } catch (e2) {
+          try { navigator.audioSession.type = 'auto'; } catch (e3) {}
+        }
+        return;
+      }
+      if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
+    } catch (e) {}
+  }
+
+  function listenMic() {
+    unlocked = true;
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
+    } catch (e) {}
+    try {
+      var ctx = ensureCtx();
+      if (ctx && ctx.state !== 'running') {
+        try { ctx.resume(); } catch (e2) {}
+      }
+    } catch (e) {}
+    try {
+      var a = ensureAudioEl();
+      a._hpUnlocked = true;
+    } catch (e) {}
   }
 
   function silentSrc(a) {
@@ -351,7 +387,9 @@
     } catch (e) {}
     try {
       var a = ensureAudioEl();
-      if (!speaking && !a._hpUnlocked) {
+      if (jarvisHoldsMic()) {
+        a._hpUnlocked = true;
+      } else if (!speaking && !a._hpUnlocked) {
         a.src = SILENT_WAV;
         var p = a.play();
         if (p && p.then) p.then(function () {
@@ -1040,6 +1078,7 @@
     speakLines: speakLines,
     stop: stop,
     unlock: unlock,
+    listenMic: listenMic,
     clipIf: clipIf,
     speaking: function () { return speaking; },
     isSpeaking: function () { return speaking; },
