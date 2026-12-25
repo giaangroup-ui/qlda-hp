@@ -91,17 +91,26 @@
     var css = document.createElement('style');
     css.id = 'kv-jarvis-css';
     css.textContent = [
-      '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;',
-      'padding:max(18px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));',
+      '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:grid;overflow:hidden;',
+      'padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));',
       'background:radial-gradient(120% 80% at 50% 18%,#081c2a 0%,#03080e 58%,#02060a 100%);color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent;pointer-events:auto;touch-action:manipulation}',
       '#kv-jarvis-overlay[hidden]{display:none!important}',
-      '#kv-jarvis-overlay:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 38%,rgba(0,245,255,.18),transparent 40%),radial-gradient(circle at 50% 62%,rgba(139,92,246,.14),transparent 50%),radial-gradient(circle at 50% 50%,rgba(251,191,36,.06),transparent 62%)}',
-      '#kv-jarvis-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:12px;width:min(560px,100%)}',
-      '#kv-jarvis-who{display:flex;align-items:center;justify-content:center;gap:10px;max-width:100%;padding:6px 12px 6px 6px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(0,245,255,.28);box-shadow:0 0 24px rgba(0,245,255,.12)}',
-      '#kv-jarvis-mascot{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,245,255,.45))}',
-      '#kv-jarvis-name{font:700 14.5px Inter,system-ui,sans-serif;color:#e8fbff;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,78vw)}',
-      '#kv-jarvis-orbwrap{position:relative;width:250px;height:250px;display:grid;place-items:center;background:transparent;border:0;box-shadow:none;overflow:visible}',
-      '#kv-jarvis-canvas{width:250px;height:250px;display:block;cursor:pointer;border:0;border-radius:0;outline:none;box-shadow:none;background:transparent!important;background-color:transparent!important;-webkit-tap-highlight-color:transparent}',
+      '#kv-jarvis-overlay:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 58% 36%,rgba(0,245,255,.16),transparent 38%),radial-gradient(circle at 62% 62%,rgba(139,92,246,.12),transparent 48%),radial-gradient(circle at 50% 50%,rgba(251,191,36,.05),transparent 62%)}',
+      '#kv-jarvis-stage{position:relative;z-index:1;display:grid;width:100%;height:100%;min-height:0;gap:10px}',
+      '#kv-jarvis-who{display:flex;align-items:center;justify-content:flex-start;gap:10px;max-width:100%;padding:6px 14px 6px 6px;border-radius:999px;background:rgba(8,22,32,.55);border:1px solid rgba(0,245,255,.28);box-shadow:0 8px 28px rgba(0,0,0,.28),0 0 24px rgba(0,245,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+      '#kv-jarvis-mascot{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,245,255,.45));flex:none}',
+      '#kv-jarvis-name{font:700 14.5px Inter,system-ui,sans-serif;color:#e8fbff;letter-spacing:.01em;white-space:normal;overflow:hidden;line-height:1.25;max-width:min(420px,78vw);text-align:left}',
+      '#kv-jarvis-chatwrap{min-height:0;display:flex;flex-direction:column;border-radius:18px;background:rgba(8,20,30,.38);border:1px solid rgba(180,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);overflow:hidden}',
+      '#kv-jarvis-chathead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px 0;color:#b8f6ff;font:700 12px Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase}',
+      '#kv-jarvis-chat-toggle{display:none;min-height:28px;padding:0 10px;border-radius:999px;border:1px solid rgba(0,245,255,.28);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 12px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-chat{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 12px 12px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth;-webkit-overflow-scrolling:touch;text-align:left}',
+      '#kv-jarvis-chat .jv-msg{max-width:92%;padding:8px 11px;border-radius:14px;font:500 13.5px/1.4 Inter,system-ui,sans-serif;white-space:pre-wrap;word-break:break-word}',
+      '#kv-jarvis-chat .jv-msg.me{align-self:flex-end;background:rgba(200,241,105,.16);border:1px solid rgba(200,241,105,.28);color:#f4ffe0}',
+      '#kv-jarvis-chat .jv-msg.kv{align-self:flex-start;background:rgba(0,245,255,.1);border:1px solid rgba(0,245,255,.22);color:#e8fbff}',
+      '#kv-jarvis-chat .jv-msg.live{opacity:.82;font-style:italic}',
+      '#kv-jarvis-chat .jv-who{display:block;margin:0 0 3px;font:700 11px Inter,system-ui,sans-serif;opacity:.72}',
+      '#kv-jarvis-orbwrap{position:relative;display:grid;place-items:center;background:transparent;border:0;box-shadow:none;overflow:visible;justify-self:center;align-self:center}',
+      '#kv-jarvis-canvas{display:block;cursor:pointer;border:0;border-radius:0;outline:none;box-shadow:none;background:transparent!important;background-color:transparent!important;-webkit-tap-highlight-color:transparent}',
       '#kv-jarvis-ring{position:absolute;inset:-10px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s}',
       '#kv-jarvis-ring.on{opacity:1}',
       '#kv-jarvis-ring svg{width:100%;height:100%;transform:rotate(-90deg)}',
@@ -110,18 +119,53 @@
       '#kv-jarvis-ring .fg{stroke:#00f5ff;filter:drop-shadow(0 0 6px #00f5ff)}',
       '#kv-jarvis-count{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:600 12px Inter,system-ui,sans-serif;color:#b8f6ff;letter-spacing:.04em;opacity:0}',
       '#kv-jarvis-count.on{opacity:1}',
-      '#kv-jarvis-status{margin:8px 0 0;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(0,245,255,.28);font:600 13.5px Inter,system-ui,sans-serif;color:#d7fbff;max-width:100%}',
-      '#kv-jarvis-caption{min-height:56px;width:100%;margin:0;padding:12px 14px;border-radius:16px;background:rgba(8,24,28,.72);border:1px solid rgba(139,92,246,.28);color:#f4fbff;font:500 16px/1.45 Inter,system-ui,sans-serif;white-space:pre-wrap}',
-      '#kv-jarvis-tap{display:none;margin:0;color:#fbbf24;font:600 14px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-dock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;padding:10px 12px;border-radius:20px;background:rgba(6,16,24,.62);border:1px solid rgba(0,245,255,.18);box-shadow:0 -8px 30px rgba(0,0,0,.28);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}',
+      '#kv-jarvis-status{margin:0;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(0,245,255,.28);font:600 13px Inter,system-ui,sans-serif;color:#d7fbff;max-width:100%}',
+      '#kv-jarvis-caption{min-height:0;width:100%;margin:0;padding:0 6px;border:0;background:transparent;color:#f4fbff;font:500 14px/1.4 Inter,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#kv-jarvis-tap{display:none;margin:0;color:#fbbf24;font:600 13px Inter,system-ui,sans-serif}',
       '#kv-jarvis-tap.on{display:block}',
       '#kv-jarvis-voices{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%;max-width:100%}',
-      '#kv-jarvis-voices button{min-height:36px;padding:0 11px;border-radius:999px;border:1.5px solid rgba(0,245,255,.32);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13px Inter,system-ui,sans-serif;white-space:nowrap}',
+      '#kv-jarvis-voices button{min-height:34px;padding:0 11px;border-radius:999px;border:1.5px solid rgba(0,245,255,.32);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 12.5px Inter,system-ui,sans-serif;white-space:nowrap}',
       '#kv-jarvis-voices button[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
-      '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:4px}',
-      '#kv-jarvis-actions button{min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 14px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}',
+      '#kv-jarvis-actions button{min-height:42px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13.5px Inter,system-ui,sans-serif}',
       '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
-      '@media(max-width:480px){#kv-jarvis-voices button{padding:0 9px;font-size:12.5px}#kv-jarvis-mascot{width:36px;height:36px}#kv-jarvis-name{font-size:13.5px}}',
-      '@media(min-width:768px){#kv-jarvis-orbwrap,#kv-jarvis-canvas{width:300px;height:300px}#kv-jarvis-mascot{width:48px;height:48px}}'
+      /* Landscape: logo trên trái, hội thoại cột trái 24–28%, quả cầu giữa phần còn lại, dock sát đáy */
+      '@media (orientation:landscape){',
+      '#kv-jarvis-stage{grid-template-columns:minmax(220px,26%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"who orb" "chat orb" "dock dock"}',
+      '#kv-jarvis-who{grid-area:who;justify-self:stretch;align-self:start;width:100%}',
+      '#kv-jarvis-name{max-width:none}',
+      '#kv-jarvis-chatwrap{grid-area:chat}',
+      '#kv-jarvis-orbwrap{grid-area:orb}',
+      '#kv-jarvis-dock{grid-area:dock;flex-direction:row;flex-wrap:wrap;align-items:center}',
+      '#kv-jarvis-caption{flex:1 1 160px;text-align:left;white-space:nowrap}',
+      '#kv-jarvis-voices{flex:1 1 380px}',
+      '#kv-jarvis-voices button{min-height:32px;padding:0 9px;font-size:12px}',
+      '}',
+      /* Portrait: logo trên trái, quả cầu nửa trên, hội thoại gọn ngay dưới, dock sát đáy */
+      '@media (orientation:portrait){',
+      '#kv-jarvis-stage{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1.15fr) minmax(92px,.55fr) auto;grid-template-areas:"who" "orb" "chat" "dock"}',
+      '#kv-jarvis-who{grid-area:who;justify-self:start}',
+      '#kv-jarvis-orbwrap{grid-area:orb}',
+      '#kv-jarvis-chatwrap{grid-area:chat}',
+      '#kv-jarvis-dock{grid-area:dock}',
+      '#kv-jarvis-chat-toggle{display:inline-flex;align-items:center}',
+      '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-chat{display:none}',
+      '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-stage{grid-template-rows:auto minmax(0,1.35fr) auto auto}',
+      '}',
+      '@media (orientation:landscape) and (max-height:480px){',
+      '#kv-jarvis-stage{grid-template-columns:minmax(180px,24%) minmax(0,1fr);gap:8px}',
+      '#kv-jarvis-dock{padding:8px 10px;gap:6px}',
+      '#kv-jarvis-mascot{width:36px;height:36px}',
+      '#kv-jarvis-caption{font-size:13px}',
+      '}',
+      '@media (orientation:portrait) and (max-width:430px){',
+      '#kv-jarvis-voices button{padding:0 9px;font-size:12px}',
+      '#kv-jarvis-mascot{width:38px;height:38px}',
+      '#kv-jarvis-name{font-size:13px}',
+      '#kv-jarvis-chat .jv-msg{font-size:13px}',
+      '}',
+      '@media (min-width:1100px) and (orientation:landscape){#kv-jarvis-mascot{width:52px;height:52px}#kv-jarvis-name{font-size:15.5px}}'
     ].join('');
     document.head.appendChild(css);
   }
@@ -138,10 +182,14 @@
     ov.setAttribute('aria-label', 'Phiên nói chuyện với Kiến Vàng');
     ov.innerHTML = '<div id="kv-jarvis-stage">' +
       '<div id="kv-jarvis-who"><img id="kv-jarvis-mascot" src="icons/b07.webp" alt=""><span id="kv-jarvis-name">Kiến Vàng</span></div>' +
+      '<div id="kv-jarvis-chatwrap">' +
+      '<div id="kv-jarvis-chathead"><span>Hội thoại trực tiếp</span><button type="button" id="kv-jarvis-chat-toggle" aria-expanded="true">Thu gọn</button></div>' +
+      '<div id="kv-jarvis-chat" role="log" aria-live="polite" aria-relevant="additions"></div></div>' +
       '<div id="kv-jarvis-orbwrap">' +
       '<div id="kv-jarvis-ring" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="bg" cx="60" cy="60" r="56"></circle><circle class="fg" id="kv-jarvis-ringfg" cx="60" cy="60" r="56" stroke-dasharray="351.86" stroke-dashoffset="351.86"></circle></svg></div>' +
-      '<canvas id="kv-jarvis-canvas" width="250" height="250" aria-label="Quả cầu hologram"></canvas>' +
+      '<canvas id="kv-jarvis-canvas" width="280" height="280" aria-label="Quả cầu hologram"></canvas>' +
       '<div id="kv-jarvis-count"></div></div>' +
+      '<div id="kv-jarvis-dock">' +
       '<p id="kv-jarvis-status">🎙️ Đang nghe… (ngừng 3 giây để gửi)</p>' +
       '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
       '<p id="kv-jarvis-caption" aria-live="polite">Bạn nói đi, em đang nghe.</p>' +
@@ -149,7 +197,7 @@
       '<div id="kv-jarvis-actions">' +
       '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
       '<button type="button" id="kv-jarvis-end">⏹ Kết thúc phiên nói chuyện</button>' +
-      '</div></div>';
+      '</div></div></div>';
     document.body.appendChild(ov);
     S.canvas = $('kv-jarvis-canvas');
     S.canvas.style.background = 'transparent';
@@ -159,7 +207,7 @@
     S.canvas.style.borderRadius = '0';
     S.ctx = S.canvas.getContext('2d', { alpha: true });
     function overlayControl(el) {
-      return !!(el && el.closest && el.closest('button, a, input, textarea, select, canvas, [data-mcg]'));
+      return !!(el && el.closest && el.closest('button, a, input, textarea, select, canvas, [data-mcg], #kv-jarvis-chat, #kv-jarvis-chatwrap, #kv-jarvis-dock'));
     }
     function swallowOverlay(e) {
       if (!e) return;
@@ -188,14 +236,44 @@
     });
     fillVoices();
     S.canvas.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); onOrbTap(); });
+    var tog = $('kv-jarvis-chat-toggle');
+    if (tog) tog.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var collapsed = ov.classList.toggle('chat-collapsed');
+      tog.setAttribute('aria-expanded', String(!collapsed));
+      tog.textContent = collapsed ? 'Mở hội thoại' : 'Thu gọn';
+      resizeCanvas();
+    });
     window.addEventListener('resize', resizeCanvas);
+    window.addEventListener('orientationchange', function () { setTimeout(resizeCanvas, 80); });
     return ov;
+  }
+
+  function orbCssSize() {
+    var w = window.innerWidth || 390;
+    var h = window.innerHeight || 844;
+    var landscape = w > h;
+    var size;
+    if (landscape) {
+      var left = Math.max(180, Math.min(w * 0.26, 360));
+      var dock = h <= 480 ? 108 : 128;
+      var availW = w - left - 48;
+      var availH = h - dock - 28;
+      size = Math.floor(Math.min(availW, availH) * 0.9);
+      size = Math.max(240, Math.min(440, size));
+      if (w >= 1100 && h >= 700) size = Math.max(380, Math.min(440, size));
+    } else {
+      size = Math.floor(Math.min(w - 36, h * 0.38));
+      size = Math.max(260, Math.min(300, size));
+      if (w >= 768) size = Math.max(300, Math.min(380, Math.floor(Math.min(w * 0.46, h * 0.4))));
+    }
+    return size;
   }
 
   function resizeCanvas() {
     if (!S.canvas) return;
-    var desk = window.innerWidth >= 768;
-    S.cssSize = desk ? 300 : 250;
+    S.cssSize = orbCssSize();
     S.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     S.canvas.style.width = S.cssSize + 'px';
     S.canvas.style.height = S.cssSize + 'px';
@@ -215,6 +293,44 @@
   function setCaption(text) {
     var el = $('kv-jarvis-caption');
     if (el) el.textContent = text || '';
+    renderChat(text);
+  }
+  function chatLog() {
+    try {
+      var H = host();
+      if (H && typeof H.chatLog === 'function') return H.chatLog() || [];
+    } catch (e) {}
+    return [];
+  }
+  function renderChat(live) {
+    var box = $('kv-jarvis-chat');
+    if (!box) return;
+    var info = agentInfo();
+    var addr = addressing();
+    var meName = addr.Goi || addr.goi || addr.Xung || 'Bạn';
+    var kvName = info.name || 'Trợ lý';
+    var rows = chatLog();
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var m = rows[i] || {};
+      var mine = m.who === 'me';
+      var t = String(m.t || '').trim();
+      if (!t) continue;
+      html += '<div class="jv-msg ' + (mine ? 'me' : 'kv') + '"><span class="jv-who">' +
+        (mine ? meName : kvName) + '</span>' + escapeHtml(t) + '</div>';
+    }
+    var liveText = String(live || '').trim();
+    var last = rows.length ? String((rows[rows.length - 1] || {}).t || '').trim() : '';
+    if (liveText && liveText !== last && S.phase === 'listening') {
+      html += '<div class="jv-msg me live"><span class="jv-who">' + meName + '</span>' + escapeHtml(liveText) + '</div>';
+    }
+    box.innerHTML = html || '<div class="jv-msg kv"><span class="jv-who">' + kvName + '</span>Phiên nói chuyện đã sẵn sàng.</div>';
+    box.scrollTop = box.scrollHeight;
+  }
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
   }
   function setTap(on) {
     S.needTap = !!on;
@@ -577,6 +693,7 @@
   function afterReply(text) {
     if (!S.active) return;
     if (text) setCaption(String(text));
+    renderChat();
     if (S.closing) return;
     waitSpeakThen(function () {
       if (!S.active || S.closing) return;
@@ -595,6 +712,7 @@
     S.interim = '';
     setCaption(text);
     setPhase('thinking');
+    setTimeout(function () { renderChat(); }, 0);
     try { if (hp() && hp().stop) hp().stop(); } catch (e) {}
     var H = host();
     var farewell = false;
@@ -972,6 +1090,7 @@
     fillVoices();
     syncAgentBadge();
     setCaption(Xung() + ' nói đi, em đang nghe.');
+    renderChat();
     setTap(false);
     setPhase('listening');
     startDraw();
@@ -1045,7 +1164,8 @@
     simulateResult: simulateResult,
     commit: commitUtterance,
     syncVoices: syncVoices,
-    syncAgent: syncAgentBadge
+    syncAgent: syncAgentBadge,
+    syncChat: renderChat
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ensureDom(); bindVoice(); });

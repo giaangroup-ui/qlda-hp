@@ -1480,7 +1480,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='who-new')return;e.preve
  const vt=['KTS','Kỹ sư','Chuyên viên','Thực tập sinh'].includes($('#who-vt').value)?$('#who-vt').value:'KTS';const base=ten.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||'nv';
  const id=base+'-'+Math.random().toString(36).slice(2,6);const em=str(S.user&&S.user.email);
  const d={ten,vaiTro:vt,thuTu:50+people().length,uid:S.me,email:em,linhVat:'',tao:Date.now(),tuTao:true};
- const wq=$('#who-ql')?.checked;S.db.collection('people').doc(id).set(d).then(()=>{S.pp.set(id,Object.assign({id},d));if(wq)qlReq(1);toast('Chào '+ten+'! Bạn đã vào đội.',false);syncSubs();renderPeople()},()=>toast('Chưa tạo được tên, bạn thử lại nhé',false))});
+ const wq=$('#who-ql')?.checked;S.db.collection('people').doc(id).set(d).then(()=>{S.pp.set(id,Object.assign({id},d));if(!str(d.linhVat)){const lv=crOf(id);d.linhVat=lv;S.pp.get(id).linhVat=lv;try{S.db.collection('people').doc(id).set({linhVat:lv},{merge:true})}catch(_){}}if(wq)qlReq(1);toast('Chào '+getMemberAddressing(id).goi+'! Bạn đã vào đội.',false);syncSubs();renderPeople();try{applyRole();persistAddrXung();mbInit()}catch(_){}},()=>toast('Chưa tạo được tên, bạn thử lại nhé',false))});
 function renderPeople(){rWho();rTeam();rCal();rMe();rPP();rDash();if(!$('#v-chat').hidden)rChat();else badge()}
 
 /* ---------- Kiến Vàng giao việc ---------- */
@@ -1653,7 +1653,7 @@ function kvLocal(v){const n=nrm(v),x=kvX(),X=kvXC(),has=re=>re.test(n);
   const last=((ST2.chat||[]).filter(m=>m.who!=='me').slice(-1)[0]||{}).t||'';let k=Math.floor(Math.random()*F.length);if(F[k].slice(0,20)===last.slice(0,20))k=(k+1)%F.length;
   return {say:F[k]}}
 const KV_GREET=[x=>`Chào ${x}. Kiến Vàng đây. ${x[0].toUpperCase()+x.slice(1)} muốn xem tình hình đội, giao việc, hay bàn một chuyện sâu hơn?`,x=>`Em đây, ${x}. Hôm nay mình xem tiến độ, hạn nộp, hay cách giữ nhịp cho cả đội?`,x=>`Kiến Vàng sẵn sàng. ${x[0].toUpperCase()+x.slice(1)} cứ nói việc cần xử lý, em bám số liệu thật trên app.`,x=>`Chào ${x}. Em đang theo dõi việc của đội. ${x[0].toUpperCase()+x.slice(1)} hỏi tình hình, hỏi một người, hay nhờ soạn tin nhắc việc cũng được.`];
-function kvPush(who,t){const pid=agentPid();const chat=agentChatOf(pid);chat.push({who,t:str(t)});if(chat.length>24)chat.splice(0,chat.length-24);ST2.chat=chat}
+function kvPush(who,t){const pid=agentPid();const chat=agentChatOf(pid);chat.push({who,t:str(t)});if(chat.length>24)chat.splice(0,chat.length-24);ST2.chat=chat;try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.syncChat&&KV_VOICE_SESSION.syncChat()}catch(_){}}
 function kvPlain(t){return str(t).replace(/\*\*([^*]+)\*\*/g,'$1').replace(/\*([^*]+)\*/g,'$1').replace(/^#{1,6}\s+/gm,'').replace(/^\s*[-*]\s+/gm,'').replace(/`+/g,'').replace(/\n{3,}/g,'\n\n').trim()}
 function kvWantsRemind(v){const n=nrm(v);if(/(nhac viec|nhac moi nguoi|nhac ca doi|nhac tre han cho|biet ai tre han thi nhan|ai tre han thi nhan tin|nhan tin (cho )?(nguoi do|ai tre|nguoi tre|ho)|nhan tin nguoi tre)/.test(n))return true;return /\b(nhac viec|nhan tin)\b/.test(n)&&/(moi nguoi|ca doi|ai tre|nguoi tre|tre han)/.test(n)}
 function kvVoiceOn(){return !!(window.KV_VOICE_SESSION&&typeof KV_VOICE_SESSION.active==='function'&&KV_VOICE_SESSION.active())}
@@ -2588,7 +2588,7 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  if(t.dataset.calp){S.calP=t.dataset.calp;rCal();rNoDl();return}
  if(t.dataset.cald){S.calD=t.dataset.cald;if(S.calD.slice(0,7)!==S.calM){S.calM=S.calD.slice(0,7)}rCal();dbOpen();return}
  if(t.dataset.stageDay){stageOpen(t.dataset.stageDay);return}
- if(t.dataset.claim){const pid=t.dataset.claim;if(S.me){if($('#who-ql')?.checked)qlReq(1);edit('people',pid,n=>{n.uid=S.me;n.email=str(S.user&&S.user.email)});syncSubs();rMe()}return}
+ if(t.dataset.claim){const pid=t.dataset.claim;if(S.me){if($('#who-ql')?.checked)qlReq(1);edit('people',pid,n=>{n.uid=S.me;n.email=str(S.user&&S.user.email);if(!str(n.linhVat))n.linhVat=crOf(pid)});syncSubs();rMe();try{applyRole();persistAddrXung();mbInit()}catch(_){}}return}
  if(t.dataset.zl){navigator.clipboard?.writeText(t.dataset.zl).then(()=>toast('Đã chép nội dung, anh dán vào Zalo',false),()=>toast('Chưa chép được, anh thử lại',false));return}
  if(t.dataset.tdel){const id=t.dataset.tdel,tk=S.tk.get(id);ask(`Xóa việc “${str(tk?.noiDung).slice(0,60)}”?`,()=>{delTask(id);renderPeople()});return}
  if(t.dataset.pptab){S.ppTab=t.dataset.pptab;S.ppForce=1;rPP();return}
@@ -2705,7 +2705,7 @@ use('dictation').then(d=>{if(!d)return;DIC=d;try{d.onFinal(({text})=>{const el=d
 use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
-window.__KVJarvisHost={send:async function(text){const el=$('#st-in');if(el)el.value=String(text||'');await agentGo()},isFarewell:kvIsFarewell,closeStage:stageClose,wantsNav:kvWantsNav,chatTools:kvChatTools,agentGo:agentGo,stageOpen:stageOpen,stageOpenAgent:stageOpenAgent,openAssistant:openAssistant,addressing:function(){return getMemberAddressing(isPersonalAgent()?agentPid():myPid())},agentInfo:function(){const pid=agentPid();return {pid:pid,name:agentMascotName(pid),label:isPersonalAgent()?agentLabel(pid):'Kiến Vàng',img:agentImg(pid),role:isPersonalAgent()?'AI cá nhân':'Trợ lý'}}};
+window.__KVJarvisHost={send:async function(text){const el=$('#st-in');if(el)el.value=String(text||'');await agentGo()},isFarewell:kvIsFarewell,closeStage:stageClose,wantsNav:kvWantsNav,chatTools:kvChatTools,agentGo:agentGo,stageOpen:stageOpen,stageOpenAgent:stageOpenAgent,openAssistant:openAssistant,addressing:function(){return getMemberAddressing(isPersonalAgent()?agentPid():myPid())},chatLog:function(){return (ST2.chat||agentChatOf(agentPid())||[]).map(m=>({who:m.who,t:str(m.t)}))},agentInfo:function(){const pid=agentPid();return {pid:pid,name:agentMascotName(pid),label:isPersonalAgent()?agentLabel(pid):'Kiến Vàng',img:agentImg(pid),role:isPersonalAgent()?'AI cá nhân':'Trợ lý'}}};
 window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw,lawList,lawSafeUrl,lawLookup,kvTools,kvChatTools,stageOpen,stageOpenAgent,openAssistant,kvPersonalCtx,kvPersonalTools,kvPersonalData,agentPid,applyRole,applyFabAgent,getMemberAddressing,mbInit,persistAddrXung};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
