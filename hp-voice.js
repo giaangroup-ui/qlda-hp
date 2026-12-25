@@ -314,39 +314,31 @@
     try {
       var J = window.KV_VOICE_SESSION;
       if (!J) return false;
+      if (typeof J.active === 'function' && J.active()) return true;
       if (typeof J.holdsMic === 'function') return !!J.holdsMic();
       return !!(J.active && J.active());
     } catch (e) { return false; }
+  }
+
+  function setMicSession() {
+    try {
+      if (!navigator.audioSession) return;
+      try { navigator.audioSession.type = 'play-and-record'; } catch (e2) {
+        try { navigator.audioSession.type = 'auto'; } catch (e3) {}
+      }
+    } catch (e) {}
   }
 
   function setPlaybackSession() {
     try {
       if (!navigator.audioSession) return;
       // iPhone: playback-only session làm SpeechRecognition câm dù mic cam vẫn sáng.
-      if (jarvisHoldsMic() && !speaking) {
-        try { navigator.audioSession.type = 'play-and-record'; } catch (e2) {
-          try { navigator.audioSession.type = 'auto'; } catch (e3) {}
-        }
+      // Khi quả cầu / gọi Pi đang giữ mic, giữ play-and-record cả lúc phát TTS.
+      if (jarvisHoldsMic()) {
+        setMicSession();
         return;
       }
       if (navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback';
-    } catch (e) {}
-  }
-
-  function listenMic() {
-    unlocked = true;
-    try {
-      if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
-    } catch (e) {}
-    try {
-      var ctx = ensureCtx();
-      if (ctx && ctx.state !== 'running') {
-        try { ctx.resume(); } catch (e2) {}
-      }
-    } catch (e) {}
-    try {
-      var a = ensureAudioEl();
-      a._hpUnlocked = true;
     } catch (e) {}
   }
 
@@ -356,8 +348,41 @@
     return s === SILENT_WAV || s.indexOf(SILENT_WAV) >= 0;
   }
 
-  function ensureCtx() {
-    setPlaybackSession();
+  function releaseListenAudio() {
+    try {
+      var a = audio;
+      if (!a) return;
+      try { a.pause(); } catch (e) {}
+      try { a.currentTime = 0; } catch (e2) {}
+      if (silentSrc(a) || !speaking) {
+        try { a.onended = null; a.onerror = null; a.onplaying = null; } catch (e3) {}
+        if (silentSrc(a)) {
+          try { a.removeAttribute('src'); a.load(); } catch (e4) {}
+        }
+      }
+      a._hpUnlocked = true;
+    } catch (e) {}
+  }
+
+  function listenMic() {
+    unlocked = true;
+    setMicSession();
+    try {
+      var ctx = ensureCtx(true);
+      if (ctx && ctx.state !== 'running') {
+        try { ctx.resume(); } catch (e2) {}
+      }
+    } catch (e) {}
+    releaseListenAudio();
+    try {
+      var a = ensureAudioEl();
+      a._hpUnlocked = true;
+    } catch (e) {}
+    setMicSession();
+  }
+
+  function ensureCtx(skipPlaybackSession) {
+    if (!skipPlaybackSession) setPlaybackSession();
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     if (!audioCtx) {
@@ -950,6 +975,8 @@
     } finally {
       if (token === speechRunId) {
         speaking = false;
+        if (jarvisHoldsMic()) setMicSession();
+        else setPlaybackSession();
         emit({ state: 'end' });
       }
     }
@@ -1026,6 +1053,8 @@
     } finally {
       if (token === speechRunId) {
         speaking = false;
+        if (jarvisHoldsMic()) setMicSession();
+        else setPlaybackSession();
         emit({ state: 'end' });
       }
     }
@@ -1050,6 +1079,10 @@
     var ends = playEnds.splice(0, playEnds.length);
     for (var ei = 0; ei < ends.length; ei++) try { ends[ei]('stop'); } catch (e) {}
     revokeBlobs();
+    if (jarvisHoldsMic()) {
+      releaseListenAudio();
+      setMicSession();
+    }
     emit({ state: 'stop' });
   }
 
