@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-25.8';</script>
+<script>window.__HP_APP_VER='2026-12-25.9';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
@@ -17,10 +17,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-25.8"></script>
-<script src="app-shim.js?v=2026-12-25.8"></script>
-<script src="hp-voice.js?v=2026-12-25.8"></script>
-<script src="kv-jarvis.js?v=2026-12-25.8"></script>
+<script src="firebase-config.js?v=2026-12-25.9"></script>
+<script src="app-shim.js?v=2026-12-25.9"></script>
+<script src="hp-voice.js?v=2026-12-25.9"></script>
+<script src="kv-jarvis.js?v=2026-12-25.9"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -794,18 +794,29 @@ html.hp-speaking #fab-ant img.cr{animation:mcNod .9s ease-in-out infinite}
 html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.calm .tvmc .mcwave i,html.calm .gkv::before{animation:none!important}
 .tvl li[data-law]{cursor:pointer}
 .lb{display:grid;place-items:center;min-width:44px;height:30px;padding:0 6px;border-radius:8px;background:#f5d36b;color:#3a2a00;font:700 12px Inter,sans-serif;letter-spacing:.02em}
-.lawbox{margin:22px 0 4px;background:rgba(255,255,255,.07);border:1px solid rgba(230,245,200,.22);border-radius:18px;padding:14px 14px 10px;color:#fff}
-.lawbox h3{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:8px}
+.lawbox{margin:22px 0 4px;background:rgba(255,255,255,.07);border:1px solid rgba(230,245,200,.22);border-radius:18px;padding:14px 14px 10px;color:#fff;max-width:100%;overflow:hidden}
+.lawbox h3{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .lawbox .lsub{margin:0 0 10px;font-size:13px;color:#cfe6dc}
+.lawq{display:flex;align-items:center;gap:6px;margin:0 0 8px;min-width:0}
+.lawq input{flex:1 1 auto;min-width:0;min-height:42px;border-radius:12px;border:1.5px solid rgba(230,245,200,.4);background:rgba(0,0,0,.22);color:#fff;padding:0 12px}
+.lawq input::placeholder{color:#cfe6dc;opacity:.9}
+.lawq .lawx{flex:none;width:40px;height:40px;border-radius:50%;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font-size:20px;line-height:1}
+.lawacts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.lawbox .more,.lawbox .lawrf,.lawbox .lawgo,.lawbox .lawon{margin-top:10px;min-height:40px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;padding:0 14px;font-size:14px}
+.lawbox .lawrf,.lawbox .lawgo,.lawbox .lawon{margin:0}
+.lawbox .lawgo{background:var(--neon);color:#0b3a31;border-color:var(--neon);font-weight:700}
+.lawcats{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px;max-width:100%}
+.lawcats button{flex:none;min-height:36px;padding:0 11px;border-radius:999px;border:1.5px solid rgba(230,245,200,.4);background:rgba(255,255,255,.08);color:#fff;font-size:13px;white-space:nowrap}
+.lawcats button[aria-pressed=true]{background:var(--neon);color:#0b3a31;border-color:var(--neon);font-weight:700}
+.lawstat{margin:0 0 8px;font-size:13px;color:#cfe6dc}
 .lawl{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .lawl li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;background:rgba(0,0,0,.18);border-radius:12px;padding:10px;cursor:pointer}
-.lawl li b{display:block;font-size:15px;line-height:1.35;font-weight:600}
+.lawl li b{display:block;font-size:15px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
 .lawl li small{display:block;font-size:12.5px;color:#cfe6dc;margin-top:2px}
 .lawl .ck{display:inline-block;margin-top:4px;font-size:11.5px;padding:1px 7px;border-radius:999px;background:rgba(255,111,89,.25);color:#ffd0c8}
 .lawl .ck.ok{background:rgba(200,241,105,.2);color:var(--neon)}
-.lawbox .more,.lawbox .lawrf{margin-top:10px;min-height:40px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;padding:0 16px;font-size:14px}
-.lawbox .lawrf{margin:0 0 10px}
 .lawbox .lempty{font-size:14px;color:#cfe6dc;margin:4px 0 6px}
+@media(max-width:420px){.lawcats button{font-size:12.5px;padding:0 9px}.lawbox .lawgo,.lawbox .lawon,.lawbox .lawrf{padding:0 12px;font-size:13.5px}}
 .lawd{position:fixed;inset:0;z-index:72;background:rgba(0,40,30,.72);display:grid;place-items:end center;padding:0}
 @media(min-width:700px){.lawd{place-items:center;padding:16px}}
 .lawd .box{background:var(--bg);color:var(--ink,#10201d);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px))}
@@ -1592,7 +1603,7 @@ function kvWantsNav(text){const n=nrm(text).replace(/[^a-z0-9]+/g,' ').replace(/
  const phrases=['mo trang','mo muc','mo tab','mo vuon','chuyen sang','chuyen qua','chuyen den','di toi','di den','vao trang','vao muc','vao lich','vao kho','vao cham cong','vao chat','xem trang','xem ban tin vuon','mo lich','mo kho','mo chat','mo du an','mo tien do','mo nhan su','mo dieu hanh','mo cham cong','vao du an','vao tien do','vao nhan su','vao dieu hanh','vao vuon'];
  return phrases.some(p=>n===p||n.startsWith(p+' ')||n.endsWith(' '+p)||n.includes(' '+p+' ')||n.includes(p))}
 window.kvWantsNav=kvWantsNav;
-function kvChatTools(v){const all=S.giao?kvTools():kvTools().filter(t=>t.name==='mo_trang');if(kvWantsNav(v))return all;return all.filter(t=>t.name!=='mo_trang'&&t.name!=='hop_vuon_hoa')}
+function kvChatTools(v){const all=S.giao?kvTools():kvTools().filter(t=>t.name==='mo_trang'||t.name==='tra_cuu_luat');if(kvWantsNav(v))return all;return all.filter(t=>t.name!=='mo_trang'&&t.name!=='hop_vuon_hoa')}
 function kvAfterSpeak(fn,maxMs){const t0=Date.now();let saw=false;const tick=()=>{let talking=false;try{talking=!!(window.HPVoice&&((HPVoice.isSpeaking&&HPVoice.isSpeaking())||(HPVoice.speaking&&HPVoice.speaking())))}catch(_){}
   if(talking)saw=true;if(saw&&!talking){try{fn()}catch(_){}return}if(!saw&&Date.now()-t0>1400){try{fn()}catch(_){}return}if(Date.now()-t0>(maxMs||9000)){try{fn()}catch(_){}return}setTimeout(tick,120)};setTimeout(tick,60)}
 function kvLeaveTo(hash,lead,after){const msg=lead||'Kiến Vàng mở trang ngay.';
@@ -1604,6 +1615,7 @@ function kvOverdue(){return tasks().filter(t=>!t.xong&&t.han&&days(t.han)<0&&(S.
 function kvRemindDraft(pid,list){const nm=firstName(pid)||pname(pid);const bits=list.slice(0,4).map(t=>{const pj=t.duAn&&S.pj.get(t.duAn)?', dự án '+str(S.pj.get(t.duAn).ten):'';return `${cut(str(t.noiDung),72)}${pj}, hạn ${fd(t.han)}, đã trễ ${-days(t.han)} ngày`}).join('; ');const more=list.length>4?` Còn ${list.length-4} việc trễ khác trên app.`:'' ;return `${nm} ơi, anh nhờ Kiến Vàng nhắc giúp: ${bits}.${more} Nếu đang vướng hồ sơ, người phối hợp hay đầu việc nào, bạn nhắn lại trong app để đội phụ một tay. Làm xong một phần thì kéo tiến độ giúp anh, để cả đội cùng thấy nhịp.`}
 function kvRemindGroups(){const by=new Map();for(const t of kvOverdue()){if(!by.has(t.nguoi))by.set(t.nguoi,[]);by.get(t.nguoi).push(t)}return [...by.entries()].map(([pid,list])=>({pid,name:pname(pid)||nameTag(pid),list,text:kvRemindDraft(pid,list),linked:!!str(S.pp.get(pid)?.uid)||LOCAL()}))}
 function kvLawCtx(){try{return lawList().slice(0,8).map(x=>({loai:x.loai,soHieu:x.soHieu,tieuDe:x.tieuDe,ngayHieuLuc:x.ngayHieuLuc||'',mucChac:x.mucChac,tomTat:cut(x.tomTat,160)}))}catch(e){return []}}
+function kvLawStored(){try{return LAW_STORED||lawList().length||0}catch(e){return 0}}
 function kvAdvisorCtx(view){return `${BASE}
 
 Bạn là Kiến Vàng, linh vật cố vấn của app QLDA Hợp Phát: bậc kỳ tài thông kim bác cổ, trên thông thiên văn, dưới tường địa lý. Bạn kết hợp năm lớp trí tuệ. Một là quản trị dự án kiến trúc xây dựng, bám sát số liệu thật. Hai là xã hội học và tâm lý học quản trị: hiểu động cơ, sự trì hoãn, xung đột, và cách nói khéo mà dứt khoát với nhân sự cùng chủ đầu tư. Ba là tư vấn chiến lược: nhìn ra nguyên nhân gốc của việc chậm, điểm nghẽn, rồi đưa phương án làm được ngay. Bốn là kiến thức rộng về lịch sử, văn hóa, kinh tế, văn học, khoa học và lẽ sống, để khi được hỏi chuyện ngoài việc vẫn trả lời có chiều sâu, tinh tế. Năm là tài sáng tác: làm thơ tiếng Việt lục bát, thất ngôn hoặc thơ tự do; viết truyện ngắn sinh động; nói duyên, dí dỏm, duyên dáng; viết lời bài hát hoàn chỉnh kèm giai điệu gợi ý, hợp âm và tốc độ.
@@ -1627,11 +1639,13 @@ Khi hỏi về một người, báo việc đang làm, dự án, gói, phần tr
 
 Nghe lệnh và làm bằng công cụ khi phù hợp: giao việc (đưa ra để duyệt), cập nhật gói hoặc việc. Chỉ mở trang hoặc mở vườn hoa khi người dùng nói rõ lệnh điều hướng như "mở trang", "chuyển sang", "vào lịch", "mở vườn". Câu hỏi thường như dự án thế nào, lịch hôm nay sao, nhân sự có ai, kể chuyện, tư vấn thì trả lời trong hội thoại, không chuyển màn hình.
 
+Em có công cụ tra_cuu_luat, nối với kho văn bản pháp luật lưu vĩnh viễn trên máy chủ của app (hiện đã lưu ${kvLawStored()||135} văn bản chính thức đã đối chiếu) và tìm thêm trên vanban.chinhphu.vn khi cần. Khi được hỏi về luật, nghị định, thông tư, quy chuẩn QCVN/TCVN, quy hoạch, tiêu chuẩn thiết kế, PCCC, giấy phép xây dựng hoặc căn cứ pháp lý: luôn gọi tra_cuu_luat trước. Chỉ nêu số hiệu, cơ quan ban hành và ngày ban hành lấy từ văn bản đã tra được. Không bịa số hiệu hay điều khoản chưa có trong văn bản đã lấy về.
+
 Hôm nay ${pd(today()).toLocaleDateString('vi-VN',{weekday:'long'})}, ${fd(today())}. Đang ở trang "${view}".
 Id nhân sự: ${JSON.stringify(people().map(u=>({id:u.id,ten:u.ten,vaiTro:u.vaiTro})))}
 Id dự án: ${JSON.stringify(projects().map(p=>({id:p.id,ten:p.ten})))}
 Dữ liệu: ${ctxAll()}
-Văn bản pháp luật đang có trong app: ${JSON.stringify(kvLawCtx())}`}
+Kho pháp luật đã lưu: ${kvLawStored()} văn bản. Văn bản mới trong app: ${JSON.stringify(kvLawCtx())}`}
 function kvChatMsgs(ctx){const out=[{role:'user',content:ctx}];for(const m of ST2.chat||[]){const role=m.who==='me'?'user':'assistant';const content=str(m.t);if(!content)continue;if(out.length&&out[out.length-1].role===role)out[out.length-1].content+='\n'+content;else out.push({role,content})}if(out[0].role!=='user')out.unshift({role:'user',content:'Tiếp tục hội thoại.'});return out}
 function kvPostChung(text){const id=newId('c'),d={room:'chung',tu:me()||(S.owner?'gia-an':''),text:str(text).slice(0,4000),t:Date.now()};if(!d.tu)return false;save(chatCol('chung'),id,d);S.cm.set(id,d);return true}
 function kvStartRemind(v){kvPush('me',v);if($('#st-in'))$('#st-in').value='';ST2.remind=null;ST2.remindSent='';
@@ -1977,39 +1991,81 @@ function mbThink(){const el=$('#mybug');if(!el||el.hidden||document.hidden||el.c
  const c=mbThoughts();const t=document.createElement('span');t.className='th';t.setAttribute('role','status');t.textContent=MB.n++===0?c[0]:c[Math.floor(Math.random()*c.length)];el.appendChild(t);mbFit()}
 
 
-/* ---------- tin pháp luật mới (collection lawNews, chỉ đọc) ---------- */
+/* ---------- kho & tra cứu văn bản pháp luật (qlda-law v2 + collection lawNews) ---------- */
 const LAWT={'Luật':'Luật','NĐ':'Nghị định','TT':'Thông tư','QCVN':'QCVN','TCVN':'TCVN','QĐ':'Quyết định','Khác':'Văn bản'};
 const LAWOK=/^(?:[a-z0-9-]+\.)*(?:vbpl\.vn|chinhphu\.vn|gov\.vn|quochoi\.vn)$/i;
-let LAWN=8;
+const LAW_CATS=[['all','Tất cả'],['core','Văn bản nền'],['Xây dựng','Xây dựng'],['Quy hoạch','Quy hoạch'],['Thiết kế - Kiến trúc','Thiết kế - Kiến trúc'],['PCCC','PCCC'],['Môi trường','Môi trường'],['Đất đai - Nhà ở','Đất đai - Nhà ở'],['QCVN - TCVN','QCVN - TCVN'],['Đầu tư - Đấu thầu','Đầu tư - Đấu thầu']];
+let LAWN=8,LAW_Q='',LAW_CAT='all',LAW_STAT='',LAW_STORED=0,LAW_QBUSY=0;
 function lawSafeUrl(u){try{const x=new URL(str(u));return x.protocol==='https:'&&LAWOK.test(x.hostname)?x.href:''}catch(e){return ''}}
 function lawHost(u){try{return new URL(str(u)).hostname}catch(e){return ''}}
-function lawList(){return [...S.law].map(([id,v])=>({id,tieuDe:str(v.tieuDe).slice(0,220),loai:LAWT[v.loai]?v.loai:'Khác',soHieu:str(v.soHieu).slice(0,80),ngayBanHanh:isD(v.ngayBanHanh)?v.ngayBanHanh:'',coQuan:str(v.coQuan).slice(0,120),ngayHieuLuc:isD(v.ngayHieuLuc)?v.ngayHieuLuc:'',tomTat:str(v.tomTat).slice(0,500),nguon:str(v.nguon)||str(v.url),mucChac:v.mucChac==='da-doi-chieu'?'da-doi-chieu':'can-doi-chieu',linhVuc:str(v.linhVuc).slice(0,40),capNhat:+v.capNhat||0})).filter(x=>x.tieuDe).sort((a,b)=>(b.ngayBanHanh||'').localeCompare(a.ngayBanHanh||'')||b.capNhat-a.capNhat)}
+function lawList(){return [...S.law].map(([id,v])=>({id,tieuDe:str(v.tieuDe).slice(0,280),loai:LAWT[v.loai]?v.loai:'Khác',soHieu:str(v.soHieu).slice(0,80),ngayBanHanh:isD(v.ngayBanHanh)?v.ngayBanHanh:'',coQuan:str(v.coQuan).slice(0,120),ngayHieuLuc:isD(v.ngayHieuLuc)?v.ngayHieuLuc:'',tomTat:str(v.tomTat).slice(0,500),nguon:str(v.nguon)||str(v.url),url:str(v.url)||str(v.nguon),mucChac:v.mucChac==='da-doi-chieu'?'da-doi-chieu':'can-doi-chieu',linhVuc:str(v.linhVuc).slice(0,40),capNhat:+v.capNhat||0,isCore:!!v.isCore,tuKhoa:str(v.tuKhoa).slice(0,240)})).filter(x=>x.tieuDe).sort((a,b)=>(b.ngayBanHanh||'').localeCompare(a.ngayBanHanh||'')||b.capNhat-a.capNhat)}
 function lawTag(x){if(!x.ngayHieuLuc)return 'chưa rõ hiệu lực';const d=days(x.ngayHieuLuc);return d>0?'hiệu lực '+fd(x.ngayHieuLuc):'đang hiệu lực'}
 function lawTv(){const lim=Date.now()-60*864e5;return lawList().filter(x=>x.capNhat>=lim||(!x.capNhat&&x.ngayBanHanh&&days(x.ngayBanHanh)>=-60))}
+function lawHay(x,tomTat){return nrm([x.soHieu,x.tieuDe,tomTat===false?'':x.tomTat,x.tuKhoa,x.coQuan,x.linhVuc,x.loai,LAWT[x.loai]||''].join(' '))}
+function lawHit(x,q){const nq=nrm(q).trim();if(!nq)return true;const full=lawHay(x,true),core=lawHay(x,false);if(full.includes(nq)||core.includes(nq))return true;const toks=nq.split(/[^a-z0-9:./-]+/).filter(Boolean);if(!toks.length)return true;return toks.every(t=>{const hay=/^\d+$/.test(t)?core:full;if(/^\d+$/.test(t))return new RegExp('(?:^|[^0-9])'+t+'(?:[^0-9]|$)').test(hay);return hay.includes(t)})}
+function lawView(){let L=lawList();if(LAW_CAT==='core')L=L.filter(x=>x.isCore);else if(LAW_CAT&&LAW_CAT!=='all')L=L.filter(x=>x.linhVuc===LAW_CAT);if(str(LAW_Q).trim())L=L.filter(x=>lawHit(x,LAW_Q));return L}
+function lawOut(x){return {soHieu:x.soHieu,loai:x.loai,tieuDe:x.tieuDe,ngayBanHanh:x.ngayBanHanh,ngayHieuLuc:x.ngayHieuLuc,coQuan:x.coQuan,linhVuc:x.linhVuc,tomTat:x.tomTat,url:x.url||x.nguon}}
 const LAW_URL='https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-law';
-const LAW_LS='hp-law-cache-v1';
+const LAW_LS='hp-law-cache-v2';
 const LAW_TTL=6*3600*1000;
 let LAW_FS=new Map(),LAW_LIVE=new Map(),LAW_BUSY=0;
 function lawMerge(){S.law=new Map(LAW_LIVE);for(const [id,v] of LAW_FS)S.law.set(id,v)}
-function lawPutLive(items){LAW_LIVE=new Map();for(const it of items||[]){if(!it||!it.id||!str(it.tieuDe))continue;LAW_LIVE.set(String(it.id),{...it,nguon:str(it.nguon)||str(it.url)})}lawMerge()}
+function lawPutLive(items){LAW_LIVE=new Map();for(const it of items||[]){if(!it||!it.id||!str(it.tieuDe))continue;LAW_LIVE.set(String(it.id),{...it,nguon:str(it.nguon)||str(it.url),url:str(it.url)||str(it.nguon)})}lawMerge()}
+function lawAddLive(items){for(const it of items||[]){if(!it||!it.id||!str(it.tieuDe))continue;LAW_LIVE.set(String(it.id),{...it,nguon:str(it.nguon)||str(it.url),url:str(it.url)||str(it.nguon)})}lawMerge()}
 function lawCacheRead(){try{const raw=JSON.parse(localStorage.getItem(LAW_LS)||'null');return raw&&Array.isArray(raw.items)?raw:null}catch(e){return null}}
 function lawCacheWrite(payload){try{localStorage.setItem(LAW_LS,JSON.stringify(payload))}catch(e){}}
-function lawStale(c){if(!c||!Array.isArray(c.items)||!c.items.length)return true;if(c.day&&c.day!==today())return true;return Date.now()-(+c.at||0)>LAW_TTL}
-async function lawFetch(force){if(LAW_BUSY&&!force)return;LAW_BUSY=1;try{const cached=lawCacheRead();if(cached&&cached.items.length){lawPutLive(cached.items);try{rTv();rLaw()}catch(e){}}
+function lawCacheDump(){const items=[...LAW_LIVE.values()];if(!items.length)return;lawCacheWrite({at:Date.now(),day:today(),stored:LAW_STORED||items.length,updatedAt:Date.now(),items})}
+function lawStale(c){if(!c||!Array.isArray(c.items)||!c.items.length)return true;if(c.items.length<50)return true;if(c.day&&c.day!==today())return true;return Date.now()-(+c.at||0)>LAW_TTL}
+async function lawFetch(force){if(LAW_BUSY&&!force)return;LAW_BUSY=1;try{const cached=lawCacheRead();if(cached&&cached.items.length){lawPutLive(cached.items);LAW_STORED=+cached.stored||cached.items.length;try{rTv();rLaw()}catch(e){}}
  if(!force&&cached&&!lawStale(cached))return;
- const r=await fetch(LAW_URL+(force?'?refresh=1':''),{cache:'no-store'});const j=await r.json();
+ const r=await fetch(LAW_URL+(force?'?refresh=1':'?limit=200'),{cache:'no-store'});const j=await r.json();
  if(!j||!j.ok||!Array.isArray(j.items)||!j.items.length)return;
- lawPutLive(j.items);lawCacheWrite({at:Date.now(),day:today(),updatedAt:j.updatedAt||Date.now(),items:j.items});try{rTv();rLaw()}catch(e){}}catch(e){}finally{LAW_BUSY=0}}
-function rLaw(){const box=$('#lawbox');if(!box)return;const L=lawList();
- box.innerHTML=`<h3><span class="lb">LUẬT</span>Văn bản pháp luật mới</h3><p class="lsub">Xây dựng, quy hoạch, PCCC, môi trường và thiết kế. Bản tin tự cập nhật mỗi ngày, luôn kèm nguồn chính thức.</p><button class="lawrf" data-lawrefresh type="button">Làm mới bản tin</button>${L.length?`<ul class="lawl">${L.slice(0,LAWN).map(x=>`<li data-law="${esc(x.id)}" tabindex="0" role="button"><span class="lb">${esc(x.loai)}</span><span><b>${esc(x.tieuDe)}</b><small>${esc([x.soHieu,x.coQuan,x.ngayBanHanh?'ban hành '+fd(x.ngayBanHanh):''].filter(Boolean).join(' · '))}</small><small>${esc(lawTag(x))}${x.linhVuc?' · '+esc(x.linhVuc):''}</small><span class="ck${x.mucChac==='da-doi-chieu'?' ok':''}">${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</span></span></li>`).join('')}</ul>${L.length>LAWN?`<button class="more" data-lawmore>Xem thêm ${L.length-LAWN} văn bản</button>`:''}`:`<p class="lempty">Đang nạp văn bản pháp luật mới từ nguồn chính thức. Nếu mạng chậm, anh bấm Làm mới bản tin.</p>`}`}
-function lawOpen(id){const x=lawList().find(v=>v.id===id);if(!x)return;const u=lawSafeUrl(x.nguon),h=lawHost(x.nguon);const el=$('#lawd');
- el.innerHTML=`<div class="box"><span class="lb" style="display:inline-grid">${esc(LAWT[x.loai])}</span><h2 id="lawd-t">${esc(x.tieuDe)}</h2><dl>${x.soHieu?`<dt>Số hiệu</dt><dd>${esc(x.soHieu)}</dd>`:''}${x.ngayBanHanh?`<dt>Ban hành</dt><dd>${fd(x.ngayBanHanh)}</dd>`:''}${x.coQuan?`<dt>Cơ quan</dt><dd>${esc(x.coQuan)}</dd>`:''}<dt>Hiệu lực</dt><dd>${x.ngayHieuLuc?fd(x.ngayHieuLuc)+(days(x.ngayHieuLuc)>0?' (sắp tới)':''):'Chưa rõ'}</dd>${x.linhVuc?`<dt>Lĩnh vực</dt><dd>${esc(x.linhVuc)}</dd>`:''}<dt>Mức chắc chắn</dt><dd>${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</dd>${x.capNhat?`<dt>Cập nhật</dt><dd>${new Date(x.capNhat).toLocaleDateString('vi-VN')}</dd>`:''}</dl>${x.tomTat?`<p class="sum">${esc(x.tomTat)}</p>`:''}<p class="warn">Tóm tắt chỉ để tham khảo nhanh. Trước khi dùng trong hồ sơ, anh đối chiếu bản gốc ở nguồn chính thức.</p><div class="act">${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Mở nguồn ${esc(h)}</a>`:(h?`<span class="mut sm">Nguồn ${esc(h)} không thuộc trang chính thức nên app không mở.</span>`:'')}<button class="btn line" data-lawspeak="${esc(x.id)}">Nghe văn bản</button><button class="btn line" data-lawx>Đóng</button></div></div>`;
+ lawPutLive(j.items);LAW_STORED=+j.stored||j.items.length;lawCacheWrite({at:Date.now(),day:today(),stored:LAW_STORED,updatedAt:j.updatedAt||Date.now(),items:j.items});try{rTv();rLaw()}catch(e){}}catch(e){}finally{LAW_BUSY=0}}
+async function lawSearchRemote(online){const q=str(LAW_Q).trim();LAW_QBUSY=1;LAW_STAT=online?'Đang tìm thêm trên Cổng Chính phủ…':'Đang tìm trong kho văn bản…';rLaw();
+ try{const url=LAW_URL+'?q='+encodeURIComponent(q)+(LAW_CAT&&LAW_CAT!=='all'&&LAW_CAT!=='core'?'&linhVuc='+encodeURIComponent(LAW_CAT):'')+(online?'&online=1':'')+'&limit=50';
+  const r=await fetch(url,{cache:'no-store'});const j=await r.json();
+  if(j&&j.ok&&Array.isArray(j.items)){const before=LAW_LIVE.size;lawAddLive(j.items);if(j.stored)LAW_STORED=+j.stored;lawCacheDump();
+   const added=Math.max(+j.onlineAdded||0,LAW_LIVE.size-before);
+   LAW_STAT=online&&added?`Đã lưu thêm ${added} văn bản mới từ Cổng Chính phủ`:`Tìm thấy ${lawView().length} văn bản`}
+  else LAW_STAT=`Tìm thấy ${lawView().length} văn bản`}
+ catch(e){LAW_STAT=`Tìm thấy ${lawView().length} văn bản trên máy`}
+ finally{LAW_QBUSY=0;try{rTv();rLaw()}catch(_){}}}
+async function lawLookup(tuKhoa,linhVuc,timOnline){const q=str(tuKhoa).trim();
+ const local=()=>{let L=lawList();if(linhVuc)L=L.filter(x=>x.linhVuc===linhVuc||nrm(x.linhVuc)===nrm(linhVuc));if(q)L=L.filter(x=>lawHit(x,q));return L};
+ let hits=local();
+ try{const url=LAW_URL+'?q='+encodeURIComponent(q)+(linhVuc?'&linhVuc='+encodeURIComponent(linhVuc):'')+(timOnline?'&online=1':'');
+  const r=await fetch(url,{cache:'no-store'});const j=await r.json();
+  if(j&&j.ok&&Array.isArray(j.items)){lawAddLive(j.items);if(j.stored)LAW_STORED=+j.stored;lawCacheDump();try{rTv();rLaw()}catch(_){}
+   const seen=new Set(),out=[];for(const it of j.items.concat(hits)){const id=str(it.id)||str(it.soHieu)+'|'+str(it.tieuDe);if(!id||seen.has(id))continue;seen.add(id);out.push(it)}
+   hits=out.map(it=>({id:str(it.id),loai:LAWT[it.loai]?it.loai:'Khác',tieuDe:str(it.tieuDe),soHieu:str(it.soHieu),ngayBanHanh:str(it.ngayBanHanh),ngayHieuLuc:str(it.ngayHieuLuc),coQuan:str(it.coQuan),linhVuc:str(it.linhVuc),tomTat:str(it.tomTat),url:str(it.url)||str(it.nguon),nguon:str(it.nguon)||str(it.url)}))}
+ }catch(e){hits=local()}
+ return {stored:LAW_STORED||lawList().length,count:hits.length,items:hits.slice(0,8).map(lawOut)}}
+function rLaw(){const box=$('#lawbox');if(!box)return;const qEl=$('#law-q'),keep=!!(qEl&&document.activeElement===qEl),pos=keep?qEl.selectionStart:null;const L=lawView(),stored=LAW_STORED||lawList().length;
+ const stat=LAW_STAT||(str(LAW_Q).trim()||LAW_CAT!=='all'?`Tìm thấy ${L.length} văn bản`:'');
+ box.innerHTML=`<h3><span class="lb">LUẬT</span>Kho &amp; tra cứu văn bản pháp luật</h3><p class="lsub">Đã lưu ${stored||'…'} văn bản căn cứ · Xây dựng, quy hoạch, thiết kế, PCCC, môi trường, QCVN. Bản tin mới và kho lưu vĩnh viễn, luôn kèm nguồn chính thức.</p>
+ <div class="lawq"><input id="law-q" type="search" value="${esc(LAW_Q)}" placeholder="Tìm số hiệu, tên luật, QCVN, quy hoạch, PCCC, thiết kế…" aria-label="Tìm văn bản pháp luật" autocomplete="off">${str(LAW_Q).trim()?`<button class="lawx" type="button" data-lawclear aria-label="Xóa tìm kiếm">×</button>`:''}</div>
+ <div class="lawacts"><button class="lawgo" data-lawfind type="button">Tìm</button><button class="lawon" data-lawonline type="button">Tìm thêm nguồn Chính phủ</button><button class="lawrf" data-lawrefresh type="button">Làm mới bản tin</button></div>
+ <div class="lawcats" role="group" aria-label="Lọc lĩnh vực">${LAW_CATS.map(([k,l])=>`<button type="button" data-lawcat="${esc(k)}" aria-pressed="${LAW_CAT===k}">${esc(l)}</button>`).join('')}</div>
+ ${stat?`<p class="lawstat" id="law-stat">${esc(stat)}</p>`:''}
+ ${L.length?`<ul class="lawl">${L.slice(0,LAWN).map(x=>`<li data-law="${esc(x.id)}" tabindex="0" role="button"><span class="lb">${esc(x.loai)}</span><span><b>${esc(x.tieuDe)}</b><small>${esc([x.soHieu,x.coQuan,x.ngayBanHanh?'ban hành '+fd(x.ngayBanHanh):''].filter(Boolean).join(' · '))}</small><small>${esc(lawTag(x))}${x.linhVuc?' · '+esc(x.linhVuc):''}${x.isCore?' · văn bản nền':''}</small><span class="ck${x.mucChac==='da-doi-chieu'?' ok':''}">${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</span></span></li>`).join('')}</ul>${L.length>LAWN?`<button class="more" data-lawmore>Xem thêm ${L.length-LAWN} văn bản</button>`:''}`:`<p class="lempty">${lawList().length?'Không thấy văn bản khớp. Anh thử từ khóa khác hoặc bấm Tìm thêm nguồn Chính phủ.':'Đang nạp kho văn bản pháp luật từ nguồn chính thức. Nếu mạng chậm, anh bấm Làm mới bản tin.'}</p>`}`;
+ if(keep){const n=$('#law-q');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(_){}}}}
+function lawOpen(id){const x=lawList().find(v=>v.id===id);if(!x)return;const src=x.url||x.nguon,u=lawSafeUrl(src),h=lawHost(src);const el=$('#lawd');
+ el.innerHTML=`<div class="box"><span class="lb" style="display:inline-grid">${esc(LAWT[x.loai])}</span><h2 id="lawd-t">${esc(x.tieuDe)}</h2><dl>${x.soHieu?`<dt>Số hiệu</dt><dd>${esc(x.soHieu)}</dd>`:''}${x.ngayBanHanh?`<dt>Ban hành</dt><dd>${fd(x.ngayBanHanh)}</dd>`:''}${x.coQuan?`<dt>Cơ quan</dt><dd>${esc(x.coQuan)}</dd>`:''}<dt>Hiệu lực</dt><dd>${x.ngayHieuLuc?fd(x.ngayHieuLuc)+(days(x.ngayHieuLuc)>0?' (sắp tới)':''):'Chưa rõ'}</dd>${x.linhVuc?`<dt>Lĩnh vực</dt><dd>${esc(x.linhVuc)}</dd>`:''}<dt>Mức chắc chắn</dt><dd>${x.mucChac==='da-doi-chieu'?'Đã đối chiếu bản gốc':'Cần đối chiếu bản gốc'}</dd>${x.capNhat?`<dt>Cập nhật</dt><dd>${new Date(x.capNhat).toLocaleDateString('vi-VN')}</dd>`:''}</dl>${x.tomTat?`<p class="sum">${esc(x.tomTat)}</p>`:''}<p class="warn">Tóm tắt chỉ để tham khảo nhanh. Trước khi dùng trong hồ sơ, anh đối chiếu bản gốc ở nguồn chính thức.</p><div class="act">${u?`<a class="btn" href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">Mở nguồn ${esc(h)}</a>`:(h?`<span class="mut sm">Nguồn ${esc(h)} không thuộc trang chính thức nên app không mở.</span>`:'')}<button class="btn line" data-lawspeak="${esc(x.id)}">Nghe văn bản</button><button class="btn neon" data-lawask="${esc(x.id)}">Hỏi Kiến Vàng</button><button class="btn line" data-lawx>Đóng</button></div></div>`;
  el.hidden=false;el.querySelector('[data-lawx]').focus()}
+function lawAsk(id){const x=lawList().find(v=>v.id===id);if(!x)return;const el=$('#lawd');if(el)el.hidden=true;try{HPVoice?.stop()}catch(_){}
+ const q=`Giải thích và hướng dẫn áp dụng văn bản ${[x.soHieu,x.tieuDe].filter(Boolean).join(' ')} cho công việc thiết kế, thi công và hồ sơ của Hợp Phát. Chỉ dùng căn cứ đã đối chiếu, nêu rõ số hiệu, cơ quan và ngày ban hành.`;
+ if($('#stage')?.hidden)stageOpen();const inp=$('#st-in');if(inp)inp.value=q;agentGo()}
 document.addEventListener('click',e=>{if(e.target.closest('[data-lawx]')||e.target.id==='lawd'){$('#lawd').hidden=true;try{HPVoice?.stop()}catch(_){}return}
  if(e.target.closest('[data-lawrefresh]')){lawFetch(true);return}
+ if(e.target.closest('[data-lawfind]')){LAW_Q=str($('#law-q')?.value);LAW_STAT='';LAWN=8;lawSearchRemote(false);return}
+ if(e.target.closest('[data-lawonline]')){LAW_Q=str($('#law-q')?.value);LAW_STAT='';LAWN=8;lawSearchRemote(true);return}
+ if(e.target.closest('[data-lawclear]')){LAW_Q='';LAW_STAT='';LAWN=8;rLaw();$('#law-q')?.focus();return}
+ if(e.target.closest('[data-lawcat]')){LAW_CAT=e.target.closest('[data-lawcat]').dataset.lawcat||'all';LAW_STAT='';LAWN=8;rLaw();return}
+ if(e.target.closest('[data-lawask]')){lawAsk(e.target.closest('[data-lawask]').dataset.lawask);return}
  if(e.target.closest('[data-lawspeak]')){const x=lawList().find(v=>v.id===e.target.closest('[data-lawspeak]').dataset.lawspeak);if(x){try{HPVoice?.unlock();HPVoice?.speak([LAWT[x.loai],x.soHieu,x.tieuDe,x.tomTat].filter(Boolean).join('. '),{force:true})}catch(_){}}return}
  if(e.target.closest('[data-lawmore]')){LAWN+=10;rLaw();return}const li=e.target.closest('[data-law]');if(li)lawOpen(li.dataset.law)});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lawd').hidden){$('#lawd').hidden=true;return}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-law]')){e.preventDefault();lawOpen(e.target.dataset.law)}});
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='law-q'){LAW_Q=e.target.value;LAW_STAT=str(LAW_Q).trim()?`Tìm thấy ${lawView().length} văn bản`:'';LAWN=8;rLaw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#lawd').hidden){$('#lawd').hidden=true;return}if(e.target&&e.target.id==='law-q'&&e.key==='Enter'&&!e.isComposing){e.preventDefault();LAW_Q=e.target.value;LAW_STAT='';LAWN=8;lawSearchRemote(false);return}if((e.key==='Enter'||e.key===' ')&&e.target.matches?.('[data-law]')){e.preventDefault();lawOpen(e.target.dataset.law)}});
 
 
 /* ---------- MC đọc bản tin ---------- */
@@ -2328,7 +2384,9 @@ function kvTools(){return [
  {name:'mo_trang',description:'Mở một trang của app cho anh xem. Chỉ dùng khi anh nói rõ lệnh điều hướng như mở trang, chuyển sang, vào lịch.',inputSchema:{type:'object',properties:{trang:{type:'string',enum:['dieu-hanh','du-an','tien-do','lich','nhan-su','chat','vuon']},duAn:{type:'string'}},required:['trang']},
   execute:a=>{ST2.nav=a;return {se_mo:a.trang}}},
  {name:'hop_vuon_hoa',description:'Mở Vườn hoa AI để các linh vật đại diện từng thành viên bàn bạc về một chủ đề, rồi Kiến Vàng chốt việc. Chỉ dùng khi anh nói rõ mở vườn hoặc họp vườn hoa.',inputSchema:{type:'object',properties:{chuDe:{type:'string'}},required:['chuDe']},
-  execute:a=>{ST2.vuon=str(a.chuDe);return {se_mo_vuon:true}}}]}
+  execute:a=>{ST2.vuon=str(a.chuDe);return {se_mo_vuon:true}}},
+ {name:'tra_cuu_luat',description:'Tra cứu kho văn bản pháp luật & quy chuẩn (Xây dựng, Quy hoạch, Thiết kế - Kiến trúc, PCCC, Môi trường, Đất đai - Nhà ở, QCVN/TCVN, Đầu tư - Đấu thầu) đã lưu vĩnh viễn và tìm thêm trên vanban.chinhphu.vn khi cần. Luôn gọi công cụ này trước khi trả lời câu hỏi về luật, nghị định, thông tư, QCVN, quy hoạch, thiết kế, PCCC, giấy phép xây dựng hoặc căn cứ pháp lý.',inputSchema:{type:'object',properties:{tuKhoa:{type:'string',description:'Số hiệu, tên luật, QCVN hoặc từ khóa'},linhVuc:{type:'string',description:'Xây dựng | Quy hoạch | Thiết kế - Kiến trúc | PCCC | Môi trường | Đất đai - Nhà ở | QCVN - TCVN | Đầu tư - Đấu thầu'},timOnline:{type:'boolean',description:'true nếu cần tìm thêm trên vanban.chinhphu.vn'}},required:['tuKhoa']},
+  execute:async a=>lawLookup(a&&a.tuKhoa,a&&a.linhVuc,!!(a&&a.timOnline))}]}
 async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v)return;if(dicOn&&DIC){await DIC.stop().catch(()=>{})}
  try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&!kvIsFarewell(v)){const cap=document.getElementById('kv-jarvis-caption');if(cap)cap.textContent=v}}catch(_){}
  if(kvIsFarewell(v)){await kvByeGo(v);return}
@@ -2494,7 +2552,7 @@ use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
 window.__KVJarvisHost={send:async function(text){const el=$('#st-in');if(el)el.value=String(text||'');await agentGo()},isFarewell:kvIsFarewell,closeStage:stageClose,wantsNav:kvWantsNav,chatTools:kvChatTools,agentGo:agentGo,stageOpen:stageOpen};
-window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw};
+window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw,lawList,lawSafeUrl,lawLookup,kvTools,kvChatTools,stageOpen};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({open:S.open,opk:[...S.opk],stab:S.stab}));
@@ -2502,6 +2560,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-25.8"></script>
+<script src="hp-extra.js?v=2026-12-25.9"></script>
 </body>
 </html>
