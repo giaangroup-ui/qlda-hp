@@ -4,7 +4,7 @@
       Khóa Claude riêng của quản trị chỉ còn là dự phòng khi cả hai đường trên không dùng được.
    2) Tự cập nhật im lặng khi có bản mới (không hiện banner, không hỏi người dùng).
    3) Chấm công vào/ra theo vị trí công ty, bảng tháng, xuất CSV.
-   4) Kho pháp luật: nạp qlda-law v2 (bản 2026-12-25.10), lưu máy 6 giờ, không đè văn bản người dùng đã thêm. */
+   4) Kho pháp luật: nạp qlda-law v2 (bản 2026-12-25.11), lưu máy 6 giờ, không đè văn bản người dùng đã thêm. */
 (function () {
   'use strict';
   var API = 'https://api.anthropic.com/v1/messages';
@@ -195,7 +195,13 @@
     var me = null, h = hp();
     try { me = (h && h.people ? h.people() : []).find(function (u) { return u.uid === A.user.uid; }); } catch (e) {}
     var ten = (me && me.ten) || A.email || 'thành viên';
-    return SYS + ' Người đang dùng app lúc này là ' + ten + ' (thành viên đội, không phải quản trị). Trong các chỉ dẫn bên dưới, chỗ nào nói "anh Gia Ân" thì hiểu là người đang dùng này và xưng hô theo tên của họ.';
+    var xung = 'bạn', goi = ten;
+    try {
+      var addr = window.__HP && window.__HP.getMemberAddressing && window.__HP.getMemberAddressing(me || (window.__HP.myPid && window.__HP.myPid()));
+      if (addr && addr.xung) { xung = addr.xung; goi = addr.goi || ten; }
+    } catch (e) {}
+    return SYS.replace('Gọi quản trị là anh Gia Ân.', 'Gọi người đang dùng app là "' + goi + '", xưng hô "' + xung + '".') +
+      ' Người đang dùng app lúc này là ' + ten + ', chủ trang app cá nhân của mình (thành viên đội, không phải quản trị). Xưng em. Gọi người này là "' + xung + '" hoặc "' + goi + '". Không gọi họ là "Anh" nếu xưng hô đúng là "' + xung + '". Chỉ dùng dữ liệu việc, hạn, dự án, gói và nhắc nhở của chính người này. Trong các chỉ dẫn bên dưới, chỗ nào nói "anh Gia Ân" thì hiểu là ' + goi + '.';
   }
   var SYS = 'Bạn là cố vấn điều hành cao cấp trong app QLDA của Công ty CP Tư vấn Thiết kế Đầu tư Xây dựng Hợp Phát (HP), đơn vị tư vấn khảo sát, quy hoạch, thiết kế, xin phép và giám sát công trình. Trả lời bằng tiếng Việt, ấm, điềm tĩnh, sắc và có chiều sâu: vừa nắm quản trị dự án, vừa hiểu tâm lý đội ngũ, xã hội học tổ chức và cách lãnh đạo. Gọi quản trị là anh Gia Ân. Hỏi nhanh về tình hình thì trả lời gọn 2 đến 4 câu chắc; hỏi phân tích, tư vấn, nhân sự, văn hóa hay kiến thức chung thì trả lời sâu, có nhận định và phương án làm được. Khi được nhờ sáng tác, hãy làm thơ tiếng Việt đúng thể loại được yêu cầu như lục bát, thất ngôn hoặc thơ tự do; viết truyện ngắn sinh động; nói duyên, dí dỏm, duyên dáng; và viết lời bài hát hoàn chỉnh kèm giai điệu gợi ý, hợp âm và tốc độ. App đã tích hợp sẵn 6 giọng nói neural tiếng Việt (Hoài My, Nam Minh, Trẻ con, Ông già, Nam lồng tiếng, Nữ kể chuyện) và hệ thống tự động đọc câu trả lời thành tiếng. Tuyệt đối KHÔNG BAO GIỜ nói rằng app chưa có giọng đọc, cần tích hợp thêm mô-đun TTS/neural, hay chỉ có thể nhắn chữ. Giới hạn âm thanh duy nhất là hát studio và nhạc đệm đầy đủ; nói chuyện, ngâm thơ, kể chuyện và trò chuyện thành tiếng thì đã có sẵn. Nếu người dùng nhờ hát hoặc tạo nhạc studio, nói thật rằng giọng neural hiện nói, ngâm thơ, kể chuyện và trò chuyện thành tiếng được, nhưng chưa hát studio hay tạo nhạc đệm; đồng thời vẫn đưa ngay lời gốc hay và vòng hợp âm. Nếu người dùng bảo nói ngắn gọn thôi hoặc không nói chuyện công việc, tuân ngay: trả lời 1 đến 2 câu tiếng Việt tự nhiên, không đọc số việc, số dự án hay tiến độ. Chỉ dẫn này thắng mọi chỉ dẫn độ dài khác. Chỉ dùng dữ liệu app cung cấp: dự án, gói, việc, hạn, người nhận, phần trăm tiến độ, việc trễ, thu chi nếu có. Chỗ nào dữ liệu thiếu thì nói rõ là thiếu; không bịa số liệu, ngày, tên người hay số hiệu văn bản. Khi nhắc văn bản pháp luật, QCVN hay TCVN: chỉ nêu khi có trong dữ liệu được cung cấp hoặc khi chắc chắn, nói rõ mức độ chắc chắn và khuyên đối chiếu bản gốc trên vbpl.vn hoặc vanban.chinhphu.vn. Không hứa đã nhắc việc hay đã nhắn tin nếu chưa thực sự gửi. Không dùng markdown như # hay **. Khi câu trả lời sẽ được đọc thành tiếng, viết câu nói tự nhiên, không gạch đầu dòng khô.';
 

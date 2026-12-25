@@ -778,6 +778,12 @@
     var who = 'ban';
     try {
       var x = localStorage.getItem('hp-kvxung') || '';
+      if (!x) {
+        try {
+          var H = window.__HP;
+          if (H && typeof H.getMemberAddressing === 'function') x = (H.getMemberAddressing(H.myPid && H.myPid()) || {}).xung || '';
+        } catch (e2) {}
+      }
       if (x === 'anh' || x === 'chị' || x === 'chi') who = x === 'anh' ? 'anh' : 'chi';
       else if (x === 'bạn' || x === 'ban') who = 'ban';
     } catch (e) {}
