@@ -33,6 +33,8 @@
   var blobUrls = [];
   var lru = [];
   var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+  var speakStartedAt = 0;
+  var lastChunkText = '';
   var isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
 
@@ -119,10 +121,28 @@
     emit({ state: 'mute', muted: !!on });
   }
 
+  function energy() {
+    if (!speaking) return 0;
+    var t = (Date.now() - (speakStartedAt || Date.now())) / 1000;
+    var syl = 0.4 + 0.3 * Math.pow(Math.abs(Math.sin(t * 9.4)), 1.35);
+    var wobble = 0.16 * Math.abs(Math.sin(t * 17.3 + 1.1));
+    var breath = 0.08 * Math.abs(Math.sin(t * 2.2));
+    var len = lastChunkText ? Math.min(0.22, lastChunkText.length / 360) : 0.08;
+    return Math.max(0.14, Math.min(1, syl + wobble + breath + len));
+  }
+
   function emit(ev) {
     ev.persona = ev.persona || persona();
     ev.speaking = speaking;
     ev.runId = speechRunId;
+    if (ev.state === 'start') {
+      speakStartedAt = Date.now();
+      lastChunkText = String(ev.text || '');
+    } else if (ev.state === 'chunk') {
+      lastChunkText = String(ev.text || lastChunkText || '');
+    } else if (ev.state === 'end' || ev.state === 'stop') {
+      lastChunkText = '';
+    }
     for (var i = 0; i < listeners.length; i++) try { listeners[i](ev); } catch (e) {}
     try { document.dispatchEvent(new CustomEvent('hp-voice', { detail: ev })); } catch (e) {}
     var root = document.documentElement;
@@ -993,6 +1013,7 @@
     unlock: unlock,
     clipIf: clipIf,
     speaking: function () { return speaking; },
+    energy: energy,
     halted: function () { return halted; },
     runId: function () { return speechRunId; },
     audio: function () { return audio; },
