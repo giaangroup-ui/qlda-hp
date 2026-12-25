@@ -4,7 +4,7 @@
       Khóa Claude riêng của quản trị chỉ còn là dự phòng khi cả hai đường trên không dùng được.
    2) Tự cập nhật im lặng khi có bản mới (không hiện banner, không hỏi người dùng).
    3) Chấm công vào/ra theo vị trí công ty, bảng tháng, xuất CSV.
-   4) Kho pháp luật: nạp qlda-law v2 (bản 2026-12-25.9), lưu máy 6 giờ, không đè văn bản người dùng đã thêm. */
+   4) Kho pháp luật: nạp qlda-law v2 (bản 2026-12-25.10), lưu máy 6 giờ, không đè văn bản người dùng đã thêm. */
 (function () {
   'use strict';
   var API = 'https://api.anthropic.com/v1/messages';
