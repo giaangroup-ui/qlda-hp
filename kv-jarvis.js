@@ -53,7 +53,7 @@
     var css = document.createElement('style');
     css.id = 'kv-jarvis-css';
     css.textContent = [
-      '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;',
+      '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;',
       'padding:max(18px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));',
       'background:rgba(4,14,18,.94);color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent}',
       '#kv-jarvis-overlay[hidden]{display:none!important}',
@@ -70,12 +70,16 @@
       '#kv-jarvis-count{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:600 12px Inter,system-ui,sans-serif;color:#b8f6ff;letter-spacing:.04em;opacity:0}',
       '#kv-jarvis-count.on{opacity:1}',
       '#kv-jarvis-status{margin:8px 0 0;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(0,245,255,.28);font:600 13.5px Inter,system-ui,sans-serif;color:#d7fbff;max-width:100%}',
-      '#kv-jarvis-caption{min-height:72px;width:100%;margin:0;padding:12px 14px;border-radius:16px;background:rgba(8,24,28,.72);border:1px solid rgba(139,92,246,.28);color:#f4fbff;font:500 16px/1.45 Inter,system-ui,sans-serif;white-space:pre-wrap}',
+      '#kv-jarvis-caption{min-height:56px;width:100%;margin:0;padding:12px 14px;border-radius:16px;background:rgba(8,24,28,.72);border:1px solid rgba(139,92,246,.28);color:#f4fbff;font:500 16px/1.45 Inter,system-ui,sans-serif;white-space:pre-wrap}',
       '#kv-jarvis-tap{display:none;margin:0;color:#fbbf24;font:600 14px Inter,system-ui,sans-serif}',
       '#kv-jarvis-tap.on{display:block}',
+      '#kv-jarvis-voices{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%;max-width:100%}',
+      '#kv-jarvis-voices button{min-height:36px;padding:0 11px;border-radius:999px;border:1.5px solid rgba(0,245,255,.32);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13px Inter,system-ui,sans-serif;white-space:nowrap}',
+      '#kv-jarvis-voices button[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
       '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:4px}',
       '#kv-jarvis-actions button{min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 14px Inter,system-ui,sans-serif}',
       '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
+      '@media(max-width:480px){#kv-jarvis-voices button{padding:0 9px;font-size:12.5px}}',
       '@media(min-width:768px){#kv-jarvis-orbwrap,#kv-jarvis-canvas{width:280px;height:280px}}'
     ].join('');
     document.head.appendChild(css);
@@ -99,6 +103,7 @@
       '<p id="kv-jarvis-status">🎙️ Đang nghe… (ngừng 3 giây để gửi)</p>' +
       '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
       '<p id="kv-jarvis-caption" aria-live="polite">Anh nói đi, em đang nghe.</p>' +
+      '<div id="kv-jarvis-voices" role="group" aria-label="Giọng Kiến Vàng"></div>' +
       '<div id="kv-jarvis-actions">' +
       '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
       '<button type="button" id="kv-jarvis-end">⏹ Kết thúc phiên nói chuyện</button>' +
@@ -108,6 +113,13 @@
     S.ctx = S.canvas.getContext('2d');
     $('kv-jarvis-mute').addEventListener('click', function (e) { e.preventDefault(); toggleMute(); });
     $('kv-jarvis-end').addEventListener('click', function (e) { e.preventDefault(); closeSession(false); });
+    $('kv-jarvis-voices').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mcg]');
+      if (!b) return;
+      e.preventDefault();
+      pickVoice(b.getAttribute('data-mcg'));
+    });
+    fillVoices();
     S.canvas.addEventListener('click', function (e) { e.preventDefault(); onOrbTap(); });
     window.addEventListener('resize', resizeCanvas);
     return ov;
@@ -148,6 +160,55 @@
     else if (phase === 'speaking') setStatus('🔊 Kiến Vàng đang trả lời… (chạm quả cầu để ngắt lời)');
     else if (phase === 'paused') setStatus('🎙️ Chạm quả cầu để nói tiếp');
   }
+  function voiceList() {
+    try {
+      if (hp() && hp().VOICES && hp().VOICES.length) return hp().VOICES;
+    } catch (e) {}
+    return [
+      { id: 'nu', icon: '👩', shortLabel: 'Hoài My' },
+      { id: 'nam', icon: '👨', shortLabel: 'Nam Minh' },
+      { id: 'trecon', icon: '🧒', shortLabel: 'Trẻ con' },
+      { id: 'onggia', icon: '👴', shortLabel: 'Ông già' },
+      { id: 'longtieng', icon: '🎬', shortLabel: 'Lồng tiếng' },
+      { id: 'kechuyen', icon: '📖', shortLabel: 'Kể chuyện' }
+    ];
+  }
+  function fillVoices() {
+    var box = $('kv-jarvis-voices');
+    if (!box) return;
+    var cur = 'nu';
+    try { if (hp() && hp().persona) cur = hp().persona(); } catch (e) {}
+    var html = '';
+    var list = voiceList();
+    for (var i = 0; i < list.length; i++) {
+      var v = list[i];
+      html += '<button type="button" data-mcg="' + v.id + '" aria-pressed="' + String(v.id === cur) + '">' +
+        (v.icon || '') + ' ' + (v.shortLabel || v.label || v.id) + '</button>';
+    }
+    box.innerHTML = html;
+  }
+  function syncVoices() {
+    var box = $('kv-jarvis-voices');
+    if (!box) return;
+    if (!box.querySelector('[data-mcg]')) fillVoices();
+    var cur = 'nu';
+    try { if (hp() && hp().persona) cur = hp().persona(); } catch (e) {}
+    var btns = box.querySelectorAll('[data-mcg]');
+    for (var i = 0; i < btns.length; i++) btns[i].setAttribute('aria-pressed', String(btns[i].getAttribute('data-mcg') === cur));
+  }
+  function pickVoice(id) {
+    try { if (hp() && hp().setPersona) hp().setPersona(id); } catch (e) {}
+    syncVoices();
+    try {
+      var nodes = document.querySelectorAll('[data-mcg]');
+      var cur = 'nu';
+      try { if (hp() && hp().persona) cur = hp().persona(); } catch (e2) {}
+      for (var i = 0; i < nodes.length; i++) nodes[i].setAttribute('aria-pressed', String(nodes[i].getAttribute('data-mcg') === cur));
+      var sets = document.querySelectorAll('[data-set=mcgioi]');
+      for (var j = 0; j < sets.length; j++) sets[j].setAttribute('aria-pressed', String(sets[j].getAttribute('data-v') === cur));
+    } catch (e) {}
+  }
+
   function muteUi() {
     var btn = $('kv-jarvis-mute');
     if (!btn) return;
@@ -665,6 +726,7 @@
     var ov = $('kv-jarvis-overlay');
     ov.hidden = false;
     muteUi();
+    fillVoices();
     setCaption('Anh nói đi, em đang nghe.');
     setTap(false);
     setPhase('listening');
@@ -691,6 +753,7 @@
 
   function onVoice(ev) {
     if (!S.active || !ev) return;
+    if (ev.state === 'persona') syncVoices();
     if (ev.state === 'start' || ev.state === 'chunk') {
       if (ev.text) setCaption(String(ev.text));
       var wait = 0;
@@ -736,7 +799,8 @@
     history: function () { return S.history.slice(); },
     transcript: transcript,
     simulateResult: simulateResult,
-    commit: commitUtterance
+    commit: commitUtterance,
+    syncVoices: syncVoices
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { ensureDom(); bindVoice(); });
