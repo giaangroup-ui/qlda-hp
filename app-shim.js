@@ -86,6 +86,8 @@
           return;
         }
         var el2 = document.getElementById('fb-login'); if (el2) el2.remove();
+        try { window.dispatchEvent(new Event('hp-login-done')); } catch (e3) {}
+        try { window.dispatchEvent(new Event('hp-auth-ready')); } catch (e4) {}
         if (admin) seedIfEmpty(fb.db).catch(function () {});
         resolve({ fb: fb, user: u, admin: admin, boss: boss, lv: lv, email: email, name: String(u.displayName || '') });
       });

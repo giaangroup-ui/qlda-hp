@@ -67,7 +67,19 @@
     }
   };
 
-  function $(id) { return document.getElementById(id); }
+  function $(id) {
+    var el = document.getElementById(id);
+    if (el) return el;
+    var alias = {
+      'kv-jarvis-mini': 'kv-mini-orb',
+      'kv-mini-orb': 'kv-jarvis-mini',
+      'kv-wake-btn': 'kv-goi-pi',
+      'kv-goi-pi': 'kv-wake-btn',
+      'kv-jarvis-ov': 'kv-jarvis-overlay',
+      'kv-jarvis-overlay': 'kv-jarvis-ov'
+    };
+    return alias[id] ? document.getElementById(alias[id]) : null;
+  }
   function host() { return window.__KVJarvisHost || null; }
   function hp() { return window.HPVoice || null; }
   function now() { return Date.now(); }
@@ -172,12 +184,12 @@
       '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}',
       '#kv-jarvis-actions button{min-height:42px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13.5px Inter,system-ui,sans-serif}',
       '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
-      '#kv-goi-pi{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap}',
-      '#kv-goi-pi[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
-      '#kv-mini-orb{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:46;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55))}',
-      '#kv-mini-orb[hidden]{display:none!important}',
-      '#kv-mini-orb canvas{display:block;width:72px;height:72px;pointer-events:none}',
-      '@media(min-width:960px){#kv-mini-orb{bottom:24px;right:24px}}',
+      '#kv-goi-pi,#kv-wake-btn{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;flex:none;z-index:6}',
+      '#kv-goi-pi[aria-pressed=true],#kv-wake-btn[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
+      '#kv-mini-orb,#kv-jarvis-mini{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(154px + env(safe-area-inset-bottom,0px));z-index:48;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55));pointer-events:auto}',
+      '#kv-mini-orb[hidden],#kv-jarvis-mini[hidden]{display:none!important}',
+      '#kv-mini-orb canvas,#kv-jarvis-mini canvas{display:block;width:72px;height:72px;pointer-events:none}',
+      '@media(min-width:960px){#kv-mini-orb,#kv-jarvis-mini{bottom:108px;right:24px}}',
       '@media (orientation:landscape){',
       '#kv-jarvis-stage{grid-template-columns:minmax(220px,26%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"who orb" "chat orb" "dock dock"}',
       '#kv-jarvis-who{grid-area:who;justify-self:stretch;align-self:start;width:100%}',
@@ -231,6 +243,7 @@
     if (ov) return ov;
     ov = document.createElement('div');
     ov.id = 'kv-jarvis-overlay';
+    ov.setAttribute('data-kv-ov', 'kv-jarvis-ov');
     ov.hidden = true;
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
@@ -327,65 +340,104 @@
   }
 
   function homeBlocked() {
-    var login = $('fb-login');
+    var login = document.getElementById('fb-login');
     if (login) return true;
-    var gate = $('gate');
+    var gate = document.getElementById('gate');
     if (gate && !gate.hidden) return true;
-    var sleep = $('hp-sleep-screen');
+    var sleep = document.getElementById('hp-sleep-screen');
     if (sleep && !sleep.hidden) return true;
     return false;
+  }
+
+  function bindWakeBtn(btn) {
+    if (!btn || btn.dataset.kvBound === '1') return;
+    btn.dataset.kvBound = '1';
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      unlockAudio();
+      setWakeEnabled(!S.wakeOn, true);
+    });
+  }
+
+  function bindMiniBtn(mini) {
+    if (!mini || mini.dataset.kvBound === '1') return;
+    mini.dataset.kvBound = '1';
+    mini.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      unlockAudio();
+      launchFromHome();
+    });
   }
 
   function ensureHomeUi() {
     injectCss();
     var top = document.querySelector('header.top');
-    if (top && !$('kv-goi-pi')) {
-      var btn = document.createElement('button');
+    var btn = document.getElementById('kv-goi-pi') || document.getElementById('kv-wake-btn');
+    if (top && !btn) {
+      btn = document.createElement('button');
       btn.type = 'button';
       btn.id = 'kv-goi-pi';
+      btn.setAttribute('data-kv-wake', 'kv-wake-btn');
       btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-label', 'Gọi Pi');
       btn.textContent = '🎙 Gọi Pi';
-      var gear = $('set-open');
+      var gear = document.getElementById('set-open');
       if (gear && gear.parentNode === top) top.insertBefore(btn, gear);
       else top.appendChild(btn);
-      btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        unlockAudio();
-        setWakeEnabled(!S.wakeOn, true);
-      });
     }
-    if (!$('kv-mini-orb')) {
-      var mini = document.createElement('button');
+    if (btn) {
+      if (!btn.id) btn.id = 'kv-goi-pi';
+      btn.hidden = false;
+      btn.style.display = '';
+      btn.style.visibility = 'visible';
+      btn.style.pointerEvents = 'auto';
+      bindWakeBtn(btn);
+    }
+    var mini = document.getElementById('kv-mini-orb') || document.getElementById('kv-jarvis-mini');
+    if (!mini) {
+      mini = document.createElement('button');
       mini.type = 'button';
       mini.id = 'kv-mini-orb';
+      mini.setAttribute('data-kv-mini', 'kv-jarvis-mini');
       mini.setAttribute('aria-label', 'Mở quả cầu J.A.R.V.I.S.');
       mini.innerHTML = '<canvas id="kv-mini-canvas" width="72" height="72"></canvas>';
       document.body.appendChild(mini);
-      S.mini = $('kv-mini-canvas');
-      S.miniCtx = S.mini.getContext('2d', { alpha: true });
-      mini.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        unlockAudio();
-        launchFromHome();
-      });
-    } else if (!S.mini) {
-      S.mini = $('kv-mini-canvas');
-      S.miniCtx = S.mini && S.mini.getContext('2d', { alpha: true });
     }
+    bindMiniBtn(mini);
+    S.mini = document.getElementById('kv-mini-canvas') || (mini && mini.querySelector('canvas'));
+    if (S.mini && !S.mini.id) S.mini.id = 'kv-mini-canvas';
+    try { S.miniCtx = S.mini && S.mini.getContext('2d', { alpha: true }); } catch (e) { S.miniCtx = null; }
     syncHomeUi();
     resizeMini();
+    startDraw();
   }
 
   function syncHomeUi() {
-    var btn = $('kv-goi-pi');
+    var btn = document.getElementById('kv-goi-pi') || document.getElementById('kv-wake-btn');
     if (btn) {
+      btn.hidden = false;
       btn.setAttribute('aria-pressed', String(!!S.wakeOn));
       btn.textContent = S.wakeOn ? '🎙 Gọi Pi · đang nghe' : '🎙 Gọi Pi';
     }
-    var mini = $('kv-mini-orb');
-    if (mini) mini.hidden = !!(S.active || homeBlocked());
+    var mini = document.getElementById('kv-mini-orb') || document.getElementById('kv-jarvis-mini');
+    if (mini) {
+      var hide = !!(S.active || homeBlocked());
+      mini.hidden = hide;
+      mini.style.pointerEvents = hide ? 'none' : 'auto';
+      if (!hide) {
+        mini.style.display = 'block';
+        mini.style.visibility = 'visible';
+        mini.style.opacity = '1';
+      }
+    }
+  }
+
+  function refreshHomeUi() {
+    try { ensureHomeUi(); } catch (e) {}
+    try { syncHomeUi(); } catch (e2) {}
+    try { startDraw(); } catch (e3) {}
   }
 
   function orbCssSize() {
@@ -1084,6 +1136,7 @@
       } else {
         voice && voice.setMuted && voice.setMuted(true);
         voice && voice.stop && voice.stop();
+        try { window.HPX && HPX.stopTaskChime && HPX.stopTaskChime(); } catch (e) {}
         try { localStorage.setItem('kvvoice', '0'); } catch (e) {}
       }
     } catch (e) {}
@@ -1395,7 +1448,7 @@
         if (!S.ctx) S.ctx = S.canvas.getContext('2d', { alpha: true });
         paintOrb(S.ctx, S.canvas, S.cssSize, S.dpr, S.phase, t, dt);
       }
-      var miniBtn = $('kv-mini-orb');
+      var miniBtn = document.getElementById('kv-mini-orb') || document.getElementById('kv-jarvis-mini');
       if (miniBtn && !miniBtn.hidden && S.mini && S.miniCtx) {
         if (S.mini.width < 4) resizeMini();
         var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -1432,15 +1485,15 @@
   function launchFromHome() {
     unlockAudio();
     stopWake();
+    refreshHomeUi();
     var H = host();
     try {
       if (H && typeof H.openAssistant === 'function') {
         H.openAssistant(true);
-        if (!S.active) openSession();
-        return;
       }
     } catch (e) {}
-    openSession();
+    if (!S.active) openSession();
+    try { syncAgentBadge(); } catch (e2) {}
   }
 
   function openSession() {
@@ -1535,11 +1588,23 @@
     } catch (e) {}
     syncHomeUi();
     startDraw();
-    setInterval(syncHomeUi, 800);
+    setInterval(refreshHomeUi, 800);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) stopWake();
-      else if (S.wakeOn && !S.active) startWake();
+      else {
+        refreshHomeUi();
+        if (S.wakeOn && !S.active) startWake();
+      }
     });
+    window.addEventListener('hp-auth-ready', refreshHomeUi);
+    window.addEventListener('hp-login-done', refreshHomeUi);
+    window.addEventListener('focus', refreshHomeUi);
+    try {
+      var mo = new MutationObserver(function () { refreshHomeUi(); });
+      mo.observe(document.body, { childList: true });
+      var gate = document.getElementById('gate');
+      if (gate) mo.observe(gate, { attributes: true, attributeFilter: ['hidden'] });
+    } catch (e3) {}
   }
 
   window.KV_VOICE_SESSION = {
@@ -1566,8 +1631,11 @@
     usedGetUserMedia: function () { return !!S.usedGum; },
     wakeEnabled: function () { return !!S.wakeOn; },
     setWakeEnabled: function (on) { setWakeEnabled(!!on, true); },
-    launch: launchFromHome
+    launch: launchFromHome,
+    syncHome: refreshHomeUi,
+    refreshHome: refreshHomeUi
   };
+  window.openKV = function () { launchFromHome(); };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
