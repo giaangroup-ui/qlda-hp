@@ -1,6 +1,6 @@
 /* QLDA Hợp Phát – giọng MC tiếng Việt
    Câu cố định: MP3 neural đã thu sẵn (Hoài My / Nam Minh).
-   Mọi câu động: Edge Function qlda-tts (cùng hai giọng neural).
+   Mọi câu động: Edge Function qlda-tts (6 giọng nhân vật).
    Không dùng speechSynthesis. Mất mạng hoặc TTS lỗi thì im lặng, không đọc giọng máy. */
 (function () {
   'use strict';
@@ -8,6 +8,17 @@
   var PERSONA_KEY = 'hp-mcgioi';
   var RATE_KEY = 'hp-vrate';
   var MUTE_KEY = 'hp-vmute';
+  var VOICE_IDS = ['nu', 'nam', 'trecon', 'onggia', 'longtieng', 'kechuyen'];
+  var VOICES = [
+    { id: 'nu', label: 'Hoài My', shortLabel: 'Hoài My', desc: 'Nữ duyên dáng, mặc định', icon: '👩' },
+    { id: 'nam', label: 'Nam Minh', shortLabel: 'Nam Minh', desc: 'Nam trầm ấm', icon: '👨' },
+    { id: 'trecon', label: 'Trẻ con', shortLabel: 'Trẻ con', desc: 'Bé Kiến dễ thương, cao & vui tươi', icon: '🧒' },
+    { id: 'onggia', label: 'Ông già', shortLabel: 'Ông già', desc: 'Lão Kiến hiền hậu, trầm chậm', icon: '👴' },
+    { id: 'longtieng', label: 'Nam lồng tiếng', shortLabel: 'Lồng tiếng', desc: 'Giọng phim/kịch tính', icon: '🎬' },
+    { id: 'kechuyen', label: 'Nữ kể chuyện', shortLabel: 'Kể chuyện', desc: 'Ngọt ngào, truyền cảm', icon: '📖' }
+  ];
+  var VOICE_MAP = {};
+  for (var vi = 0; vi < VOICES.length; vi++) VOICE_MAP[VOICES[vi].id] = VOICES[vi];
   var TTS_URL = 'https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-tts';
   var CACHE_NAME = 'qlda-tts-cache-v1';
   var CACHE_MAX = 150;
@@ -88,15 +99,21 @@
   }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 
+  function isVoice(g) { return VOICE_IDS.indexOf(g) >= 0; }
+  function voiceInfo(id) { return VOICE_MAP[id] || VOICE_MAP.nu; }
+  function clipPersona() {
+    var g = persona();
+    return (g === 'nu' || g === 'nam') ? g : '';
+  }
   function persona() {
     var g = lsGet(PERSONA_KEY, '');
-    if (g === 'nam' || g === 'nu') return g;
+    if (isVoice(g)) return g;
     var old = lsGet('hp-kvgiong', 'auto');
-    if (old === 'nam') return 'nam';
+    if (isVoice(old)) return old;
     return 'nu';
   }
   function setPersona(g) {
-    g = g === 'nam' ? 'nam' : 'nu';
+    g = isVoice(g) ? g : 'nu';
     stop();
     lsSet(PERSONA_KEY, g);
     lsSet('hp-kvgiong', g);
@@ -273,7 +290,8 @@
 
   function voices() { return []; }
   function pickVoice() {
-    return { name: persona() === 'nam' ? 'NamMinh' : 'HoaiMy', lang: 'vi-VN' };
+    var info = voiceInfo(persona());
+    return { name: info.label, lang: 'vi-VN', id: info.id };
   }
 
   function absUrl(src) {
@@ -755,7 +773,8 @@
 
   function knownClip(text) {
     var t = String(text || '').replace(/\s+/g, ' ').trim();
-    var g = persona();
+    var g = clipPersona();
+    if (!g) return '';
     var who = 'ban';
     try {
       var x = localStorage.getItem('hp-kvxung') || '';
@@ -997,8 +1016,12 @@
   });
 
   window.HPVoice = {
+    VOICES: VOICES,
+    VOICE_IDS: VOICE_IDS,
     persona: persona,
     setPersona: setPersona,
+    clipPersona: clipPersona,
+    voiceInfo: voiceInfo,
     rate: rate,
     setRate: setRate,
     muted: muted,
@@ -1022,6 +1045,6 @@
     ttsUrl: TTS_URL,
     isIOS: function () { return isIOS; },
     on: on,
-    label: function () { return persona() === 'nam' ? 'Nam — trầm ấm, nam tính' : 'Nữ — mềm mại, điệu'; }
+    label: function () { var v = voiceInfo(persona()); return v.icon + ' ' + v.label; }
   };
 })();
