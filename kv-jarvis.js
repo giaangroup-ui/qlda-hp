@@ -77,7 +77,7 @@
     css.textContent = [
       '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow-y:auto;',
       'padding:max(18px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));',
-      'background:radial-gradient(120% 80% at 50% 18%,rgba(8,28,42,.92),rgba(3,8,14,.96) 58%,rgba(2,6,10,.98));color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent;pointer-events:auto;touch-action:manipulation}',
+      'background:radial-gradient(120% 80% at 50% 18%,#081c2a 0%,#03080e 58%,#02060a 100%);color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent;pointer-events:auto;touch-action:manipulation}',
       '#kv-jarvis-overlay[hidden]{display:none!important}',
       '#kv-jarvis-overlay:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 38%,rgba(0,245,255,.18),transparent 40%),radial-gradient(circle at 50% 62%,rgba(139,92,246,.14),transparent 50%),radial-gradient(circle at 50% 50%,rgba(251,191,36,.06),transparent 62%)}',
       '#kv-jarvis-stage{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:12px;width:min(560px,100%)}',

@@ -585,7 +585,7 @@ img.cr.sm{filter:drop-shadow(0 1px 1px rgba(0,40,30,.2))}
 header.top{position:relative;z-index:5;min-height:76px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
 .hlane{position:relative;flex:1;min-width:0;height:68px}
-#mybug{position:absolute;left:0;top:2px;width:64px;height:64px;z-index:2;transition:transform 3s linear;will-change:transform}
+#mybug{position:absolute;left:0;top:2px;width:64px;height:64px;z-index:4;transition:transform 3s linear;will-change:transform}
 #mybug .bd{width:100%;height:100%;transition:transform .35s}
 #mybug.l .bd{transform:scaleX(-1)}
 #mybug img.cr{width:64px;height:64px;object-fit:contain;cursor:pointer;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
@@ -2087,10 +2087,11 @@ function mbThoughts(){const v=location.hash.slice(1)||'dieu-hanh';const W=mbWho(
 function mbInit(){const el=$('#mybug');if(!el)return;const W=mbWho();if(!W.pid&&(S.owner||S.boss)){el.hidden=true;return}const cr=W.pid?crOf(W.pid):'kien',k=crKey(cr);
  if(el.dataset.k!==k){el.dataset.k=k;el.querySelector('.bd').innerHTML=crit(cr,'cr');el.classList.toggle('fly',GFLY.has(k))}
  el.hidden=false;if(MB.on)return;MB.on=true;
+ const [laneA]=mbLane();if(MB.x<laneA){MB.x=laneA;el.style.transform=`translateX(${laneA}px)`}
  el.addEventListener('click',e=>{if(e.target.closest('img')||e.target.closest('#mybug')){e.preventDefault();e.stopPropagation();const pid=mbWho().pid;if(pid)stageOpenAgent(pid);else mbThink(true)}});
  setTimeout(()=>mbThink(true),600);MB.th=setInterval(()=>mbThink(true),9000);
  MB.t=setTimeout(mbWalk,2500)}
-function mbLane(){const w=($('#hlane')?.clientWidth)||320;return [4,Math.max(40,w-68)]}
+function mbLane(){const lane=$('#hlane'),w=(lane?.clientWidth)||320;let a=4;if(innerWidth>=960&&lane){a=Math.max(4,228-lane.getBoundingClientRect().left)}return [a,Math.max(a+48,w-68)]}
 function mbFit(){const el=$('#mybug'),t=el?.querySelector('.th');if(!t)return;const [a,b]=mbLane(),w=b+68;el.classList.toggle('r',MB.x>(a+b)/2);t.style.maxWidth=Math.max(120,Math.min(300,el.classList.contains('r')?MB.x-10:w-MB.x-78))+'px'}
 function mbWalk(){const el=$('#mybug');if(!el||el.hidden){MB.on=false;return}if(PREF('calm','0')==='1'){MB.t=setTimeout(mbWalk,5000);return}const [a,b]=mbLane();
  const nx=a+Math.random()*(b-a);const d=Math.min(8,Math.max(1.4,Math.abs(nx-MB.x)/40));
