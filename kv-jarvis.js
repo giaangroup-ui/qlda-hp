@@ -69,6 +69,22 @@
     } catch (e) {}
     return { pid: 'kien', name: 'Kiến Vàng', label: 'Kiến Vàng', img: 'icons/b07.webp', role: 'Trợ lý' };
   }
+  function addressing() {
+    try {
+      var H = host();
+      if (H && typeof H.addressing === 'function') {
+        var a = H.addressing();
+        if (a && a.xung) return a;
+      }
+    } catch (e) {}
+    try {
+      var x = localStorage.getItem('hp-kvxung') || '';
+      if (x === 'anh' || x === 'chị' || x === 'bạn') return { xung: x, Xung: x.charAt(0).toUpperCase() + x.slice(1) };
+    } catch (e2) {}
+    return { xung: 'bạn', Xung: 'Bạn' };
+  }
+  function xung() { return addressing().xung || 'bạn'; }
+  function Xung() { var a = addressing(); return a.Xung || ((a.xung || 'bạn').charAt(0).toUpperCase() + (a.xung || 'bạn').slice(1)); }
 
   function injectCss() {
     if ($('kv-jarvis-css')) return;
@@ -84,8 +100,8 @@
       '#kv-jarvis-who{display:flex;align-items:center;justify-content:center;gap:10px;max-width:100%;padding:6px 12px 6px 6px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(0,245,255,.28);box-shadow:0 0 24px rgba(0,245,255,.12)}',
       '#kv-jarvis-mascot{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,245,255,.45))}',
       '#kv-jarvis-name{font:700 14.5px Inter,system-ui,sans-serif;color:#e8fbff;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,78vw)}',
-      '#kv-jarvis-orbwrap{position:relative;width:250px;height:250px;display:grid;place-items:center}',
-      '#kv-jarvis-canvas{width:250px;height:250px;display:block;cursor:pointer;border-radius:50%;background:transparent}',
+      '#kv-jarvis-orbwrap{position:relative;width:250px;height:250px;display:grid;place-items:center;background:transparent;border:0;box-shadow:none;overflow:visible}',
+      '#kv-jarvis-canvas{width:250px;height:250px;display:block;cursor:pointer;border:0;border-radius:0;outline:none;box-shadow:none;background:transparent!important;background-color:transparent!important;-webkit-tap-highlight-color:transparent}',
       '#kv-jarvis-ring{position:absolute;inset:-10px;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s}',
       '#kv-jarvis-ring.on{opacity:1}',
       '#kv-jarvis-ring svg{width:100%;height:100%;transform:rotate(-90deg)}',
@@ -128,7 +144,7 @@
       '<div id="kv-jarvis-count"></div></div>' +
       '<p id="kv-jarvis-status">🎙️ Đang nghe… (ngừng 3 giây để gửi)</p>' +
       '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
-      '<p id="kv-jarvis-caption" aria-live="polite">Anh nói đi, em đang nghe.</p>' +
+      '<p id="kv-jarvis-caption" aria-live="polite">Bạn nói đi, em đang nghe.</p>' +
       '<div id="kv-jarvis-voices" role="group" aria-label="Giọng nói"></div>' +
       '<div id="kv-jarvis-actions">' +
       '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
@@ -136,6 +152,11 @@
       '</div></div>';
     document.body.appendChild(ov);
     S.canvas = $('kv-jarvis-canvas');
+    S.canvas.style.background = 'transparent';
+    S.canvas.style.backgroundColor = 'transparent';
+    S.canvas.style.border = '0';
+    S.canvas.style.boxShadow = 'none';
+    S.canvas.style.borderRadius = '0';
     S.ctx = S.canvas.getContext('2d', { alpha: true });
     function overlayControl(el) {
       return !!(el && el.closest && el.closest('button, a, input, textarea, select, canvas, [data-mcg]'));
@@ -205,7 +226,7 @@
     var name = $('kv-jarvis-name');
     var img = $('kv-jarvis-mascot');
     var ov = $('kv-jarvis-overlay');
-    if (name) name.textContent = info.label || info.name;
+    if (name) name.textContent = info.label || info.name || 'Kiến Vàng';
     if (img) {
       img.src = info.img || 'icons/b07.webp';
       img.alt = info.name || '';
@@ -430,7 +451,7 @@
     if (!Ctor) {
       setTap(true);
       setPhase('paused');
-      setCaption('Máy này chưa nhận giọng nói trên trình duyệt. Anh dùng ô chữ trên màn hình trò chuyện giúp em.');
+      setCaption('Máy này chưa nhận giọng nói trên trình duyệt. ' + Xung() + ' dùng ô chữ trên màn hình trò chuyện giúp em.');
       return;
     }
     stopRec();
@@ -480,7 +501,7 @@
       if (err === 'not-allowed' || err === 'service-not-allowed') {
         setTap(true);
         setPhase('paused');
-        setCaption('Máy chưa cho phép micro. Anh chạm quả cầu rồi cho phép giúp em.');
+        setCaption('Máy chưa cho phép micro. ' + Xung() + ' chạm quả cầu rồi cho phép giúp em.');
         return;
       }
       if (err === 'aborted') return;
@@ -518,7 +539,7 @@
     S.finals = '';
     S.interim = '';
     clearSilence();
-    setCaption('Anh nói tiếp đi, em đang nghe.');
+    setCaption(Xung() + ' nói tiếp đi, em đang nghe.');
     setTap(false);
     setPhase('listening');
     startRec();
@@ -834,20 +855,25 @@
 
     var energy = vis.energy;
     var pal = phasePalette(phase, vis.hueShift);
-    var R = css * 0.205 * (1 + vis.breath * 0.18);
+    var maxR = css * 0.5 * 0.90;
+    var R = Math.min(css * 0.205 * (1 + vis.breath * 0.18), maxR * 0.42);
 
     ctx.setTransform(S.dpr, 0, 0, S.dpr, 0, 0);
     ctx.clearRect(0, 0, css, css);
     ctx.save();
     ctx.translate(css / 2, css / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, maxR, 0, Math.PI * 2);
+    ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
 
-    var auraR = R * (2.35 + vis.breath * 0.35);
+    var auraR = Math.min(R * (2.35 + vis.breath * 0.35), maxR);
     var aura = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, auraR);
     aura.addColorStop(0, hsla(pal.h1, pal.sat, 62, 0.34 + energy * 0.22));
     aura.addColorStop(0.28, hsla(pal.h2, pal.sat, 52, 0.18 + energy * 0.12));
     aura.addColorStop(0.58, hsla(pal.h3, 80, 48, 0.08 + energy * 0.08));
-    aura.addColorStop(1, 'rgba(4,10,16,0)');
+    aura.addColorStop(0.82, hsla(pal.h3, 70, 40, 0.02));
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
     ctx.arc(0, 0, auraR, 0, Math.PI * 2);
@@ -901,9 +927,9 @@
     }
 
     var ringTight = phase === 'thinking' ? 0.92 : 1;
-    drawHudRing(ctx, R * 1.42 * ringTight, t, vis.ringSpeed, 1, energy, pal, 7, 48);
-    drawHudRing(ctx, R * 1.62 * ringTight, t, vis.ringSpeed * 0.72, -1, energy, pal, 5, 36);
-    drawHudRing(ctx, R * 1.84 * ringTight, t, vis.ringSpeed * 0.48, 1, energy, pal, 9, 60);
+    drawHudRing(ctx, Math.min(R * 1.42 * ringTight, maxR * 0.78), t, vis.ringSpeed, 1, energy, pal, 7, 48);
+    drawHudRing(ctx, Math.min(R * 1.62 * ringTight, maxR * 0.86), t, vis.ringSpeed * 0.72, -1, energy, pal, 5, 36);
+    drawHudRing(ctx, Math.min(R * 1.84 * ringTight, maxR * 0.92), t, vis.ringSpeed * 0.48, 1, energy, pal, 9, 60);
 
     var coreR = R * (0.42 + energy * 0.08);
     var core = ctx.createRadialGradient(-coreR * 0.18, -coreR * 0.22, coreR * 0.04, 0, 0, coreR);
@@ -945,7 +971,7 @@
     muteUi();
     fillVoices();
     syncAgentBadge();
-    setCaption('Anh nói đi, em đang nghe.');
+    setCaption(Xung() + ' nói đi, em đang nghe.');
     setTap(false);
     setPhase('listening');
     startDraw();
