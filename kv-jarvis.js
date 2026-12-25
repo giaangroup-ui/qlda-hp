@@ -79,7 +79,7 @@
       '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:4px}',
       '#kv-jarvis-actions button{min-height:46px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 14px Inter,system-ui,sans-serif}',
       '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
-      '@media(max-width:480px){#kv-jarvis-voices{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;justify-content:flex-start;padding-bottom:2px}#kv-jarvis-voices button{flex:none}}',
+      '@media(max-width:480px){#kv-jarvis-voices button{padding:0 9px;font-size:12.5px}}',
       '@media(min-width:768px){#kv-jarvis-orbwrap,#kv-jarvis-canvas{width:280px;height:280px}}'
     ].join('');
     document.head.appendChild(css);
