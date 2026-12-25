@@ -4,7 +4,8 @@
       Khóa Claude riêng của quản trị chỉ còn là dự phòng khi cả hai đường trên không dùng được.
    2) Tự cập nhật im lặng khi có bản mới (không hiện banner, không hỏi người dùng).
    3) Chấm công vào/ra theo vị trí công ty, bảng tháng, xuất CSV.
-   4) Kho pháp luật: nạp qlda-law v2 (bản 2026-12-25.12), lưu máy 6 giờ, không đè văn bản người dùng đã thêm. */
+   4) Kho pháp luật: nạp qlda-law v2 (bản 2026-12-25.13), lưu máy 6 giờ, không đè văn bản người dùng đã thêm. */
+
 (function () {
   'use strict';
   var API = 'https://api.anthropic.com/v1/messages';
@@ -417,7 +418,11 @@
   function myInfo() {
     var h = hp(), pid = null, ten = '';
     try { pid = h.myPid(); ten = pid ? h.pname(pid) : ''; } catch (e) {}
-    return { uid: A.user.uid, email: A.email, pid: pid || '', ten: ten || A.email };
+    if (!ten) {
+      try { ten = (A && A.user && (A.user.displayName || A.name)) || ''; } catch (e2) {}
+    }
+    if (!ten && A && A.email) ten = String(A.email).split('@')[0];
+    return { uid: A.user.uid, email: A.email, pid: pid || '', ten: String(ten || '').slice(0, 80) };
   }
   async function ccLoad() {
     try {
@@ -1252,7 +1257,15 @@
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(PUSH.vapid) });
       PUSH.endpoint = sub.endpoint;
       var info = myInfo();
-      var saved = await pushApi({ action: 'subscribe', uid: A.user.uid, ten: String(info.ten || '').slice(0, 80), ios: isIOS(), subscription: sub.toJSON() });
+      var ten = String(info.ten || '').trim();
+      if (!ten || ten.indexOf('@') >= 0) {
+        try {
+          var h = hp();
+          var pid = h && h.myPid && h.myPid();
+          if (pid && h.pname) ten = String(h.pname(pid) || ten);
+        } catch (e2) {}
+      }
+      var saved = await pushApi({ action: 'subscribe', uid: A.user.uid, ten: String(ten || info.ten || '').slice(0, 80), ios: isIOS(), subscription: sub.toJSON() });
       if (!saved || saved.ok === false) throw new Error('subscribe');
       pushSetOptOut(false);
       PUSH.st = 'ok'; pushUi(); return true;
@@ -1367,6 +1380,129 @@
     autoArm: pushAutoArm
   };
 
+  /* Việc mới: chuông kiểu Zalo + thẻ nổi khi đang mở app */
+  var TASK_ALERT = { ctx: null, osc: [], hideTimer: 0, lastId: '', banner: null };
+  function taskSoundMuted() {
+    try { if (window.HPVoice && HPVoice.muted && HPVoice.muted()) return true; } catch (e) {}
+    try { if (localStorage.getItem('kvvoice') === '0') return true; } catch (e2) {}
+    try { if (localStorage.getItem('hp-vmute') === '1') return true; } catch (e3) {}
+    return false;
+  }
+  function stopTaskChime() {
+    try {
+      (TASK_ALERT.osc || []).forEach(function (n) { try { n.stop(); } catch (e) {} try { n.disconnect(); } catch (e2) {} });
+    } catch (e3) {}
+    TASK_ALERT.osc = [];
+    try { if (TASK_ALERT.ctx && TASK_ALERT.ctx.state === 'running') TASK_ALERT.ctx.suspend(); } catch (e4) {}
+  }
+  function playTaskChime() {
+    if (taskSoundMuted()) return false;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      if (!TASK_ALERT.ctx) TASK_ALERT.ctx = new AC();
+      var ctx = TASK_ALERT.ctx;
+      try {
+        (TASK_ALERT.osc || []).forEach(function (n) { try { n.stop(); } catch (e) {} });
+      } catch (e0) {}
+      TASK_ALERT.osc = [];
+      if (ctx.state === 'suspended') ctx.resume();
+      function tone(freq, t0, dur) {
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t0); o.stop(t0 + dur + 0.02);
+        TASK_ALERT.osc.push(o);
+      }
+      var now = ctx.currentTime;
+      tone(880, now, 0.16);
+      tone(1318, now + 0.18, 0.22);
+      TASK_ALERT.played = Date.now();
+      return true;
+    } catch (e) { return false; }
+  }
+  function hideTaskBanner() {
+    var el = TASK_ALERT.banner || document.getElementById('hp-task-banner');
+    if (el) el.hidden = true;
+    if (TASK_ALERT.hideTimer) { clearTimeout(TASK_ALERT.hideTimer); TASK_ALERT.hideTimer = 0; }
+  }
+  function ensureTaskBanner() {
+    injectTaskCss();
+    var el = document.getElementById('hp-task-banner');
+    if (el) { TASK_ALERT.banner = el; return el; }
+    el = document.createElement('div');
+    el.id = 'hp-task-banner';
+    el.hidden = true;
+    el.setAttribute('role', 'status');
+    el.innerHTML = '<div class="hp-tb-in"><div class="hp-tb-txt"><b id="hp-tb-from">🔔 Việc mới</b><span id="hp-tb-title"></span><small id="hp-tb-han"></small></div><div class="hp-tb-act"><button type="button" id="hp-tb-open">Xem ngay</button><button type="button" id="hp-tb-x" aria-label="Đóng">×</button></div></div>';
+    document.body.appendChild(el);
+    el.querySelector('#hp-tb-x').onclick = function (e) { e.preventDefault(); hideTaskBanner(); };
+    el.querySelector('#hp-tb-open').onclick = function (e) {
+      e.preventDefault();
+      var id = el.getAttribute('data-task') || '';
+      hideTaskBanner();
+      if (id) location.hash = '#viec=' + id;
+      try { window.__HP && window.__HP.openTaskHash && window.__HP.openTaskHash(); } catch (err) {}
+    };
+    TASK_ALERT.banner = el;
+    return el;
+  }
+  function showTaskBanner(info) {
+    info = info || {};
+    var el = ensureTaskBanner();
+    var from = info.fromName || info.from || 'Quản trị';
+    el.querySelector('#hp-tb-from').textContent = '🔔 Việc mới từ ' + from;
+    el.querySelector('#hp-tb-title').textContent = info.title || info.noiDung || 'Bạn vừa được giao việc mới';
+    el.querySelector('#hp-tb-han').textContent = info.deadline || info.han ? ('Hạn nộp: ' + (info.deadline || info.han)) : '';
+    el.setAttribute('data-task', info.taskId || info.id || '');
+    el.hidden = false;
+    el.classList.remove('out');
+    void el.offsetWidth;
+    el.classList.add('in');
+    if (TASK_ALERT.hideTimer) clearTimeout(TASK_ALERT.hideTimer);
+    TASK_ALERT.hideTimer = setTimeout(hideTaskBanner, 9000);
+    TASK_ALERT.lastId = info.taskId || info.id || '';
+  }
+  function onNewTask(ev) {
+    ev = ev || {};
+    var t = ev.task || ev;
+    var id = ev.id || t.taskId || t.id || '';
+    if (id && TASK_ALERT.lastId === id && TASK_ALERT.banner && !TASK_ALERT.banner.hidden) return;
+    var from = t.fromName || t.giaoBoi || '';
+    try {
+      var h = hp();
+      if (!from || from === 'anh' || from === 'sep') from = 'Gia Ân';
+      else if (h && h.pname && h.S && h.S.pp && h.S.pp.has(from)) from = h.pname(from);
+    } catch (e) {}
+    playTaskChime();
+    showTaskBanner({
+      taskId: id,
+      title: t.noiDung || t.title || '',
+      deadline: t.han || t.deadline || '',
+      fromName: from
+    });
+  }
+  function injectTaskCss() {
+    if (document.getElementById('hp-task-css')) return;
+    var css = document.createElement('style');
+    css.id = 'hp-task-css';
+    css.textContent = '#hp-task-banner{position:fixed;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));top:max(10px,env(safe-area-inset-top,0px));z-index:220;display:flex;justify-content:center;pointer-events:none}#hp-task-banner[hidden]{display:none!important}#hp-task-banner .hp-tb-in{pointer-events:auto;display:flex;gap:10px;align-items:center;width:min(560px,100%);padding:12px 12px 12px 14px;border-radius:16px;background:#0b3a31;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.28);transform:translateY(-120%);transition:transform .28s ease}#hp-task-banner.in .hp-tb-in{transform:translateY(0)}#hp-task-banner .hp-tb-txt{flex:1;min-width:0}#hp-task-banner b{display:block;font-size:13px;color:#c8f169}#hp-task-banner span{display:block;font-size:15px;font-weight:700;margin-top:2px}#hp-task-banner small{display:block;margin-top:2px;color:#e6f5c8;font-size:12.5px}#hp-task-banner button{min-height:36px;border:0;border-radius:999px;padding:0 12px;font:700 13px Inter,system-ui,sans-serif}#hp-tb-open{background:#c8f169;color:#0b3a31}#hp-tb-x{background:transparent;color:#fff;font-size:22px;padding:0 8px}';
+    document.head.appendChild(css);
+  }
+  async function pushResubIfNamed() {
+    try {
+      if (!A || !A.user) return;
+      var info = myInfo();
+      if (!info.ten || info.ten.indexOf('@') >= 0) return;
+      if (Notification.permission === 'granted' && !pushOptOut()) await pushToken(false);
+    } catch (e) {}
+  }
+
   async function boot() {
     try { if (window.__fbMembers) A = await window.__fbMembers(); } catch (e) {}
     if (!A) return;
@@ -1375,11 +1511,15 @@
     if (A.admin && CFG == null) await loadCfg();
     if (hp() && hp().S && !hp().S.ai) applyAi();
     try { if (window.__HP && window.__HP.lawFetch) window.__HP.lawFetch(false); } catch (e) {}
+    injectTaskCss();
     ccLoad();
     pushLoad();
     ccRemindStart();
+    setTimeout(pushResubIfNamed, 2500);
+    setTimeout(pushResubIfNamed, 8000);
+    try { window.addEventListener('hp-auth-ready', function () { setTimeout(pushResubIfNamed, 800); try { window.__HP && window.__HP.kvSyncHome && window.__HP.kvSyncHome(); } catch (e) {} }); } catch (e) {}
   }
 
-  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, builtinAi: BUILTIN_AI, builtinTest: builtinTest, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } }, _upd: { isBusy: isBusy, wantUpdate: wantUpdate, tryApply: tryApply, pending: function () { return PEND; }, reloading: function () { return RELOADING; } } };
+  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, builtinAi: BUILTIN_AI, builtinTest: builtinTest, onNewTask: onNewTask, notifyTask: onNewTask, playTaskChime: playTaskChime, stopTaskChime: stopTaskChime, showTaskBanner: showTaskBanner, hideTaskBanner: hideTaskBanner, taskSoundMuted: taskSoundMuted, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } }, _upd: { isBusy: isBusy, wantUpdate: wantUpdate, tryApply: tryApply, pending: function () { return PEND; }, reloading: function () { return RELOADING; } } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { boot(); swWatch(); }); else { boot(); swWatch(); }
 })();

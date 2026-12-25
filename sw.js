@@ -1,5 +1,5 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
-const VER = 'qlda-hp-v41';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
+const VER = 'qlda-hp-v42';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
 const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'kv-jarvis.js', 'hp-extra.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png'].map(p => BASE + p);
 const APP_JS = ['firebase-config.js', 'app-shim.js', 'hp-voice.js', 'kv-jarvis.js', 'hp-extra.js'];
@@ -86,17 +86,26 @@ self.addEventListener('push', e => {
     try { d = { body: e.data ? e.data.text() : '' }; } catch (__) { d = {}; }
   }
   const n = d.notification || {}, x = d.data || {};
-  const title = d.title || n.title || x.title || 'QLDA Hợp Phát';
-  const body = d.body || n.body || x.body || 'Đến giờ chấm công rồi nhé!';
-  const tag = d.tag || x.tag || 'qlda-cc';
-  const url = d.url || x.url || './';
-  e.waitUntil(self.registration.showNotification(title, {
+  const type = d.type || n.type || x.type || '';
+  const isTask = type === 'new_task' || d.action === 'notify_task' || x.action === 'notify_task';
+  const title = d.title || n.title || x.title || (isTask ? 'Việc mới' : 'QLDA Hợp Phát');
+  const body = d.body || n.body || x.body || (isTask ? 'Bạn vừa được giao việc mới.' : 'Đến giờ chấm công rồi nhé!');
+  const tag = d.tag || x.tag || (isTask ? ('qlda-task-' + (d.taskId || x.taskId || Date.now())) : 'qlda-cc');
+  const url = d.url || x.url || (isTask && (d.taskId || x.taskId) ? ('./#viec=' + (d.taskId || x.taskId)) : './');
+  const opt = {
     body,
     icon: BASE + 'app-icons/icon-192.png',
     badge: BASE + 'app-icons/icon-192.png',
     tag,
-    data: { url }
-  }));
+    data: { url, type: isTask ? 'new_task' : type, taskId: d.taskId || x.taskId || '' }
+  };
+  if (isTask) {
+    opt.requireInteraction = true;
+    opt.renotify = true;
+    opt.silent = false;
+    opt.vibrate = [220, 100, 220, 100, 320];
+  }
+  e.waitUntil(self.registration.showNotification(title, opt));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
