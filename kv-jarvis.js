@@ -184,6 +184,13 @@
       '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}',
       '#kv-jarvis-actions button{min-height:42px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13.5px Inter,system-ui,sans-serif}',
       '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
+      '#kv-jarvis-help{width:100%;max-width:560px;margin:0;padding:10px 12px;border-radius:14px;background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45);color:#fff4d6;font:500 13.5px/1.45 Inter,system-ui,sans-serif;text-align:left;white-space:normal}',
+      '#kv-jarvis-help[hidden],#kv-jarvis-type[hidden]{display:none!important}',
+      '#kv-jarvis-help b{color:#fde68a}',
+      '#kv-jarvis-type{display:flex;gap:6px;width:100%;max-width:560px;margin:0}',
+      '#kv-jarvis-typein{flex:1;min-width:0;min-height:42px;padding:0 12px;border-radius:12px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.08);color:#fff;font:500 16px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-type button{min-height:42px;padding:0 16px;border-radius:12px;border:0;background:#c8f169;color:#0b3a31;font:700 14px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-help,#kv-jarvis-type{flex:0 0 auto;width:100%}',
       '#kv-goi-pi,#kv-wake-btn{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;flex:none;z-index:6}',
       '#kv-goi-pi[aria-pressed=true],#kv-wake-btn[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
       '#kv-mini-orb,#kv-jarvis-mini{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(154px + env(safe-area-inset-bottom,0px));z-index:48;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55));pointer-events:auto}',
@@ -262,8 +269,11 @@
       '<p id="kv-jarvis-status">🎙️ Đang nghe… (ngừng 3 giây để gửi)</p>' +
       '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
       '<p id="kv-jarvis-caption" aria-live="polite">Bạn nói đi, em đang nghe.</p>' +
+      '<div id="kv-jarvis-help" role="status" hidden></div>' +
+      '<form id="kv-jarvis-type" hidden autocomplete="off"><input id="kv-jarvis-typein" type="text" enterkeyhint="send" placeholder="Gõ chữ để nói với em" aria-label="Gõ chữ để nói"><button type="submit">Gửi</button></form>' +
       '<div id="kv-jarvis-voices" role="group" aria-label="Giọng nói"></div>' +
       '<div id="kv-jarvis-actions">' +
+      '<button type="button" id="kv-jarvis-kb">⌨️ Gõ chữ</button>' +
       '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
       '<button type="button" id="kv-jarvis-end">⏹ Kết thúc phiên nói chuyện</button>' +
       '</div></div></div>';
@@ -298,6 +308,20 @@
     });
     $('kv-jarvis-mute').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleMute(); });
     $('kv-jarvis-end').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeSession(false); });
+    $('kv-jarvis-kb').addEventListener('click', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var f = $('kv-jarvis-type');
+      showType(!!(f && f.hidden), true);
+    });
+    $('kv-jarvis-type').addEventListener('submit', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var inp = $('kv-jarvis-typein');
+      var t = inp ? String(inp.value || '').trim() : '';
+      if (!t) return;
+      inp.value = '';
+      try { inp.blur(); } catch (err) {}
+      sendText(t);
+    });
     $('kv-jarvis-voices').addEventListener('click', function (e) {
       var b = e.target.closest('[data-mcg]');
       if (!b) return;
@@ -366,6 +390,7 @@
     mini.addEventListener('click', function (e) {
       e.preventDefault();
       e.stopPropagation();
+      S.tapAt = now();
       unlockAudio();
       launchFromHome();
     });
@@ -913,9 +938,7 @@
     stopWake();
     var Ctor = SR();
     if (!Ctor) {
-      setTap(true);
-      setPhase('paused');
-      setCaption('Máy này chưa nhận giọng nói trên trình duyệt. ' + Xung() + ' dùng ô chữ trên màn hình trò chuyện giúp em.');
+      micFail(inAppName() ? 'inapp' : 'nosr');
       return;
     }
     stopRec();
@@ -935,14 +958,18 @@
     rec.onstart = function () {
       if (gen !== S.recGen) return;
       S.recOn = true;
+      S.recStarted = true;
+      S.capErr = 0;
+      try { localStorage.setItem('hp-mic-ok', '1'); } catch (e) {}
       rememberMicGrant();
       setTap(false);
       if (S.phase !== 'listening') setPhase('listening');
     };
-    rec.onsoundstart = function () { if (gen === S.recGen) bumpListen(0.55); };
-    rec.onspeechstart = function () { if (gen === S.recGen) bumpListen(0.72); };
+    rec.onsoundstart = function () { if (gen === S.recGen) { heard(); bumpListen(0.55); } };
+    rec.onspeechstart = function () { if (gen === S.recGen) { heard(); bumpListen(0.72); } };
     rec.onresult = function (ev) {
       if (gen !== S.recGen || !S.active || S.phase !== 'listening') return;
+      heard();
       var interim = '';
       var got = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
@@ -970,12 +997,31 @@
       if (gen !== S.recGen) return;
       var err = ev && ev.error;
       if (err === 'not-allowed' || err === 'service-not-allowed') {
-        setTap(true);
-        setPhase('paused');
-        setCaption('Máy chưa cho phép micro. ' + Xung() + ' chạm quả cầu rồi cho phép giúp em.');
+        if (S.recStarted || micGrantedBefore()) {
+          // Máy đã từng nghe được: lỗi thường chỉ thoáng qua (iPhone đang phát tiếng). Dừng nhẹ như bản cũ, chạm quả cầu là nghe lại.
+          setTap(true);
+          setPhase('paused');
+          setCaption(Xung() + ' chạm quả cầu để em nghe tiếp nhé.');
+          return;
+        }
+        micFail(inAppName() ? 'inapp' : (err === 'not-allowed' ? 'denied' : 'service'));
         return;
       }
-      if (err === 'aborted') return;
+      if (err === 'audio-capture') {
+        var talkingNow = false;
+        try { talkingNow = !!(hp() && hp().speaking && hp().speaking()); } catch (e1) {}
+        if (talkingNow || S.heardAny) return;
+        S.capErr = (S.capErr || 0) + 1;
+        if (S.capErr >= 4) { micFail('capture'); return; }
+        return;
+      }
+      if (err === 'language-not-supported') { micFail('lang'); return; }
+      if (err === 'network') {
+        S.netErr = (S.netErr || 0) + 1;
+        if (S.netErr >= 4 && !S.heardAny) { micFail('network'); return; }
+        return;
+      }
+      if (err === 'aborted' || err === 'no-speech') return;
     };
     rec.onend = function () {
       if (gen !== S.recGen) return;
@@ -995,17 +1041,128 @@
       rec.start();
       S.recOn = true;
       setPhase('listening');
+      if (!S.heardAny && !S.quietTimer) armQuiet();
       startAnalyser();
     } catch (e) {
       S.recOn = false;
       setTap(true);
       setPhase('paused');
+      if (inAppName()) micFail('inapp');
     }
+  }
+
+  /* ---- Micro trên máy từng người: báo rõ lý do, hướng dẫn, dự phòng gõ chữ ---- */
+  var UA = navigator.userAgent || '';
+  function inAppName() {
+    if (/Zalo/i.test(UA)) return 'Zalo';
+    if (/FBAN|FBAV|FB_IAB|FBIOS|Messenger/i.test(UA)) return 'Facebook';
+    if (/Instagram/i.test(UA)) return 'Instagram';
+    if (/Line\//i.test(UA)) return 'Line';
+    if (/MicroMessenger/i.test(UA)) return 'WeChat';
+    if (/TikTok|musical_ly|BytedanceWebview/i.test(UA)) return 'TikTok';
+    if (/; wv\)/.test(UA)) return 'một ứng dụng khác';
+    return '';
+  }
+  function isStandalone() {
+    try { if (window.navigator.standalone) return true; } catch (e) {}
+    try { if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true; } catch (e2) {}
+    return false;
+  }
+  function browserHint() {
+    return isIOS ? 'Safari' : 'Chrome';
+  }
+  function micHelpText(kind) {
+    var X = Xung(), x = xung(), app = inAppName(), br = browserHint();
+    if (kind === 'inapp') return X + ' đang mở app ngay trong <b>' + app + '</b>, nơi này không cho nghe giọng nói. ' + X + ' bấm nút <b>⋯</b> ở góc màn hình, chọn <b>Mở bằng trình duyệt</b> (' + br + '), đăng nhập rồi chạm quả cầu. Trong lúc này ' + x + ' gõ chữ bên dưới cũng được.';
+    if (kind === 'nosr') return 'Trình duyệt này chưa nhận được giọng nói. ' + X + ' mở link app bằng <b>' + br + '</b>' + (isIOS ? ' trên iPhone' : '') + ' rồi chạm quả cầu. Trong lúc này ' + x + ' gõ chữ bên dưới cũng được.';
+    if (kind === 'denied') return 'Micro đang bị chặn cho app. ' + (isIOS
+      ? X + ' vào <b>Cài đặt</b> của iPhone, chọn <b>Safari</b> (hoặc mục Ứng dụng › Safari), mở <b>Micrô</b> và chọn <b>Hỏi</b> hoặc <b>Cho phép</b>. Nếu Safari có chữ <b>aA</b> trên thanh địa chỉ, chạm vào đó › Cài đặt trang web › Micrô › Cho phép.'
+      : X + ' chạm biểu tượng ổ khóa cạnh địa chỉ trang, mở <b>Quyền</b> › <b>Micrô</b> › Cho phép.') + ' Xong ' + x + ' chạm quả cầu để thử lại.';
+    if (kind === 'service') return isIOS
+      ? 'iPhone đang tắt nhận giọng nói cho trình duyệt. ' + X + ' vào <b>Cài đặt › Cài đặt chung › Bàn phím</b>, bật <b>Đọc chính tả</b>; nếu vẫn chưa được thì bật thêm <b>Siri</b>. Xong ' + x + ' chạm quả cầu để thử lại.'
+      : 'Trình duyệt đang tắt dịch vụ nhận giọng nói. ' + X + ' thử mở app bằng <b>Chrome</b> mới nhất rồi chạm quả cầu.';
+    if (kind === 'capture') return 'Máy chưa lấy được micro. Có thể đang có cuộc gọi, hoặc app khác (Zalo, Messenger, ghi âm) giữ micro. ' + X + ' tắt app đó rồi chạm quả cầu để thử lại.';
+    if (kind === 'network') return 'Nhận giọng nói cần mạng ổn định mà mạng đang chập chờn. ' + X + ' kiểm tra Wi‑Fi hoặc 4G rồi chạm quả cầu, hoặc gõ chữ bên dưới.';
+    if (kind === 'lang') return 'Máy này chưa nhận được tiếng Việt bằng giọng nói. ' + X + ' gõ chữ bên dưới giúp em nhé.';
+    if (kind === 'quiet') {
+      var tips = ['Em chưa nghe thấy tiếng nào từ micro.'];
+      if (app) tips.push(X + ' đang mở trong <b>' + app + '</b>: bấm <b>⋯</b> › Mở bằng trình duyệt (' + br + ').');
+      else if (isIOS && isStandalone()) tips.push('Nếu ' + x + ' mở từ biểu tượng ngoài màn hình chính, thử mở link bằng <b>Safari</b>.');
+      tips.push(isIOS ? 'Kiểm tra <b>Cài đặt › Cài đặt chung › Bàn phím › Đọc chính tả</b> đang bật, và Safari được dùng <b>Micrô</b>.' : 'Kiểm tra trình duyệt được dùng <b>Micrô</b>.');
+      tips.push('Chạm quả cầu rồi nói to, rõ. Hoặc gõ chữ bên dưới.');
+      return tips.join(' ');
+    }
+    return '';
+  }
+  function showHelp(kind) {
+    var el = $('kv-jarvis-help');
+    if (!el) return;
+    var t = kind ? micHelpText(kind) : '';
+    S.helpKind = t ? kind : '';
+    el.innerHTML = t;
+    el.hidden = !t;
+  }
+  function showType(on, focus) {
+    var f = $('kv-jarvis-type');
+    if (!f) return;
+    f.hidden = !on;
+    if (on && focus) { var i = $('kv-jarvis-typein'); if (i) try { i.focus(); } catch (e) {} }
+  }
+  function micFail(kind) {
+    S.micBroken = true;
+    clearQuiet();
+    stopRec();
+    stopAnalyser();
+    setTap(true);
+    setPhase('paused');
+    setCaption(kind === 'denied' ? 'Micro đang bị chặn.' : kind === 'service' ? 'Máy đang tắt nhận giọng nói.' : kind === 'nosr' || kind === 'inapp' ? 'Trình duyệt này chưa nghe được giọng nói.' : 'Chưa nghe được micro.');
+    showHelp(kind);
+    showType(true, false);
+  }
+  function clearQuiet() { if (S.quietTimer) { clearTimeout(S.quietTimer); S.quietTimer = 0; } }
+  function armQuiet() {
+    clearQuiet();
+    S.quietTimer = setTimeout(function () {
+      S.quietTimer = 0;
+      if (!S.active || S.closing || S.phase !== 'listening' || S.heardAny || S.recStarted || transcript()) return;
+      showHelp('quiet');
+      showType(true, false);
+    }, 9000);
+  }
+  function heard() {
+    S.heardAny = true;
+    S.netErr = 0;
+    clearQuiet();
+    if (S.helpKind === 'quiet' || S.helpKind === 'network') showHelp('');
+  }
+  function checkMicPermission() {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) return;
+      navigator.permissions.query({ name: 'microphone' }).then(function (st) {
+        if (st && st.state === 'denied' && S.active && !S.closing && !S.recStarted && !micGrantedBefore()) { showHelp('denied'); showType(true, false); }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+  function micGrantedBefore() {
+    try { return localStorage.getItem(WAKE_KEY) != null || localStorage.getItem('hp-mic-ok') === '1'; } catch (e) { return false; }
+  }
+  function sendText(text) {
+    if (!S.active || S.closing) return;
+    clearSilence();
+    clearQuiet();
+    stopRec();
+    stopAnalyser();
+    S.finals = '';
+    S.interim = '';
+    dispatchText(text);
   }
 
   function startListenSoon() {
     if (S.recDelay) { clearTimeout(S.recDelay); S.recDelay = 0; }
+    if (S.micBroken) { setTap(true); setPhase('paused'); showType(true, false); setCaption(Xung() + ' gõ tiếp bên dưới, hoặc chạm quả cầu để thử micro lại.'); return; }
     var wait = exclusiveMic() ? 260 : 0;
+    // Máy chưa từng cho phép micro: bật nghe ngay trong lần chạm để iPhone hiện hộp hỏi quyền.
+    if (wait && now() - (S.tapAt || 0) < 900 && !micGrantedBefore()) wait = 0;
     if (!wait) { startRec(); return; }
     S.recDelay = setTimeout(function () {
       S.recDelay = 0;
@@ -1073,6 +1230,10 @@
     stopAnalyser();
     S.finals = '';
     S.interim = '';
+    dispatchText(text);
+  }
+
+  function dispatchText(text) {
     setCaption(text);
     setPhase('thinking');
     setTimeout(function () { renderChat(); }, 0);
@@ -1096,6 +1257,13 @@
   }
 
   function onOrbTap() {
+    S.tapAt = now();
+    if (S.micBroken) {
+      S.micBroken = false;
+      S.netErr = 0;
+      S.heardAny = false;
+      showHelp('');
+    }
     unlockAudio();
     if (!S.active) {
       launchFromHome();
@@ -1152,6 +1320,7 @@
 
   function haltAll() {
     clearSilence();
+    clearQuiet();
     clearTimeout(S.replyWait);
     clearTimeout(S.speakWatch);
     stopRec();
@@ -1511,8 +1680,17 @@
     S.needTap = false;
     S.vis.energy = 0.16;
     S.vis.breath = 0.22;
+    S.micBroken = false;
+    S.heardAny = false;
+    S.recStarted = false;
+    S.capErr = 0;
+    S.netErr = 0;
     var ov = $('kv-jarvis-overlay');
     ov.hidden = false;
+    showHelp('');
+    showType(false, false);
+    if (inAppName()) { showHelp('inapp'); showType(true, false); }
+    checkMicPermission();
     muteUi();
     fillVoices();
     syncAgentBadge();
@@ -1623,6 +1801,8 @@
     simulateWake: handleWakeText,
     commit: commitUtterance,
     tapOrb: onOrbTap,
+    sendText: sendText,
+    micState: function () { return { broken: !!S.micBroken, help: S.helpKind || '', heard: !!S.heardAny }; },
     syncVoices: syncVoices,
     syncAgent: syncAgentBadge,
     syncChat: renderChat,
