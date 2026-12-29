@@ -42,6 +42,9 @@
     thinkAt: 0,
     speakUiTimer: 0,
     recDelay: 0,
+    emptyEnds: 0,
+    recStartedAt: 0,
+    gotSpeech: false,
     history: [],
     lastVoiceAt: 0,
     canvas: null,
@@ -184,6 +187,13 @@
       '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}',
       '#kv-jarvis-actions button{min-height:42px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13.5px Inter,system-ui,sans-serif}',
       '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
+      '#kv-jarvis-quick{display:flex;align-items:center;gap:8px;width:100%;max-width:100%;margin:0}',
+      '#kv-jarvis-quick-in{flex:1 1 auto;min-width:0;min-height:38px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,245,255,.28);background:rgba(255,255,255,.07);color:#e8f7ff;font:500 13.5px Inter,system-ui,sans-serif;outline:none}',
+      '#kv-jarvis-quick-in::placeholder{color:rgba(215,251,255,.55)}',
+      '#kv-jarvis-quick-in:focus{border-color:rgba(200,241,105,.7);box-shadow:0 0 0 2px rgba(200,241,105,.18)}',
+      '#kv-jarvis-quick-send{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(200,241,105,.55);background:#c8f169;color:#0b3a31;font:700 13px Inter,system-ui,sans-serif}',
+      'html[data-theme=light] #kv-jarvis-quick-in{background:rgba(255,255,255,.1);color:#e8f7ff}',
+      'html[data-theme=dark] #kv-jarvis-quick-in{background:rgba(255,255,255,.06);color:#e8f7ff}',
       '#kv-goi-pi,#kv-wake-btn{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;flex:none;z-index:6}',
       '#kv-goi-pi[aria-pressed=true],#kv-wake-btn[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
       '#kv-mini-orb,#kv-jarvis-mini{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(154px + env(safe-area-inset-bottom,0px));z-index:48;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55));pointer-events:auto}',
@@ -200,6 +210,7 @@
       '#kv-jarvis-caption{flex:1 1 160px;text-align:left;white-space:nowrap}',
       '#kv-jarvis-voices{flex:1 1 380px}',
       '#kv-jarvis-voices button{min-height:32px;padding:0 9px;font-size:12px}',
+      '#kv-jarvis-quick{flex:1 1 100%;order:8}',
       '}',
       '@media (orientation:portrait){',
       '#kv-jarvis-stage{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1.15fr) minmax(92px,.55fr) auto;grid-template-areas:"who" "orb" "chat" "dock"}',
@@ -213,15 +224,19 @@
       '}',
       '@media (orientation:landscape) and (max-height:480px){',
       '#kv-jarvis-stage{grid-template-columns:minmax(180px,24%) minmax(0,1fr);gap:8px}',
-      '#kv-jarvis-dock{padding:8px 10px;gap:6px}',
+      '#kv-jarvis-dock{padding:6px 8px;gap:5px}',
       '#kv-jarvis-mascot{width:36px;height:36px}',
       '#kv-jarvis-caption{font-size:13px}',
+      '#kv-jarvis-voices button{min-height:28px;padding:0 8px;font-size:11.5px}',
+      '#kv-jarvis-actions button{min-height:34px;padding:0 12px;font-size:12.5px}',
+      '#kv-jarvis-quick-in,#kv-jarvis-quick-send{min-height:34px}',
       '}',
       '@media (orientation:portrait) and (max-width:430px){',
       '#kv-jarvis-voices button{padding:0 9px;font-size:12px}',
       '#kv-jarvis-mascot{width:38px;height:38px}',
       '#kv-jarvis-name{font-size:13px}',
       '#kv-jarvis-chat .jv-msg{font-size:13px}',
+      '#kv-jarvis-quick-in{font-size:13px}',
       '}',
       '@media (min-width:1100px) and (orientation:landscape){#kv-jarvis-mascot{width:52px;height:52px}#kv-jarvis-name{font-size:15.5px}}'
     ].join('');
@@ -266,7 +281,11 @@
       '<div id="kv-jarvis-actions">' +
       '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
       '<button type="button" id="kv-jarvis-end">⏹ Kết thúc phiên nói chuyện</button>' +
-      '</div></div></div>';
+      '</div>' +
+      '<form id="kv-jarvis-quick" autocomplete="off">' +
+      '<input id="kv-jarvis-quick-in" type="text" maxlength="400" enterkeyhint="send" placeholder="Hoặc gõ nhanh câu hỏi..." aria-label="Gõ nhanh câu hỏi">' +
+      '<button type="submit" id="kv-jarvis-quick-send">Gửi</button>' +
+      '</form></div></div>';
     document.body.appendChild(ov);
     S.canvas = $('kv-jarvis-canvas');
     S.canvas.style.background = 'transparent';
@@ -298,6 +317,17 @@
     });
     $('kv-jarvis-mute').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleMute(); });
     $('kv-jarvis-end').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeSession(false); });
+    var quick = $('kv-jarvis-quick');
+    if (quick) quick.addEventListener('submit', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      sendQuickText();
+    });
+    var quickIn = $('kv-jarvis-quick-in');
+    if (quickIn) {
+      quickIn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      quickIn.addEventListener('click', function (e) { e.stopPropagation(); });
+    }
     $('kv-jarvis-voices').addEventListener('click', function (e) {
       var b = e.target.closest('[data-mcg]');
       if (!b) return;
@@ -447,11 +477,15 @@
     var size;
     if (landscape) {
       var left = Math.max(180, Math.min(w * 0.26, 360));
-      var dock = h <= 480 ? 108 : 128;
+      var dock = h <= 480 ? 168 : 176;
+      try {
+        var dockEl = $('kv-jarvis-dock');
+        if (dockEl) dock = Math.max(dock, Math.ceil(dockEl.getBoundingClientRect().height) + 16);
+      } catch (e) {}
       var availW = w - left - 48;
       var availH = h - dock - 28;
       size = Math.floor(Math.min(availW, availH) * 0.9);
-      size = Math.max(240, Math.min(440, size));
+      size = Math.max(h <= 480 ? 156 : 220, Math.min(440, size));
       if (w >= 1100 && h >= 700) size = Math.max(380, Math.min(440, size));
     } else {
       size = Math.floor(Math.min(w - 36, h * 0.38));
@@ -466,11 +500,15 @@
     var wrap = $('kv-jarvis-orbwrap');
     var measured = 0;
     try {
-      if (wrap) measured = Math.floor(Math.min(wrap.clientWidth || 0, wrap.clientHeight || 0));
+      if (wrap) {
+        wrap.style.width = '';
+        wrap.style.height = '';
+        measured = Math.floor(Math.min(wrap.clientWidth || 0, wrap.clientHeight || 0));
+      }
     } catch (e) {}
     S.cssSize = orbCssSize();
-    if (measured >= 180) S.cssSize = Math.max(S.cssSize, Math.min(measured, 440));
-    if (!S.cssSize || S.cssSize < 180) S.cssSize = 250;
+    if (measured >= 120) S.cssSize = Math.min(S.cssSize, measured);
+    if (!S.cssSize || S.cssSize < 140) S.cssSize = Math.max(140, measured || 180);
     S.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     S.canvas.style.width = S.cssSize + 'px';
     S.canvas.style.height = S.cssSize + 'px';
@@ -908,23 +946,55 @@
     try { rec.start(); } catch (e) {}
   }
 
+  function armMic() {
+    try { hp() && hp().listenMic && hp().listenMic(); } catch (e) {}
+    try {
+      if ((!hp() || !hp().listenMic) && navigator.audioSession) {
+        try { navigator.audioSession.type = 'play-and-record'; } catch (e2) {
+          try { navigator.audioSession.type = 'auto'; } catch (e3) {}
+        }
+      }
+    } catch (e4) {}
+  }
+
+  function pauseForRetry(caption) {
+    stopRec();
+    stopAnalyser();
+    setTap(true);
+    setPhase('paused');
+    if (caption) setCaption(caption);
+  }
+
+  function recErrorHint(err) {
+    var who = Xung();
+    if (err === 'not-allowed' || err === 'service-not-allowed') {
+      return who + ' kiểm tra quyền micro, bật Đọc chính tả trên iPhone (Cài đặt → Cài đặt chung → Bàn phím), hoặc mở app bằng Safari thay vì trình duyệt Zalo. Chạm quả cầu để thử lại, hoặc gõ nhanh câu hỏi bên dưới.';
+    }
+    if (err === 'audio-capture') {
+      return 'Máy chưa bắt được micro. ' + who + ' kiểm tra quyền micro rồi chạm quả cầu để thử lại, hoặc gõ nhanh câu hỏi bên dưới.';
+    }
+    if (err === 'network') {
+      return 'Nhận giọng nói đang cần mạng. ' + who + ' kiểm tra kết nối rồi chạm quả cầu để thử lại, hoặc gõ nhanh câu hỏi bên dưới.';
+    }
+    return '';
+  }
+
   function startRec() {
     if (!S.active || S.closing) return;
     stopWake();
+    armMic();
     var Ctor = SR();
     if (!Ctor) {
-      setTap(true);
-      setPhase('paused');
-      setCaption('Máy này chưa nhận giọng nói trên trình duyệt. ' + Xung() + ' dùng ô chữ trên màn hình trò chuyện giúp em.');
+      pauseForRetry('Máy này chưa nhận giọng nói trên trình duyệt. ' + Xung() + ' gõ nhanh câu hỏi bên dưới giúp em.');
       return;
     }
     stopRec();
     stopAnalyser();
+    armMic();
     var gen = ++S.recGen;
     var rec;
     try { rec = new Ctor(); } catch (e) {
-      setTap(true);
-      setPhase('paused');
+      pauseForRetry('Chưa mở được micro. ' + Xung() + ' chạm quả cầu để thử lại, hoặc gõ nhanh câu hỏi bên dưới.');
       return;
     }
     rec.lang = 'vi-VN';
@@ -935,6 +1005,8 @@
     rec.onstart = function () {
       if (gen !== S.recGen) return;
       S.recOn = true;
+      S.recStartedAt = now();
+      S.gotSpeech = false;
       rememberMicGrant();
       setTap(false);
       if (S.phase !== 'listening') setPhase('listening');
@@ -964,15 +1036,16 @@
         return;
       }
       if (live) setCaption(live);
+      S.gotSpeech = true;
+      S.emptyEnds = 0;
       armSilence();
     };
     rec.onerror = function (ev) {
       if (gen !== S.recGen) return;
       var err = ev && ev.error;
-      if (err === 'not-allowed' || err === 'service-not-allowed') {
-        setTap(true);
-        setPhase('paused');
-        setCaption('Máy chưa cho phép micro. ' + Xung() + ' chạm quả cầu rồi cho phép giúp em.');
+      var hint = recErrorHint(err);
+      if (hint) {
+        pauseForRetry(hint);
         return;
       }
       if (err === 'aborted') return;
@@ -986,6 +1059,17 @@
         S.interim = '';
       }
       if (!S.active || S.closing || S.phase !== 'listening') return;
+      var heard = !!(S.gotSpeech || transcript());
+      var rapidEmpty = !heard && S.recStartedAt && (now() - S.recStartedAt) < 400;
+      if (rapidEmpty) {
+        S.emptyEnds++;
+        if (S.emptyEnds >= 3) {
+          pauseForRetry('Micro vừa mở rồi tắt ngay, chưa nhận được tiếng nói. ' + Xung() + ' bật Đọc chính tả trên iPhone, mở bằng Safari thay vì trình duyệt Zalo, rồi chạm quả cầu để thử lại. Hoặc gõ nhanh câu hỏi bên dưới.');
+          return;
+        }
+      } else if (heard) {
+        S.emptyEnds = 0;
+      }
       setTimeout(function () {
         if (!S.active || S.closing || S.phase !== 'listening' || S.needTap) return;
         startRec();
@@ -994,34 +1078,49 @@
     try {
       rec.start();
       S.recOn = true;
+      S.recStartedAt = now();
       setPhase('listening');
       startAnalyser();
     } catch (e) {
       S.recOn = false;
-      setTap(true);
-      setPhase('paused');
+      pauseForRetry('Chưa mở được micro. ' + Xung() + ' chạm quả cầu để thử lại, hoặc gõ nhanh câu hỏi bên dưới.');
     }
   }
 
-  function startListenSoon() {
+  function startListenNow() {
     if (S.recDelay) { clearTimeout(S.recDelay); S.recDelay = 0; }
-    var wait = exclusiveMic() ? 260 : 0;
+    try { hp() && hp().stop && hp().stop(); } catch (e) {}
+    armMic();
+    S.emptyEnds = 0;
+    startRec();
+  }
+
+  function startListenSoon(immediate) {
+    if (immediate) { startListenNow(); return; }
+    if (S.recDelay) { clearTimeout(S.recDelay); S.recDelay = 0; }
+    armMic();
+    var wait = exclusiveMic() ? 200 : 0;
     if (!wait) { startRec(); return; }
     S.recDelay = setTimeout(function () {
       S.recDelay = 0;
-      if (S.active && !S.closing) startRec();
+      if (S.active && !S.closing) {
+        armMic();
+        startRec();
+      }
     }, wait);
   }
 
-  function resumeListen() {
+  function resumeListen(fromTap) {
     if (!S.active || S.closing) return;
     S.finals = '';
     S.interim = '';
+    S.emptyEnds = 0;
     clearSilence();
     setCaption(Xung() + ' nói tiếp đi, em đang nghe.');
     setTap(false);
     setPhase('listening');
-    startListenSoon();
+    if (fromTap) startListenNow();
+    else startListenSoon();
   }
 
   function waitSpeakThen(next) {
@@ -1105,7 +1204,7 @@
     try { talking = !!(hp() && hp().speaking && hp().speaking()); } catch (e) {}
     if (S.phase === 'speaking' || talking) {
       try { hp() && hp().stop && hp().stop(); } catch (e) {}
-      resumeListen();
+      resumeListen(true);
       return;
     }
     if (S.phase === 'listening') {
@@ -1116,12 +1215,47 @@
       S.finals = '';
       S.interim = '';
       clearSilence();
-      startListenSoon();
+      startListenNow();
       return;
     }
     if (S.needTap || S.phase === 'paused' || S.phase === 'idle' || S.phase === 'thinking') {
       setTap(false);
-      resumeListen();
+      resumeListen(true);
+    }
+  }
+
+  function sendQuickText() {
+    var inp = $('kv-jarvis-quick-in');
+    var text = inp ? String(inp.value || '').trim() : '';
+    if (!text) return;
+    if (inp) inp.value = '';
+    if (!S.active) openSession();
+    if (!S.active || S.closing) return;
+    clearSilence();
+    stopRec();
+    stopAnalyser();
+    S.finals = '';
+    S.interim = '';
+    S.emptyEnds = 0;
+    setCaption(text);
+    setPhase('thinking');
+    setTimeout(function () { renderChat(); }, 0);
+    try { if (hp() && hp().stop) hp().stop(); } catch (e) {}
+    var H = host();
+    var farewell = false;
+    try { farewell = !!(H && H.isFarewell && H.isFarewell(text)); } catch (e) {}
+    if (farewell) S.closing = true;
+    try {
+      if (H && H.send) {
+        Promise.resolve(H.send(text)).then(function () {
+          if (!S.active || S.closing) return;
+          if (S.phase === 'thinking') afterReply(($('st-lead') && $('st-lead').textContent) || text);
+        }).catch(function () {
+          if (S.active && !S.closing) resumeListen();
+        });
+      } else if (S.active && !S.closing) resumeListen();
+    } catch (e) {
+      if (S.active && !S.closing) resumeListen();
     }
   }
 
@@ -1523,7 +1657,7 @@
     startDraw();
     requestAnimationFrame(function () { resizeCanvas(); paintAll(); });
     setTimeout(function () { resizeCanvas(); paintAll(); }, 60);
-    startListenSoon();
+    startListenNow();
     syncHomeUi();
   }
 

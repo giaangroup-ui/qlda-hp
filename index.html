@@ -2,11 +2,11 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-26.4';</script>
+<script>window.__HP_APP_VER='2026-12-26.5';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=2026-12-26.5">
 <link rel="icon" href="app-icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="app-icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,10 +17,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-26.4"></script>
-<script src="app-shim.js?v=2026-12-26.4"></script>
-<script src="hp-voice.js?v=2026-12-26.4"></script>
-<script src="kv-jarvis.js?v=2026-12-26.4"></script>
+<script src="firebase-config.js?v=2026-12-26.5"></script>
+<script src="app-shim.js?v=2026-12-26.5"></script>
+<script src="hp-voice.js?v=2026-12-26.5"></script>
+<script src="kv-jarvis.js?v=2026-12-26.5"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1529,7 +1529,7 @@ function agentMascotName(pid){pid=pid||agentPid();if(!pid||pid==='kien')return '
 function agentLabel(pid){pid=pid||agentPid();if(!pid||pid==='kien')return 'Kiến Vàng';return agentMascotName(pid)+' · Trợ lý của '+(pname(pid)||nameTag(pid))}
 function isCompanyAdmin(){return !!S.owner}
 function kvSyncHome(){try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.syncHome&&KV_VOICE_SESSION.syncHome()}catch(_){}}
-function openAssistant(voice){if(isCompanyAdmin()){stageOpen();try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}const pid=myPid();if(pid){stageOpenAgent(pid,true);return}stageOpen();try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}}
+function openAssistant(voice){if(isCompanyAdmin()){stageOpen(undefined,true);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}const pid=myPid();if(pid){stageOpenAgent(pid,true);return}stageOpen(undefined,true);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}}
 function personalGreet(pid){const A=getMemberAddressing(pid),mascot=agentMascotName(pid),who=pname(pid)||nameTag(pid);
  const T=tasks().filter(t=>t.nguoi===pid&&!t.xong),late=T.filter(t=>t.han&&days(t.han)<0),todayT=T.filter(t=>t.han&&days(t.han)===0),soon=T.filter(t=>t.han&&days(t.han)>0&&days(t.han)<=3);
  let extra='';
@@ -1547,13 +1547,13 @@ function kvVoiceOff(){return PREF('kvvoice','1')!=='1'||!!(window.HPVoice&&HPVoi
 function kvVoiceUi(){const off=kvVoiceOff();const mute=$('#kv-vmute');if(mute){mute.textContent=off?'🔇 Đang tắt tiếng':'🔊 Đang bật tiếng';mute.setAttribute('aria-pressed',String(!off));mute.classList.toggle('off',off)}const play=$('#kv-vplay');if(play){const talking=!!(window.HPVoice&&HPVoice.speaking&&HPVoice.speaking());play.textContent=talking?'⏹ Dừng':'🔊 Nghe';play.setAttribute('aria-label',talking?'Dừng đọc':'Nghe câu trả lời của Kiến Vàng')}try{mcSetUi()}catch(_){}}
 function speak(lines){kvUnlockVoice();if(window.HPVoice){HPVoice.stop();HPVoice.speakLines(lines.map(l=>({t:l[0]})));return}if(!TTS)return;TTS.speak(lines.map(l=>({text:cleanVi(l[0]),voice:l[1],language:'vi'}))).catch(()=>{})}
 function stageHead(){const b=$('#stage .st-top b');if(!b)return;if(isPersonalAgent())b.textContent=agentLabel();else b.textContent='Kiến Vàng · trợ lý';const rest=$('#kv-rest');if(rest)rest.textContent=isPersonalAgent()?('Cho '+agentMascotName()+' nghỉ'):'Cho Kiến Vàng nghỉ'}
-function stageOpen(day){if(!isCompanyAdmin()){const mp=myPid();if(mp){stageOpenAgent(mp);return}}if(day&&!S.giao){return}const vu=S.giao&&!$('#v-vuon').hidden&&!day;const prev=agentChatOf('kien');const A=myAddr();ST2={phase:'ask',mode:vu?'vuon':'',list:[],lead:vu?`${A.Xung} muốn cả vườn bàn chuyện gì ạ? Chọn một chủ đề hoặc nói chủ đề của ${A.xung}.`:(!S.owner?`Chào ${A.goi}, Kiến Vàng đây. ${A.Xung} nói hoặc bấm Giao thủ công để chọn người nhận, giờ bắt đầu và giờ kết thúc nhé.`:`Chào ${A.goi}, Kiến Vàng đây. ${A.Xung} cần giao việc, xem tình hình, cập nhật tiến độ hay gọi cả vườn hoa bàn bạc ạ?`),done:[],day:day||'',remind:null,agentPid:'kien'};$('#stage').hidden=false;if(!vu&&!day){if(prev.length){ST2.chat=prev;ST2.lead=prev[prev.length-1].t}else{ST2.lead=kvRnd(KV_GREET)(kvX());ST2.chat=[{who:'kv',t:ST2.lead}];AGENT_CHATS.kien=ST2.chat}}else ST2.chat=prev;stageHead();rStage();kvVoiceUi();if(vu)speak([[`${A.Xung} muốn cả vườn bàn chuyện gì ạ?`,'rounded']]);else if(!prev.length||day)kvSpeakChat(ST2.lead);setTimeout(()=>$('#st-in')?.focus(),60)}
-function stageOpenAgent(pid,voice){pid=pid||myPid();if(!pid||pid==='kien'){if(isCompanyAdmin()){stageOpen();try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}toast('Bạn chọn tên của mình ở trang Đội trước nhé',false);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}if(!canOpenAgent(pid)){toast('Bạn chỉ trò chuyện được với linh vật của mình',false);return}
+function stageOpen(day,voice){if(!isCompanyAdmin()){const mp=myPid();if(mp){stageOpenAgent(mp,voice);return}}if(day&&!S.giao){return}const vu=S.giao&&!$('#v-vuon').hidden&&!day;const prev=agentChatOf('kien');const A=myAddr();ST2={phase:'ask',mode:vu?'vuon':'',list:[],lead:vu?`${A.Xung} muốn cả vườn bàn chuyện gì ạ? Chọn một chủ đề hoặc nói chủ đề của ${A.xung}.`:(!S.owner?`Chào ${A.goi}, Kiến Vàng đây. ${A.Xung} nói hoặc bấm Giao thủ công để chọn người nhận, giờ bắt đầu và giờ kết thúc nhé.`:`Chào ${A.goi}, Kiến Vàng đây. ${A.Xung} cần giao việc, xem tình hình, cập nhật tiến độ hay gọi cả vườn hoa bàn bạc ạ?`),done:[],day:day||'',remind:null,agentPid:'kien'};$('#stage').hidden=false;if(!vu&&!day){if(prev.length){ST2.chat=prev;ST2.lead=prev[prev.length-1].t}else{ST2.lead=kvRnd(KV_GREET)(kvX());ST2.chat=[{who:'kv',t:ST2.lead}];AGENT_CHATS.kien=ST2.chat}}else ST2.chat=prev;stageHead();rStage();kvVoiceUi();if(!voice){if(vu)speak([[`${A.Xung} muốn cả vườn bàn chuyện gì ạ?`,'rounded']]);else if(!prev.length||day)kvSpeakChat(ST2.lead);}setTimeout(()=>$('#st-in')?.focus(),60)}
+function stageOpenAgent(pid,voice){pid=pid||myPid();if(!pid||pid==='kien'){if(isCompanyAdmin()){stageOpen(undefined,true);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}toast('Bạn chọn tên của mình ở trang Đội trước nhé',false);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}if(!canOpenAgent(pid)){toast('Bạn chỉ trò chuyện được với linh vật của mình',false);return}
  const greet=personalGreet(pid);
  const chat=agentChatOf(pid);if(!chat.length)chat.push({who:'kv',t:greet});
  ST2={phase:'ask',mode:'',list:[],lead:chat[chat.length-1].t,done:[],day:'',remind:null,agentPid:pid,chat:chat};
  S.ppOpen=null;try{$('#pp').hidden=true;$('#scrim').hidden=true}catch(_){}
- $('#stage').hidden=false;stageHead();rStage();kvVoiceUi();if(chat.length<=1)kvSpeakChat(greet);setTimeout(()=>$('#st-in')?.focus(),60);
+ $('#stage').hidden=false;stageHead();rStage();kvVoiceUi();if(!voice&&chat.length<=1&&typeof KV_VOICE_SESSION==='undefined')kvSpeakChat(greet);setTimeout(()=>$('#st-in')?.focus(),60);
  kvUnlockVoice();try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}}
 // ---------- Kiến Vàng trò chuyện ----------
 const kvX=()=>{const saved=PREF('kvxung','');if(saved==='anh'||saved==='chị'||saved==='bạn')return saved;return myAddr().xung};const kvXC=()=>{const x=kvX();return x[0].toUpperCase()+x.slice(1)};
@@ -2720,6 +2720,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-26.4"></script>
+<script src="hp-extra.js?v=2026-12-26.5"></script>
 </body>
 </html>
