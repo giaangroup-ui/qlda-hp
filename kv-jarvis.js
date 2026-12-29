@@ -224,9 +224,11 @@
       '}',
       '@media (orientation:landscape) and (max-height:480px){',
       '#kv-jarvis-stage{grid-template-columns:minmax(180px,24%) minmax(0,1fr);gap:8px}',
-      '#kv-jarvis-dock{padding:8px 10px;gap:6px}',
+      '#kv-jarvis-dock{padding:6px 8px;gap:5px}',
       '#kv-jarvis-mascot{width:36px;height:36px}',
       '#kv-jarvis-caption{font-size:13px}',
+      '#kv-jarvis-voices button{min-height:28px;padding:0 8px;font-size:11.5px}',
+      '#kv-jarvis-actions button{min-height:34px;padding:0 12px;font-size:12.5px}',
       '#kv-jarvis-quick-in,#kv-jarvis-quick-send{min-height:34px}',
       '}',
       '@media (orientation:portrait) and (max-width:430px){',
@@ -475,11 +477,15 @@
     var size;
     if (landscape) {
       var left = Math.max(180, Math.min(w * 0.26, 360));
-      var dock = h <= 480 ? 108 : 128;
+      var dock = h <= 480 ? 168 : 176;
+      try {
+        var dockEl = $('kv-jarvis-dock');
+        if (dockEl) dock = Math.max(dock, Math.ceil(dockEl.getBoundingClientRect().height) + 16);
+      } catch (e) {}
       var availW = w - left - 48;
       var availH = h - dock - 28;
       size = Math.floor(Math.min(availW, availH) * 0.9);
-      size = Math.max(240, Math.min(440, size));
+      size = Math.max(h <= 480 ? 156 : 220, Math.min(440, size));
       if (w >= 1100 && h >= 700) size = Math.max(380, Math.min(440, size));
     } else {
       size = Math.floor(Math.min(w - 36, h * 0.38));
@@ -494,11 +500,15 @@
     var wrap = $('kv-jarvis-orbwrap');
     var measured = 0;
     try {
-      if (wrap) measured = Math.floor(Math.min(wrap.clientWidth || 0, wrap.clientHeight || 0));
+      if (wrap) {
+        wrap.style.width = '';
+        wrap.style.height = '';
+        measured = Math.floor(Math.min(wrap.clientWidth || 0, wrap.clientHeight || 0));
+      }
     } catch (e) {}
     S.cssSize = orbCssSize();
-    if (measured >= 180) S.cssSize = Math.max(S.cssSize, Math.min(measured, 440));
-    if (!S.cssSize || S.cssSize < 180) S.cssSize = 250;
+    if (measured >= 120) S.cssSize = Math.min(S.cssSize, measured);
+    if (!S.cssSize || S.cssSize < 140) S.cssSize = Math.max(140, measured || 180);
     S.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     S.canvas.style.width = S.cssSize + 'px';
     S.canvas.style.height = S.cssSize + 'px';
