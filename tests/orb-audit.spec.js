@@ -26,8 +26,11 @@ function wavBytes() {
   return buf;
 }
 const WAV = wavBytes();
+const AI_MOCK = { sse: false };
 
-async function boot(page, role, theme, browserName) {
+test.afterEach(() => { AI_MOCK.sse = false; });
+
+async function boot(page, role, theme, browserName, extra) {
   await page.addInitScript((opt) => {
     const r = opt.role, th = opt.theme, bn = opt.browserName;
     window.__HP_TEST_ROLE = r;
@@ -38,15 +41,15 @@ async function boot(page, role, theme, browserName) {
       try { localStorage.setItem('hp-theme', th); } catch (e) {}
     }
     class FakeSR {
-      constructor() { this.lang = 'vi-VN'; this.continuous = false; this.interimResults = true; }
-      start() { FakeSR.last = this; setTimeout(() => { try { this.onstart && this.onstart(); } catch (e) {} }, 0); }
+      constructor() { this.lang = 'vi-VN'; this.continuous = false; this.interimResults = true; this.maxAlternatives = 1; }
+      start() { FakeSR.last = this; window.__HP_LAST_SR = this; setTimeout(() => { try { this.onstart && this.onstart(); } catch (e) {} }, 0); }
       stop() { setTimeout(() => { try { this.onend && this.onend(); } catch (e) {} }, 0); }
       abort() { this.stop(); }
     }
     window.SpeechRecognition = FakeSR;
     window.webkitSpeechRecognition = FakeSR;
     try {
-      if (bn !== 'webkit') throw new Error('real-audio');
+      if (bn !== 'webkit' || opt.realAudio) throw new Error('real-audio');
       const FakeAC = class {
         constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; }
         resume() { this.state = 'running'; return Promise.resolve(); }
@@ -69,9 +72,26 @@ async function boot(page, role, theme, browserName) {
     window.__HP_PUSH_CALLS = [];
     window.__HP_AI_CALLS = [];
     window.__HP_TTS_CALLS = [];
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async (url, opt) => {
+      const href = String(url || '');
+      if (href.includes('qlda-tts') && opt && opt.body) {
+        try {
+          const b = typeof opt.body === 'string' ? JSON.parse(opt.body) : {};
+          window.__HP_TTS_CALLS.push({ t: Date.now(), text: b.text || '', voice: b.voice || '' });
+        } catch (e) {}
+      }
+      if (href.includes('qlda-ai') && opt && String(opt.method || 'GET').toUpperCase() === 'POST') {
+        try {
+          const b = typeof opt.body === 'string' ? JSON.parse(opt.body) : {};
+          window.__HP_AI_CALLS.push(b);
+        } catch (e) {}
+      }
+      return origFetch(url, opt);
+    };
     try { Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' }); } catch (e) {}
     try { Notification.requestPermission = async () => 'granted'; } catch (e) {}
-  }, { role, theme: theme || '', browserName: browserName || '' });
+  }, { role, theme: theme || '', browserName: browserName || '', realAudio: !!(extra && extra.realAudio) });
 
   await page.route('**/firebasejs/**', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'firebase-mock.js'), 'utf8') });
@@ -84,17 +104,24 @@ async function boot(page, role, theme, browserName) {
     }
     let body = {};
     try { body = req.postDataJSON() || {}; } catch (e) {}
-    await page.evaluate((b) => { window.__HP_AI_CALLS = window.__HP_AI_CALLS || []; window.__HP_AI_CALLS.push(b); }, body).catch(() => {});
     const tools = body.tools || [];
+    if (AI_MOCK.sse) {
+      const first = 'Chào chị Thi, hôm nay mình còn việc hồ sơ PCCC.';
+      const full = first + ' Tiến độ đang ở mức 40 phần trăm.';
+      const sse = 'data: ' + JSON.stringify({ ok: true, delta: first, text: first }) + '\n\n' +
+        'data: ' + JSON.stringify({ ok: true, delta: ' Tiến độ đang ở mức 40 phần trăm.', text: full, done: true, stop_reason: 'end_turn', toolsSeen: tools.map((t) => t.name) }) + '\n\n';
+      await route.fulfill({ status: 200, contentType: 'text/event-stream', body: sse });
+      return;
+    }
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         ok: true,
-        text: 'Chào chị Thi, hôm nay mình còn việc hồ sơ PCCC, tiến độ 40 phần trăm. Mình hỏi luật hay chuyện khác cũng được.',
+        text: 'Chào chị Thi, hôm nay mình còn việc hồ sơ PCCC. Tiến độ 40 phần trăm. Mình hỏi luật hay chuyện khác cũng được.',
         model: 'gemini-flash-latest',
         stop_reason: 'end_turn',
-        content: [{ type: 'text', text: 'Chào chị Thi, hôm nay mình còn việc hồ sơ PCCC, tiến độ 40 phần trăm. Mình hỏi luật hay chuyện khác cũng được.' }],
+        content: [{ type: 'text', text: 'Chào chị Thi, hôm nay mình còn việc hồ sơ PCCC. Tiến độ 40 phần trăm. Mình hỏi luật hay chuyện khác cũng được.' }],
         toolsSeen: tools.map((t) => t.name)
       })
     });
@@ -169,6 +196,9 @@ for (const role of ['owner', 'thi', 'unclaimed']) {
         }
 
         await openFrom(page, '#kv-mini-orb');
+        await expect(page.locator('#kv-jarvis-settings-btn')).toBeVisible();
+        await expect(page.locator('#kv-jarvis-voices')).toBeHidden();
+        await expect(page.locator('#kv-jarvis-mute')).toBeHidden();
         await closeOrb(page);
         await openFrom(page, '#fab');
         await closeOrb(page);
@@ -194,6 +224,25 @@ for (const role of ['owner', 'thi', 'unclaimed']) {
         if (role === 'thi') {
           const name = await page.locator('#kv-jarvis-name').innerText();
           expect(name.length).toBeGreaterThan(0);
+        }
+
+        if (role === 'thi' && vp.name === 'iphone-portrait' && theme === 'light') {
+          await page.evaluate(() => window.KV_VOICE_SESSION.simulateResult('Hôm nay mình có việc gì?', true));
+          await expect(page.locator('#kv-jarvis-status')).toContainText('ngừng 1 giây để gửi');
+          fs.mkdirSync(ART, { recursive: true });
+          await page.screenshot({ path: path.join(ART, 'member-iphone-portrait-listen-1s.png') });
+          await page.screenshot({ path: path.join(ART, 'member-iphone-portrait-overlay.png') });
+          await page.evaluate(() => window.KV_VOICE_SESSION.openSettings());
+          await expect(page.locator('#kv-jarvis-sheet')).toBeVisible();
+          await expect(page.locator('#kv-jarvis-voices')).toBeVisible();
+          await page.screenshot({ path: path.join(ART, 'member-iphone-portrait-settings.png') });
+          await page.evaluate(() => window.KV_VOICE_SESSION.closeSettings());
+        }
+        if (role === 'owner' && vp.name === 'desktop' && theme === 'light') {
+          await page.evaluate(() => window.KV_VOICE_SESSION.simulateResult('Tóm tắt tình hình hôm nay', true));
+          await expect(page.locator('#kv-jarvis-status')).toContainText('ngừng 1 giây để gửi');
+          fs.mkdirSync(ART, { recursive: true });
+          await page.screenshot({ path: path.join(ART, 'owner-desktop-listen-1s.png') });
         }
 
         await page.evaluate(() => {
@@ -235,7 +284,11 @@ for (const role of ['owner', 'thi', 'unclaimed']) {
         }
         if (role === 'owner' && vp.name === 'desktop' && theme === 'light') {
           fs.mkdirSync(ART, { recursive: true });
-          await page.screenshot({ path: path.join(ART, 'owner-desktop.png'), fullPage: true });
+          await page.screenshot({ path: path.join(ART, 'owner-desktop.png') });
+        }
+        if (role === 'thi' && vp.name === 'iphone-portrait' && theme === 'light') {
+          fs.mkdirSync(ART, { recursive: true });
+          await page.screenshot({ path: path.join(ART, 'member-iphone-portrait.png'), fullPage: true });
         }
       });
     }
@@ -309,3 +362,235 @@ test('auto-update waits while voice session is active', async ({ page }) => {
   expect(state.pending).toBeTruthy();
   expect(state.reloading).toBeFalsy();
 });
+
+async function hidePage(page) {
+  await page.evaluate(() => {
+    try { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); } catch (e) {}
+    try { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); } catch (e) {}
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pagehide'));
+  });
+}
+
+function audioClearState() {
+  const audios = [...document.querySelectorAll('audio')];
+  const hp = window.HPVoice && HPVoice.audio && HPVoice.audio();
+  if (hp && audios.indexOf(hp) < 0) audios.push(hp);
+  const bad = audios.filter((a) => {
+    const src = String((a.getAttribute && a.getAttribute('src')) || a.src || '');
+    return src && !(a.paused || a.ended);
+  });
+  const leftover = audios.filter((a) => String((a.getAttribute && a.getAttribute('src')) || '').trim());
+  const meta = navigator.mediaSession ? navigator.mediaSession.metadata : null;
+  const playState = navigator.mediaSession ? navigator.mediaSession.playbackState : 'none';
+  return {
+    count: audios.length,
+    playingWithSrc: bad.length,
+    leftoverSrc: leftover.length,
+    metadata: meta,
+    playState,
+    speaking: !!(window.HPVoice && HPVoice.speaking && HPVoice.speaking())
+  };
+}
+
+for (const role of ['owner', 'thi']) {
+  test(`${role} commit after ~1s final silence, not before 0.8s`, async ({ page, browserName }) => {
+    await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await boot(page, role, 'light', browserName);
+    await openFrom(page, '#kv-mini-orb');
+    await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() === 'listening', null, { timeout: 8000 });
+    await expect(page.locator('#kv-jarvis-status')).toContainText('ngừng 1 giây để gửi');
+    const maxAlt = await page.evaluate(() => (window.__HP_LAST_SR && window.__HP_LAST_SR.maxAlternatives) || 0);
+    expect(maxAlt).toBe(3);
+    const t0 = Date.now();
+    await page.evaluate(() => window.KV_VOICE_SESSION.simulateResult('Hôm nay mình có việc gì?', true));
+    await page.waitForTimeout(700);
+    expect(await page.evaluate(() => window.KV_VOICE_SESSION.phase())).toBe('listening');
+    await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() !== 'listening', null, { timeout: 2500 });
+    const elapsed = Date.now() - t0;
+    expect(elapsed).toBeGreaterThanOrEqual(800);
+    expect(elapsed).toBeLessThan(2800);
+  });
+
+  test(`${role} continuation word waits longer than 1s`, async ({ page, browserName }) => {
+    await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await boot(page, role, 'dark', browserName);
+    await openFrom(page, '#kv-mini-orb');
+    await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() === 'listening', null, { timeout: 8000 });
+    await page.evaluate(() => window.KV_VOICE_SESSION.simulateResult('Hôm nay mình muốn hỏi về', true));
+    await page.waitForTimeout(1150);
+    expect(await page.evaluate(() => window.KV_VOICE_SESSION.phase())).toBe('listening');
+    await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() !== 'listening', null, { timeout: 4000 });
+  });
+
+  test(`${role} tap orb sends immediately`, async ({ page, browserName }) => {
+    await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await boot(page, role, 'light', browserName);
+    await openFrom(page, '#kv-mini-orb');
+    await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() === 'listening', null, { timeout: 8000 });
+    const t0 = Date.now();
+    await page.evaluate(() => {
+      window.KV_VOICE_SESSION.simulateResult('Kể chuyện vui đi', true);
+      window.KV_VOICE_SESSION.tapOrb();
+    });
+    await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() !== 'listening', null, { timeout: 1500 });
+    expect(Date.now() - t0).toBeLessThan(1800);
+  });
+}
+
+test('first TTS request fires on first streamed sentence', async ({ browser, browserName }) => {
+  const context = await browser.newContext({
+    serviceWorkers: 'block',
+    viewport: browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 }
+  });
+  const page = await context.newPage();
+  try {
+    AI_MOCK.sse = true;
+    await boot(page, 'thi', 'light', browserName);
+    await openFrom(page, '#kv-mini-orb');
+    await page.evaluate(() => {
+      window.KV_VOICE_SESSION.simulateResult('Hôm nay mình có việc gì?', true);
+      window.KV_VOICE_SESSION.commit();
+    });
+    await page.waitForFunction(() => (window.__HP_TTS_CALLS || []).some((c) => /Chào chị Thi/i.test(String(c && c.text || ''))), null, { timeout: 15000 });
+    const snap = await page.evaluate(() => ({ tts: window.__HP_TTS_CALLS || [], ai: window.__HP_AI_CALLS || [] }));
+    expect(snap.ai.length).toBeGreaterThan(0);
+    const firstStream = (snap.tts || []).find((c) => /Chào chị Thi/i.test(String(c && c.text || '')));
+    expect(firstStream).toBeTruthy();
+    expect(String(firstStream.text || '')).toMatch(/hồ sơ (PCCC|phòng cháy chữa cháy)/i);
+    expect(String(firstStream.text || '')).not.toMatch(/40 phần trăm/);
+  } finally {
+    AI_MOCK.sse = false;
+    await context.close();
+  }
+});
+
+test('webkit delayed neural clip plays after orb tap without NotAllowedError', async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit', 'Kiểm tra mở khóa phát trên WebKit/iPhone');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    window.__HP_PLAY_ERRORS = [];
+    window.__HP_AUDIO_UNLOCKED = false;
+    const origPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const gesture = !!(navigator.userActivation && navigator.userActivation.isActive);
+      if (!window.__HP_AUDIO_UNLOCKED && !gesture) {
+        const err = new DOMException('play() failed because the user did not interact with the document first.', 'NotAllowedError');
+        window.__HP_PLAY_ERRORS.push({ name: err.name, src: String(this.getAttribute('src') || this.src || '') });
+        return Promise.reject(err);
+      }
+      return origPlay.call(this).then(() => {
+        window.__HP_AUDIO_UNLOCKED = true;
+      });
+    };
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC && AC.prototype) {
+      AC.prototype.decodeAudioData = function () {
+        return Promise.reject(new Error('force-html-audio'));
+      };
+    }
+  });
+  await boot(page, 'thi', 'light', browserName, { realAudio: true });
+  await page.unroute('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-tts**');
+  await page.route('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-tts**', async (route) => {
+    await new Promise((r) => setTimeout(r, 1300));
+    await route.fulfill({ status: 200, contentType: 'audio/wav', body: fs.existsSync('/tmp/hp-tone.wav') ? fs.readFileSync('/tmp/hp-tone.wav') : WAV });
+  });
+  await page.locator('#kv-mini-orb').click();
+  await expect(page.locator('#kv-jarvis-overlay')).toBeVisible({ timeout: 8000 });
+  await page.evaluate(() => {
+    window.KV_VOICE_SESSION.simulateResult('Hôm nay mình có việc gì?', true);
+    window.KV_VOICE_SESSION.commit();
+  });
+  await page.waitForFunction(() => {
+    const a = window.HPVoice && HPVoice.audio && HPVoice.audio();
+    const src = a ? String(a.getAttribute('src') || '') : '';
+    return !!(window.HPVoice && HPVoice.speaking() && a && !a.paused && src && src.indexOf('data:audio/wav;base64,UklGRiQAAABXQVZFZm10') !== 0);
+  }, null, { timeout: 15000 });
+  const playing = await page.evaluate(() => ({
+    errors: window.__HP_PLAY_ERRORS || [],
+    unlocked: !!window.__HP_AUDIO_UNLOCKED,
+    speaking: window.HPVoice.speaking()
+  }));
+  expect(playing.errors).toEqual([]);
+  expect(playing.unlocked).toBeTruthy();
+  expect(playing.speaking).toBeTruthy();
+  await page.waitForFunction(() => window.HPVoice && !HPVoice.speaking(), null, { timeout: 15000 });
+  await page.waitForTimeout(200);
+  const ended = await page.evaluate(() => {
+    const a = window.HPVoice.audio && HPVoice.audio();
+    return {
+      src: a ? String(a.getAttribute('src') || '') : '',
+      metadata: navigator.mediaSession ? navigator.mediaSession.metadata : null,
+      errors: window.__HP_PLAY_ERRORS || []
+    };
+  });
+  expect(ended.errors).toEqual([]);
+  expect(ended.src).toBe('');
+  expect(ended.metadata).toBeFalsy();
+});
+
+test('mute and hidden page halt audio and clear Now Playing session', async ({ page, browserName }) => {
+  await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+  await boot(page, 'owner', browserName === 'webkit' ? 'dark' : 'light', browserName);
+  await openFrom(page, '#kv-mini-orb');
+  await page.evaluate(() => {
+    window.KV_VOICE_SESSION.simulateResult('Hôm nay mình có việc gì?', true);
+    window.KV_VOICE_SESSION.commit();
+  });
+  await page.waitForFunction(() => (window.__HP_TTS_CALLS || []).length > 0 || window.KV_VOICE_SESSION.history().indexOf('speaking') !== -1, null, { timeout: 12000 });
+  await page.evaluate(() => {
+    window.HPVoice.setMuted(true);
+    window.HPVoice.stop();
+  });
+  await page.waitForTimeout(200);
+  const muted = await page.evaluate(() => {
+    const a = window.HPVoice.audio && window.HPVoice.audio();
+    return {
+      muted: window.HPVoice.muted(),
+      speaking: window.HPVoice.speaking(),
+      paused: !a || a.paused || a.ended || !a.getAttribute('src'),
+      src: a ? String(a.getAttribute('src') || '') : ''
+    };
+  });
+  expect(muted.muted).toBeTruthy();
+  expect(muted.speaking).toBeFalsy();
+  expect(muted.paused).toBeTruthy();
+  expect(muted.src).toBe('');
+
+  await page.evaluate(() => window.HPVoice.setMuted(false));
+  await page.evaluate(() => {
+    window.KV_VOICE_SESSION.simulateResult('Kể chuyện vui đi', true);
+    window.KV_VOICE_SESSION.commit();
+  });
+  await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() === 'speaking' || window.KV_VOICE_SESSION.phase() === 'listening' || (window.__HP_TTS_CALLS || []).length > 1, null, { timeout: 12000 });
+  await hidePage(page);
+  await page.waitForTimeout(250);
+  await expect.poll(async () => {
+    const hidden = await page.evaluate(audioClearState);
+    return hidden.playingWithSrc + hidden.leftoverSrc + (hidden.metadata ? 1 : 0) + (hidden.speaking ? 1 : 0);
+  }, { timeout: 3000 }).toBe(0);
+});
+
+for (const role of ['owner', 'thi']) {
+  test(`${role} settings sheet holds voices and mute`, async ({ page, browserName }) => {
+    await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await boot(page, role, browserName === 'webkit' ? 'dark' : 'light', browserName);
+    await openFrom(page, '#kv-mini-orb');
+    await expect(page.locator('#kv-jarvis-settings-btn')).toBeVisible();
+    await expect(page.locator('#kv-jarvis-voices')).toBeHidden();
+    await expect(page.locator('#kv-jarvis-mute')).toBeHidden();
+    await expect(page.locator('#kv-jarvis-end')).toBeVisible();
+    await expect(page.locator('#kv-jarvis-quick-in')).toBeVisible();
+    await page.locator('#kv-jarvis-settings-btn').click();
+    await expect(page.locator('#kv-jarvis-sheet')).toBeVisible();
+    await expect(page.locator('#kv-jarvis-voices button')).toHaveCount(6);
+    await page.locator('#kv-jarvis-voices [data-mcg="nam"]').click();
+    expect(await page.evaluate(() => window.HPVoice.persona())).toBe('nam');
+    await page.locator('#kv-jarvis-mute').click();
+    expect(await page.evaluate(() => window.HPVoice.muted())).toBeTruthy();
+    await page.locator('#kv-jarvis-sheet-x').click();
+    await expect(page.locator('#kv-jarvis-sheet')).toBeHidden();
+    await page.evaluate(() => window.HPVoice.setMuted(false));
+  });
+}
