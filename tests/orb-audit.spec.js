@@ -30,7 +30,7 @@ const AI_MOCK = { sse: false };
 
 test.afterEach(() => { AI_MOCK.sse = false; });
 
-async function boot(page, role, theme, browserName) {
+async function boot(page, role, theme, browserName, extra) {
   await page.addInitScript((opt) => {
     const r = opt.role, th = opt.theme, bn = opt.browserName;
     window.__HP_TEST_ROLE = r;
@@ -49,7 +49,7 @@ async function boot(page, role, theme, browserName) {
     window.SpeechRecognition = FakeSR;
     window.webkitSpeechRecognition = FakeSR;
     try {
-      if (bn !== 'webkit') throw new Error('real-audio');
+      if (bn !== 'webkit' || opt.realAudio) throw new Error('real-audio');
       const FakeAC = class {
         constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; }
         resume() { this.state = 'running'; return Promise.resolve(); }
@@ -91,7 +91,7 @@ async function boot(page, role, theme, browserName) {
     };
     try { Object.defineProperty(Notification, 'permission', { configurable: true, get: () => 'granted' }); } catch (e) {}
     try { Notification.requestPermission = async () => 'granted'; } catch (e) {}
-  }, { role, theme: theme || '', browserName: browserName || '' });
+  }, { role, theme: theme || '', browserName: browserName || '', realAudio: !!(extra && extra.realAudio) });
 
   await page.route('**/firebasejs/**', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'firebase-mock.js'), 'utf8') });
@@ -465,6 +465,71 @@ test('first TTS request fires on first streamed sentence', async ({ browser, bro
   }
 });
 
+test('webkit delayed neural clip plays after orb tap without NotAllowedError', async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit', 'Kiểm tra mở khóa phát trên WebKit/iPhone');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    window.__HP_PLAY_ERRORS = [];
+    window.__HP_AUDIO_UNLOCKED = false;
+    const origPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const gesture = !!(navigator.userActivation && navigator.userActivation.isActive);
+      if (!window.__HP_AUDIO_UNLOCKED && !gesture) {
+        const err = new DOMException('play() failed because the user did not interact with the document first.', 'NotAllowedError');
+        window.__HP_PLAY_ERRORS.push({ name: err.name, src: String(this.getAttribute('src') || this.src || '') });
+        return Promise.reject(err);
+      }
+      return origPlay.call(this).then(() => {
+        window.__HP_AUDIO_UNLOCKED = true;
+      });
+    };
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC && AC.prototype) {
+      AC.prototype.decodeAudioData = function () {
+        return Promise.reject(new Error('force-html-audio'));
+      };
+    }
+  });
+  await boot(page, 'thi', 'light', browserName, { realAudio: true });
+  await page.unroute('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-tts**');
+  await page.route('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-tts**', async (route) => {
+    await new Promise((r) => setTimeout(r, 1300));
+    await route.fulfill({ status: 200, contentType: 'audio/wav', body: fs.existsSync('/tmp/hp-tone.wav') ? fs.readFileSync('/tmp/hp-tone.wav') : WAV });
+  });
+  await page.locator('#kv-mini-orb').click();
+  await expect(page.locator('#kv-jarvis-overlay')).toBeVisible({ timeout: 8000 });
+  await page.evaluate(() => {
+    window.KV_VOICE_SESSION.simulateResult('Hôm nay mình có việc gì?', true);
+    window.KV_VOICE_SESSION.commit();
+  });
+  await page.waitForFunction(() => {
+    const a = window.HPVoice && HPVoice.audio && HPVoice.audio();
+    const src = a ? String(a.getAttribute('src') || '') : '';
+    return !!(window.HPVoice && HPVoice.speaking() && a && !a.paused && src && src.indexOf('data:audio/wav;base64,UklGRiQAAABXQVZFZm10') !== 0);
+  }, null, { timeout: 15000 });
+  const playing = await page.evaluate(() => ({
+    errors: window.__HP_PLAY_ERRORS || [],
+    unlocked: !!window.__HP_AUDIO_UNLOCKED,
+    speaking: window.HPVoice.speaking()
+  }));
+  expect(playing.errors).toEqual([]);
+  expect(playing.unlocked).toBeTruthy();
+  expect(playing.speaking).toBeTruthy();
+  await page.waitForFunction(() => window.HPVoice && !HPVoice.speaking(), null, { timeout: 15000 });
+  await page.waitForTimeout(200);
+  const ended = await page.evaluate(() => {
+    const a = window.HPVoice.audio && HPVoice.audio();
+    return {
+      src: a ? String(a.getAttribute('src') || '') : '',
+      metadata: navigator.mediaSession ? navigator.mediaSession.metadata : null,
+      errors: window.__HP_PLAY_ERRORS || []
+    };
+  });
+  expect(ended.errors).toEqual([]);
+  expect(ended.src).toBe('');
+  expect(ended.metadata).toBeFalsy();
+});
+
 test('mute and hidden page halt audio and clear Now Playing session', async ({ page, browserName }) => {
   await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
   await boot(page, 'owner', browserName === 'webkit' ? 'dark' : 'light', browserName);
@@ -501,11 +566,10 @@ test('mute and hidden page halt audio and clear Now Playing session', async ({ p
   await page.waitForFunction(() => window.KV_VOICE_SESSION.phase() === 'speaking' || window.KV_VOICE_SESSION.phase() === 'listening' || (window.__HP_TTS_CALLS || []).length > 1, null, { timeout: 12000 });
   await hidePage(page);
   await page.waitForTimeout(250);
-  const hidden = await page.evaluate(audioClearState);
-  expect(hidden.playingWithSrc).toBe(0);
-  expect(hidden.leftoverSrc).toBe(0);
-  expect(hidden.metadata).toBeFalsy();
-  expect(hidden.speaking).toBeFalsy();
+  await expect.poll(async () => {
+    const hidden = await page.evaluate(audioClearState);
+    return hidden.playingWithSrc + hidden.leftoverSrc + (hidden.metadata ? 1 : 0) + (hidden.speaking ? 1 : 0);
+  }, { timeout: 3000 }).toBe(0);
 });
 
 for (const role of ['owner', 'thi']) {

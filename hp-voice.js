@@ -332,6 +332,7 @@
       try { a.currentTime = 0; } catch (e2) {}
       try { a.onended = null; a.onerror = null; a.onplaying = null; } catch (e3) {}
       try { a.removeAttribute('src'); a.load(); } catch (e4) {}
+      a._hpPriming = false;
     } catch (e5) {}
     clearMediaSession();
   }
@@ -374,10 +375,34 @@
     return s === SILENT_WAV || s.indexOf(SILENT_WAV) >= 0;
   }
 
+  function finishSilentPrime(a) {
+    try {
+      if (!a) {
+        clearMediaSession();
+        return;
+      }
+      if (speaking && !silentSrc(a)) {
+        clearMediaSession();
+        return;
+      }
+      try { a.pause(); } catch (e) {}
+      try { a.currentTime = 0; } catch (e2) {}
+      try { a.onended = null; a.onerror = null; a.onplaying = null; } catch (e3) {}
+      try { a.removeAttribute('src'); a.load(); } catch (e4) {}
+      a._hpPriming = false;
+    } catch (e5) {}
+    clearMediaSession();
+  }
+
   function releaseListenAudio() {
     try {
       var a = audio;
       if (!a) {
+        clearMediaSession();
+        return;
+      }
+      // Đừng cắt play() im lặng đang chạy trong cử chỉ: iPhone cần promise đó để mở khóa phát sau này.
+      if (a._hpPriming) {
         clearMediaSession();
         return;
       }
@@ -434,9 +459,40 @@
     } catch (e) {}
     try {
       var a = ensureAudioEl();
-      a._hpUnlocked = true;
-      if (!speaking) clearAudioEl();
-      else clearMediaSession();
+      if (speaking) {
+        a._hpUnlocked = true;
+        clearMediaSession();
+        return;
+      }
+      var gesture = true;
+      try {
+        if (navigator.userActivation) gesture = !!navigator.userActivation.isActive;
+      } catch (eG) {}
+      // Chỉ play() trong cử chỉ. Lần unlock sau khi đã tải TTS không được gọi play() lại ngoài cử chỉ.
+      if (!gesture || a._hpPriming) {
+        clearMediaSession();
+        return;
+      }
+      // iPhone: play() im lặng ngay trong cử chỉ để lần phát TTS sau (sau khi tải qlda-tts) không bị NotAllowedError.
+      a._hpPriming = true;
+      a.src = SILENT_WAV;
+      var p = a.play();
+      if (p && typeof p.then === 'function') {
+        p.then(function () {
+          a._hpUnlocked = true;
+          if (!speaking) finishSilentPrime(a);
+          else {
+            a._hpPriming = false;
+            clearMediaSession();
+          }
+        }, function () {
+          a._hpPriming = false;
+          if (!speaking) finishSilentPrime(a);
+        });
+      } else {
+        a._hpUnlocked = true;
+        finishSilentPrime(a);
+      }
     } catch (e) {}
   }
 
