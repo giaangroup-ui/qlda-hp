@@ -2,11 +2,11 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-30.1';</script>
+<script>window.__HP_APP_VER='2026-12-30.2';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
-<link rel="manifest" href="manifest.webmanifest?v=2026-12-30.1">
+<link rel="manifest" href="manifest.webmanifest?v=2026-12-30.2">
 <link rel="icon" href="app-icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="app-icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,10 +17,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-30.1"></script>
-<script src="app-shim.js?v=2026-12-30.1"></script>
-<script src="hp-voice.js?v=2026-12-30.1"></script>
-<script src="kv-jarvis.js?v=2026-12-30.1"></script>
+<script src="firebase-config.js?v=2026-12-30.2"></script>
+<script src="app-shim.js?v=2026-12-30.2"></script>
+<script src="hp-voice.js?v=2026-12-30.2"></script>
+<script src="kv-jarvis.js?v=2026-12-30.2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1566,6 +1566,14 @@ function kvGender(){if(window.HPVoice)return HPVoice.persona();const g=PREF('kvg
 function kvVoices(){return []}
 function kvSpeakChat(txt){if(PREF('kvvoice','1')!=='1'||!txt)return;if(window.HPVoice&&HPVoice.muted())return;kvUnlockVoice();const go=()=>{try{if(window.HPVoice){HPVoice.speak(txt);return}if(TTS)speak([[txt,'rounded']])}catch(e){}};
  if(navigator.userActivation&&!navigator.userActivation.hasBeenActive){KVQ=go;return}go()}
+let KV_STREAM_SPOKEN='',KV_STREAM_ON=0;
+function kvSpeakStreamReset(){KV_STREAM_SPOKEN='';KV_STREAM_ON=0}
+function kvSpeakPrefix(text,done){const s=kvPlain(text);if(!s)return '';if(done)return s;let last=-1;for(let i=0;i<s.length;i++){const c=s[i];if(c==='.'||c==='!'||c==='?'||c==='…')last=i}return last>=0?s.slice(0,last+1).trim():''}
+function kvSpeakStreamFeed(text,done){if(!kvVoiceOn()||kvVoiceOff()||!text)return false;const target=kvSpeakPrefix(text,!!done);if(!target){if(done&&KV_STREAM_ON){try{HPVoice?.speakQueueEnd?.()}catch(_){ }KV_STREAM_ON=0}return !!KV_STREAM_SPOKEN}
+ if(target.indexOf(KV_STREAM_SPOKEN)===0&&target.length<=KV_STREAM_SPOKEN.length){if(done){try{HPVoice?.speakQueueEnd?.()}catch(_){ }KV_STREAM_ON=0}return true}
+ const add=target.slice(KV_STREAM_SPOKEN.length).trim();KV_STREAM_SPOKEN=target;kvUnlockVoice();
+ try{if(window.HPVoice&&HPVoice.speakQueuePush){if(!KV_STREAM_ON){HPVoice.speakQueueBegin();KV_STREAM_ON=1}if(add)HPVoice.speakQueuePush(add);if(done){HPVoice.speakQueueEnd();KV_STREAM_ON=0}return true}}catch(_){}
+ return false}
 let KVBYE=0,SLEEPCLK=0;
 function kvSleeping(){const el=$('#hp-sleep-screen');return !!(el&&!el.hidden)}
 function kvFarewellNorm(v){return nrm(v).replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim()}
@@ -1795,7 +1803,7 @@ function rStage(){const b=$('#st-body');const L=ST2.list;const personal=isPerson
  if(C.length)h=`<div class="kvc">${C.map(m=>`<p class="${m.who==='me'?'u':'k'}">${esc(m.t)}</p>`).join('')}</div>`+h;
  if(!personal&&ST2.remind&&ST2.remind.length)h+=`<div class="kvrem" id="kv-remind">${ST2.remind.map((g,i)=>`<article><b>${esc(g.name)} · ${g.list.length} việc trễ</b><p>${esc(g.text)}</p><div class="kvrem-act"><button class="btn line sm" data-kvcopy="${i}" style="color:#fff;border-color:rgba(230,245,200,.45)">Sao chép tin này</button></div></article>`).join('')}<p class="note">Kiến Vàng chưa gửi tin nào. App chưa tự đẩy thông báo điện thoại cho tin nhắc việc. Anh chọn gửi vào hộp thư, đăng phòng chung, hoặc sao chép.</p><div class="st-act"><button class="btn neon" data-kvsend="inbox">Gửi vào hộp thư từng người</button><button class="btn line" data-kvsend="chung" style="color:#fff;border-color:rgba(230,245,200,.45)">Đăng phòng chung</button><button class="btn line" data-kvsend="copy" style="color:#fff;border-color:rgba(230,245,200,.45)">Sao chép tất cả</button></div></div>`;
  h+=`<div class="say">${(DIC||window.SpeechRecognition||window.webkitSpeechRecognition)?`<button class="mic${dicOn||(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active())?' on':''}" id="st-mic" aria-label="${(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active())?'Đang trong phiên nói chuyện':'Nói với '+mascot}"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>`:''}<textarea id="st-in" placeholder="${personal?`Nói chuyện với ${mascot}, ví dụ: hôm nay mình có việc gì?`:vu?'Chủ đề cho cả vườn bàn':S.giao?'Nói chuyện hoặc giao việc, ví dụ: hôm nay có việc gì? Giao Thi Thi hoàn thiện hồ sơ PCCC trước thứ sáu':'Nói chuyện với Kiến Vàng, ví dụ: hôm nay em có việc gì? Kể chuyện vui đi'}"></textarea></div>
- <p class="st-hint">${(DIC||window.SpeechRecognition||window.webkitSpeechRecognition)?`Bấm nút mic để vào phiên nói chuyện. ${kvXC()} nói xong, ngừng 3 giây là em trả lời. Nói tạm biệt để kết thúc.`:`Trên iPhone, ${kvX()} chạm vào ô chữ rồi bấm biểu tượng mic trên bàn phím để nói.`}</p>
+ <p class="st-hint">${(DIC||window.SpeechRecognition||window.webkitSpeechRecognition)?`Bấm nút mic để vào phiên nói chuyện. ${kvXC()} nói xong, ngừng 1 giây là em trả lời. Nói tạm biệt để kết thúc.`:`Trên iPhone, ${kvX()} chạm vào ô chữ rồi bấm biểu tượng mic trên bàn phím để nói.`}</p>
  <div class="kvchips">${chips.map(c=>`<button data-kv="${esc(c[1])}">${esc(c[0])}</button>`).join('')}</div>
  ${vu&&GV.lines.length?`<div class="kvchips"><button data-kvv="replay">Nghe lại cuộc bàn</button><button data-kvv="stop">Dừng đọc</button></div>`:''}
  <div class="st-act"><button class="btn neon" id="st-go">${vu?'Cả vườn bàn ngay':personal?`Gửi cho ${mascot}`:'Gửi cho Kiến Vàng'}</button>${vu||personal||!S.giao?'':'<button class="btn line" id="st-manual" style="color:#fff;border-color:rgba(230,245,200,.45)">Giao thủ công</button>'}</div>`}
@@ -2555,11 +2563,12 @@ async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v
  if(!isPersonalAgent()&&S.giao&&ST2.mode==='vuon'&&(!kvVoiceOn()||kvWantsNav(v))){const t=v.replace(/^vuon:/,'');if(kvVoiceOn())kvLeaveTo('#vuon',ST2.lead||'Kiến Vàng mở vườn hoa ngay.',()=>setTimeout(()=>gRun(t),60));else{stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60)}return}
  if(!isPersonalAgent()&&kvWantsRemind(v)){kvStartRemind(v);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}return}
  ST2.pending=[];ST2.acts=[];ST2.nav=null;ST2.vuon='';ST2.remind=null;let lead='';kvPush('me',v);if($('#st-in'))$('#st-in').value='';
+ kvSpeakStreamReset();
  const aiReady=S.ai||await kvWaitAi(2800);
  if(aiReady){ST2.lead=agentMascotName()+' đang suy nghĩ…';ST2.thinking=1;rStage();const out=()=>$('#st-lead');
   try{const view=VIEWS.find(x=>!$('#v-'+x).hidden)||'dieu-hanh';
    const ctx=isPersonalAgent()?kvPersonalCtx(agentPid()):kvAdvisorCtx(view);
-   const r=await kvAskAi(kvChatMsgs(ctx),{modelTier:'default',cache:false,max_tokens:2048,tools:kvChatTools(v),onText:({text})=>{const o=out();if(o)o.textContent=kvPlain(text)}});
+   const r=await kvAskAi(kvChatMsgs(ctx),{modelTier:'default',cache:false,max_tokens:2048,tools:kvChatTools(v),onText:({text})=>{const plain=kvPlain(text);const o=out();if(o)o.textContent=plain;if(kvVoiceOn())kvSpeakStreamFeed(plain,false)}});
    lead=kvPlain(r&&r.text)}catch(e){lead='';ST2.err=aiErr(e)}ST2.thinking=0}
  if(!kvWantsNav(v)&&!String(v).startsWith('vuon:')){ST2.nav=null;ST2.vuon=''}
  if(!aiReady||(!lead&&!ST2.pending.length&&!ST2.acts.length&&!ST2.nav&&!ST2.vuon)){const r=isPersonalAgent()?kvPersonalLocal(v):kvLocal(v);if(r.give){const L=r.give;if(ST2.day)for(const t of L)if(!t.han)t.han=ST2.day;ST2.pending=L}else lead=r.say||ST2.err||('Em chưa trả lời kịp. '+kvXC()+' hỏi lại giúp em một câu ngắn hơn nha.')}
@@ -2567,7 +2576,7 @@ async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v
  if(ST2.vuon){const t=ST2.vuon;if(kvVoiceOn())kvLeaveTo('#vuon',lead||'Kiến Vàng mở vườn hoa ngay.',()=>setTimeout(()=>gRun(t),60));else{stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60)}return}
  if(ST2.nav){const n=ST2.nav;if(kvVoiceOn())kvLeaveTo('#'+n.trang,lead||'Kiến Vàng mở trang ngay.',()=>{if(n.duAn&&S.pj.has(n.duAn))setTimeout(()=>openSheet(n.duAn),80)});else{speak([[lead||'Kiến Vàng mở trang ngay.','rounded']]);stageClose();location.hash='#'+n.trang;if(n.duAn&&S.pj.has(n.duAn))setTimeout(()=>openSheet(n.duAn),80)}return}
  if(ST2.pending.length){ST2.list=ST2.pending.map(tmFill);ST2.phase='review';ST2.lead=lead||(ST2.list.length>1?`Cả đội nghiêm. Kiến Vàng gọi tập hợp: ${[...new Set(ST2.list.map(t=>CR[crOf(t.nguoi)][0]+' '+firstName(t.nguoi)))].join(', ')}. Nhận nhiệm vụ. `:`${firstName(ST2.list[0].nguoi)||'Bạn'} nhận việc này giúp anh.`);rStage();speak([[ST2.lead,'rounded'],...ST2.list.slice(0,6).map(t=>[`${firstName(t.nguoi)} nhận việc: ${t.noiDung}`,voiceOf(t.nguoi)])]);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}return}
- ST2.lead=leadShow+(ST2.acts.length?'\n\n'+ST2.acts.map(a=>'✓ '+a).join('\n'):'');kvPush('kv',ST2.lead);if(ST2.acts.length)renderPeople();$('#st-in')&&($('#st-in').value='');rStage();kvSpeakChat(lead);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}}
+ ST2.lead=leadShow+(ST2.acts.length?'\n\n'+ST2.acts.map(a=>'✓ '+a).join('\n'):'');kvPush('kv',ST2.lead);if(ST2.acts.length)renderPeople();$('#st-in')&&($('#st-in').value='');rStage();if(!(kvVoiceOn()&&kvSpeakStreamFeed(lead,true)))kvSpeakChat(lead);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
@@ -2728,6 +2737,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-30.1"></script>
+<script src="hp-extra.js?v=2026-12-30.2"></script>
 </body>
 </html>

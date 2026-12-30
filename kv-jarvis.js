@@ -1,11 +1,20 @@
 /* QLDA Hợp Phát – phiên nói chuyện liên tục kiểu J.A.R.V.I.S. với Kiến Vàng
    hoặc linh vật AI cá nhân. Hai cách mở: gọi "Pi" hoặc chạm quả cầu.
-   Nghe liên tục, ngừng 3 giây thì gửi câu. Nói xong thì tự nghe tiếp.
+   Nghe liên tục, ngừng 1 giây thì gửi câu. Nói xong thì tự nghe tiếp.
    Nói tạm biệt thì chào rồi vào màn hình nghỉ. */
 (function () {
   'use strict';
 
-  var SILENCE_MS = 3000;
+  var SILENCE_MS = 1000;
+  var SILENCE_FINAL_MS = 900;
+  var SILENCE_HOLD_MS = 1600;
+  var RESULT_SETTLE_MS = 180;
+  var CONT_WORDS = {
+    va: 1, nhung: 1, thi: 1, la: 1, cua: 1, cho: 1, voi: 1, de: 1, ma: 1, roi: 1,
+    hoac: 1, vi: 1, neu: 1, khi: 1, con: 1, hay: 1, rang: 1, nhu: 1, theo: 1,
+    trong: 1, tren: 1, duoi: 1, ve: 1, tu: 1, den: 1, se: 1, dang: 1, da: 1,
+    cung: 1, van: 1, bi: 1, duoc: 1, mot: 1, cac: 1, nhung: 1, va: 1
+  };
   var WAKE_KEY = 'hp-goi-pi';
   var isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
@@ -19,7 +28,11 @@
     recGen: 0,
     finals: '',
     interim: '',
+    uttBase: '',
     lastHeard: 0,
+    lastResultAt: 0,
+    lastFinal: false,
+    silenceMs: 1000,
     silenceTimer: 0,
     countTimer: 0,
     countLeft: 0,
@@ -151,7 +164,19 @@
       '#kv-jarvis-overlay[hidden]{display:none!important}',
       '#kv-jarvis-overlay:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 58% 36%,rgba(0,245,255,.16),transparent 38%),radial-gradient(circle at 62% 62%,rgba(139,92,246,.12),transparent 48%),radial-gradient(circle at 50% 50%,rgba(251,191,36,.05),transparent 62%)}',
       '#kv-jarvis-stage{position:relative;z-index:1;display:grid;width:100%;height:100%;min-height:0;gap:10px}',
-      '#kv-jarvis-who{display:flex;align-items:center;justify-content:flex-start;gap:10px;max-width:100%;padding:6px 14px 6px 6px;border-radius:999px;background:rgba(8,22,32,.55);border:1px solid rgba(0,245,255,.28);box-shadow:0 8px 28px rgba(0,0,0,.28),0 0 24px rgba(0,245,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+      '#kv-jarvis-top{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0}',
+      '#kv-jarvis-who{display:flex;align-items:center;justify-content:flex-start;gap:10px;max-width:calc(100% - 52px);padding:6px 14px 6px 6px;border-radius:999px;background:rgba(8,22,32,.55);border:1px solid rgba(0,245,255,.28);box-shadow:0 8px 28px rgba(0,0,0,.28),0 0 24px rgba(0,245,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+      '#kv-jarvis-settings-btn{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid rgba(0,245,255,.32);background:rgba(8,22,32,.55);color:#e8fbff;font-size:20px;line-height:1;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.24);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}',
+      '#kv-jarvis-sheet{position:absolute;inset:0;z-index:6;display:none;align-items:flex-end;justify-content:center;padding:16px;background:rgba(2,8,14,.42);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}',
+      '#kv-jarvis-sheet[hidden]{display:none!important}',
+      '#kv-jarvis-sheet.on{display:flex}',
+      'html[data-theme=light] #kv-jarvis-sheet-card{background:rgba(10,28,40,.88)}',
+      'html[data-theme=dark] #kv-jarvis-sheet-card{background:rgba(6,16,24,.9)}',
+      '#kv-jarvis-sheet-card{width:min(440px,100%);max-height:min(78vh,560px);overflow:auto;padding:14px 14px 16px;border-radius:22px;background:rgba(8,20,30,.82);border:1px solid rgba(0,245,255,.28);box-shadow:0 18px 50px rgba(0,0,0,.4);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);text-align:left}',
+      '#kv-jarvis-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}',
+      '#kv-jarvis-sheet-head b{font:700 15px Inter,system-ui,sans-serif;color:#e8fbff}',
+      '#kv-jarvis-sheet-x{width:34px;height:34px;border-radius:50%;border:1px solid rgba(0,245,255,.28);background:rgba(255,255,255,.06);color:#e8f7ff;font:700 16px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-sheet-card h3{margin:0 0 8px;font:700 12px Inter,system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#b8f6ff}',
       '#kv-jarvis-mascot{width:46px;height:46px;object-fit:contain;filter:drop-shadow(0 0 8px rgba(0,245,255,.45));flex:none}',
       '#kv-jarvis-name{font:700 14.5px Inter,system-ui,sans-serif;color:#e8fbff;letter-spacing:.01em;white-space:normal;overflow:hidden;line-height:1.25;max-width:min(420px,78vw);text-align:left}',
       '#kv-jarvis-chatwrap{min-height:0;display:flex;flex-direction:column;border-radius:18px;background:rgba(8,20,30,.38);border:1px solid rgba(180,230,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);overflow:hidden}',
@@ -176,18 +201,20 @@
       '#kv-jarvis-ring .fg{stroke:#00f5ff;filter:drop-shadow(0 0 6px #00f5ff)}',
       '#kv-jarvis-count{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:600 12px Inter,system-ui,sans-serif;color:#b8f6ff;letter-spacing:.04em;opacity:0}',
       '#kv-jarvis-count.on{opacity:1}',
-      '#kv-jarvis-dock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;padding:10px 12px;border-radius:20px;background:rgba(6,16,24,.62);border:1px solid rgba(0,245,255,.18);box-shadow:0 -8px 30px rgba(0,0,0,.28);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}',
-      '#kv-jarvis-status{margin:0;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(0,245,255,.28);font:600 13px Inter,system-ui,sans-serif;color:#d7fbff;max-width:100%}',
-      '#kv-jarvis-caption{min-height:0;width:100%;margin:0;padding:0 6px;border:0;background:transparent;color:#f4fbff;font:500 14px/1.4 Inter,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '#kv-jarvis-tap{display:none;margin:0;color:#fbbf24;font:600 13px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-dock{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;width:100%;padding:8px 10px;border-radius:18px;background:rgba(6,16,24,.62);border:1px solid rgba(0,245,255,.18);box-shadow:0 -8px 30px rgba(0,0,0,.28);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}',
+      '#kv-jarvis-line{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;width:100%}',
+      '#kv-jarvis-status{margin:0;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(0,245,255,.28);font:600 12px Inter,system-ui,sans-serif;color:#d7fbff;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:flex-start}',
+      '#kv-jarvis-caption{min-height:0;width:100%;margin:0;padding:0 2px;border:0;background:transparent;color:#f4fbff;font:500 13.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}',
+      '#kv-jarvis-tap{display:none;margin:0;color:#fbbf24;font:600 12px Inter,system-ui,sans-serif}',
       '#kv-jarvis-tap.on{display:block}',
-      '#kv-jarvis-voices{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;width:100%;max-width:100%}',
-      '#kv-jarvis-voices button{min-height:34px;padding:0 11px;border-radius:999px;border:1.5px solid rgba(0,245,255,.32);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 12.5px Inter,system-ui,sans-serif;white-space:nowrap}',
+      '#kv-jarvis-voices{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;width:100%;max-width:100%;margin:0 0 12px}',
+      '#kv-jarvis-voices button{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(0,245,255,.32);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 12.5px Inter,system-ui,sans-serif;white-space:nowrap}',
       '#kv-jarvis-voices button[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
-      '#kv-jarvis-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}',
-      '#kv-jarvis-actions button{min-height:42px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13.5px Inter,system-ui,sans-serif}',
-      '#kv-jarvis-end{border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important}',
-      '#kv-jarvis-quick{display:flex;align-items:center;gap:8px;width:100%;max-width:100%;margin:0}',
+      '#kv-jarvis-actions{display:flex;flex-wrap:nowrap;gap:8px;justify-content:stretch;align-items:center;width:100%}',
+      '#kv-jarvis-actions button{min-height:38px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.06);color:#e8f7ff;font:600 13px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-mute{width:100%;margin-top:4px;min-height:42px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(0,245,255,.35);background:rgba(255,255,255,.08);color:#e8f7ff;font:700 14px Inter,system-ui,sans-serif}',
+      '#kv-jarvis-end{flex:none;border-color:rgba(244,63,94,.55)!important;background:rgba(244,63,94,.16)!important;white-space:nowrap}',
+      '#kv-jarvis-quick{display:flex;align-items:center;gap:6px;flex:1 1 auto;min-width:0;width:auto;margin:0}',
       '#kv-jarvis-quick-in{flex:1 1 auto;min-width:0;min-height:38px;padding:0 12px;border-radius:999px;border:1px solid rgba(0,245,255,.28);background:rgba(255,255,255,.07);color:#e8f7ff;font:500 13.5px Inter,system-ui,sans-serif;outline:none}',
       '#kv-jarvis-quick-in::placeholder{color:rgba(215,251,255,.55)}',
       '#kv-jarvis-quick-in:focus{border-color:rgba(200,241,105,.7);box-shadow:0 0 0 2px rgba(200,241,105,.18)}',
@@ -201,26 +228,24 @@
       '#kv-mini-orb canvas,#kv-jarvis-mini canvas{display:block;width:72px;height:72px;pointer-events:none}',
       '@media(min-width:960px){#kv-mini-orb,#kv-jarvis-mini{bottom:108px;right:24px}}',
       '@media (orientation:landscape){',
-      '#kv-jarvis-stage{grid-template-columns:minmax(220px,26%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"who orb" "chat orb" "dock dock"}',
-      '#kv-jarvis-who{grid-area:who;justify-self:stretch;align-self:start;width:100%}',
+      '#kv-jarvis-stage{grid-template-columns:minmax(220px,26%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top orb" "chat orb" "dock dock"}',
+      '#kv-jarvis-top{grid-area:top;justify-self:stretch;align-self:start;width:100%}',
+      '#kv-jarvis-who{justify-self:stretch;align-self:start;width:auto;flex:1 1 auto}',
       '#kv-jarvis-name{max-width:none}',
       '#kv-jarvis-chatwrap{grid-area:chat}',
       '#kv-jarvis-orbwrap{grid-area:orb}',
-      '#kv-jarvis-dock{grid-area:dock;flex-direction:row;flex-wrap:wrap;align-items:center}',
-      '#kv-jarvis-caption{flex:1 1 160px;text-align:left;white-space:nowrap}',
-      '#kv-jarvis-voices{flex:1 1 380px}',
-      '#kv-jarvis-voices button{min-height:32px;padding:0 9px;font-size:12px}',
-      '#kv-jarvis-quick{flex:1 1 100%;order:8}',
+      '#kv-jarvis-dock{grid-area:dock}',
+      '#kv-jarvis-caption{text-align:left;white-space:nowrap}',
       '}',
       '@media (orientation:portrait){',
-      '#kv-jarvis-stage{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1.15fr) minmax(92px,.55fr) auto;grid-template-areas:"who" "orb" "chat" "dock"}',
-      '#kv-jarvis-who{grid-area:who;justify-self:start}',
+      '#kv-jarvis-stage{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1.35fr) minmax(150px,.9fr) auto;grid-template-areas:"top" "orb" "chat" "dock"}',
+      '#kv-jarvis-top{grid-area:top}',
       '#kv-jarvis-orbwrap{grid-area:orb}',
       '#kv-jarvis-chatwrap{grid-area:chat}',
       '#kv-jarvis-dock{grid-area:dock}',
       '#kv-jarvis-chat-toggle{display:inline-flex;align-items:center}',
       '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-chat{display:none}',
-      '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-stage{grid-template-rows:auto minmax(0,1.35fr) auto auto}',
+      '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-stage{grid-template-rows:auto minmax(0,1.55fr) auto auto}',
       '}',
       '@media (orientation:landscape) and (max-height:480px){',
       '#kv-jarvis-stage{grid-template-columns:minmax(180px,24%) minmax(0,1fr);gap:8px}',
@@ -230,10 +255,13 @@
       '#kv-jarvis-voices button{min-height:28px;padding:0 8px;font-size:11.5px}',
       '#kv-jarvis-actions button{min-height:34px;padding:0 12px;font-size:12.5px}',
       '#kv-jarvis-quick-in,#kv-jarvis-quick-send{min-height:34px}',
+      '#kv-jarvis-settings-btn{width:36px;height:36px;font-size:18px}',
+      '#kv-jarvis-status{font-size:11.5px}',
       '}',
       '@media (orientation:portrait) and (max-width:430px){',
       '#kv-jarvis-voices button{padding:0 9px;font-size:12px}',
       '#kv-jarvis-mascot{width:38px;height:38px}',
+      '#kv-jarvis-status{font-size:12px}',
       '#kv-jarvis-name{font-size:13px}',
       '#kv-jarvis-chat .jv-msg{font-size:13px}',
       '#kv-jarvis-quick-in{font-size:13px}',
@@ -264,7 +292,10 @@
     ov.setAttribute('aria-modal', 'true');
     ov.setAttribute('aria-label', 'Phiên nói chuyện với Kiến Vàng');
     ov.innerHTML = '<div id="kv-jarvis-stage">' +
+      '<div id="kv-jarvis-top">' +
       '<div id="kv-jarvis-who"><img id="kv-jarvis-mascot" src="icons/b07.webp" alt=""><span id="kv-jarvis-name">Kiến Vàng</span></div>' +
+      '<button type="button" id="kv-jarvis-settings-btn" aria-label="Cài đặt giọng nói" aria-haspopup="dialog" aria-expanded="false">⚙️</button>' +
+      '</div>' +
       '<div id="kv-jarvis-chatwrap">' +
       '<div id="kv-jarvis-chathead"><span>Hội thoại trực tiếp</span><button type="button" id="kv-jarvis-chat-toggle" aria-expanded="true">Thu gọn</button></div>' +
       '<div id="kv-jarvis-chat" role="log" aria-live="polite" aria-relevant="additions"></div></div>' +
@@ -274,18 +305,25 @@
       '<div id="kv-jarvis-ripple" aria-hidden="true"></div>' +
       '<div id="kv-jarvis-count"></div></div>' +
       '<div id="kv-jarvis-dock">' +
-      '<p id="kv-jarvis-status">🎙️ Đang nghe… (ngừng 3 giây để gửi)</p>' +
-      '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
+      '<div id="kv-jarvis-line">' +
+      '<p id="kv-jarvis-status">🎙️ Đang nghe… (ngừng 1 giây để gửi)</p>' +
       '<p id="kv-jarvis-caption" aria-live="polite">Bạn nói đi, em đang nghe.</p>' +
-      '<div id="kv-jarvis-voices" role="group" aria-label="Giọng nói"></div>' +
-      '<div id="kv-jarvis-actions">' +
-      '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
-      '<button type="button" id="kv-jarvis-end">⏹ Kết thúc phiên nói chuyện</button>' +
       '</div>' +
+      '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
+      '<div id="kv-jarvis-actions">' +
+      '<button type="button" id="kv-jarvis-end">⏹ Kết thúc</button>' +
       '<form id="kv-jarvis-quick" autocomplete="off">' +
-      '<input id="kv-jarvis-quick-in" type="text" maxlength="400" enterkeyhint="send" placeholder="Hoặc gõ nhanh câu hỏi..." aria-label="Gõ nhanh câu hỏi">' +
+      '<input id="kv-jarvis-quick-in" type="text" maxlength="400" enterkeyhint="send" placeholder="Gõ nhanh câu hỏi..." aria-label="Gõ nhanh câu hỏi">' +
       '<button type="submit" id="kv-jarvis-quick-send">Gửi</button>' +
-      '</form></div></div>';
+      '</form></div></div></div>' +
+      '<div id="kv-jarvis-sheet" hidden>' +
+      '<div id="kv-jarvis-sheet-card" role="dialog" aria-modal="true" aria-label="Cài đặt giọng nói">' +
+      '<div id="kv-jarvis-sheet-head"><b>Cài đặt giọng nói</b><button type="button" id="kv-jarvis-sheet-x" aria-label="Đóng">×</button></div>' +
+      '<h3>Giọng đọc</h3>' +
+      '<div id="kv-jarvis-voices" role="group" aria-label="Giọng nói"></div>' +
+      '<h3>Âm thanh</h3>' +
+      '<button type="button" id="kv-jarvis-mute">🔊 Đang bật tiếng</button>' +
+      '</div></div>';
     document.body.appendChild(ov);
     S.canvas = $('kv-jarvis-canvas');
     S.canvas.style.background = 'transparent';
@@ -297,7 +335,7 @@
     S.canvas.style.cursor = 'pointer';
     S.ctx = S.canvas.getContext('2d', { alpha: true });
     function overlayControl(el) {
-      return !!(el && el.closest && el.closest('button, a, input, textarea, select, canvas, [data-mcg], #kv-jarvis-chat, #kv-jarvis-chatwrap, #kv-jarvis-dock, #kv-jarvis-orbwrap'));
+      return !!(el && el.closest && el.closest('button, a, input, textarea, select, canvas, [data-mcg], #kv-jarvis-chat, #kv-jarvis-chatwrap, #kv-jarvis-dock, #kv-jarvis-orbwrap, #kv-jarvis-sheet, #kv-jarvis-top'));
     }
     function swallowOverlay(e) {
       if (!e) return;
@@ -317,6 +355,23 @@
     });
     $('kv-jarvis-mute').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); toggleMute(); });
     $('kv-jarvis-end').addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); closeSession(false); });
+    var setBtn = $('kv-jarvis-settings-btn');
+    if (setBtn) setBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      setSettingsOpen(!settingsOpen());
+    });
+    var sheet = $('kv-jarvis-sheet');
+    if (sheet) sheet.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target === sheet) setSettingsOpen(false);
+    });
+    var sheetX = $('kv-jarvis-sheet-x');
+    if (sheetX) sheetX.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      setSettingsOpen(false);
+    });
     var quick = $('kv-jarvis-quick');
     if (quick) quick.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -477,20 +532,20 @@
     var size;
     if (landscape) {
       var left = Math.max(180, Math.min(w * 0.26, 360));
-      var dock = h <= 480 ? 168 : 176;
+      var dock = h <= 480 ? 108 : 118;
       try {
         var dockEl = $('kv-jarvis-dock');
         if (dockEl) dock = Math.max(dock, Math.ceil(dockEl.getBoundingClientRect().height) + 16);
       } catch (e) {}
       var availW = w - left - 48;
       var availH = h - dock - 28;
-      size = Math.floor(Math.min(availW, availH) * 0.9);
-      size = Math.max(h <= 480 ? 156 : 220, Math.min(440, size));
-      if (w >= 1100 && h >= 700) size = Math.max(380, Math.min(440, size));
+      size = Math.floor(Math.min(availW, availH) * 0.96);
+      size = Math.max(h <= 480 ? 176 : 240, Math.min(480, size));
+      if (w >= 1100 && h >= 700) size = Math.max(400, Math.min(480, size));
     } else {
-      size = Math.floor(Math.min(w - 36, h * 0.38));
-      size = Math.max(260, Math.min(300, size));
-      if (w >= 768) size = Math.max(300, Math.min(380, Math.floor(Math.min(w * 0.46, h * 0.4))));
+      size = Math.floor(Math.min(w - 28, h * 0.46));
+      size = Math.max(280, Math.min(360, size));
+      if (w >= 768) size = Math.max(320, Math.min(420, Math.floor(Math.min(w * 0.5, h * 0.48))));
     }
     return size;
   }
@@ -611,7 +666,7 @@
     var ov = $('kv-jarvis-overlay');
     if (ov) ov.setAttribute('data-phase', phase);
     var nm = agentInfo().name || 'Kiến Vàng';
-    if (phase === 'listening') setStatus('🎙️ Đang nghe… (ngừng 3 giây để gửi)');
+    if (phase === 'listening') setStatus('🎙️ Đang nghe… (ngừng 1 giây để gửi)');
     else if (phase === 'thinking') setStatus('✨ ' + nm + ' đang suy nghĩ…');
     else if (phase === 'speaking') setStatus('🔊 ' + nm + ' đang trả lời… (chạm quả cầu để ngắt lời)');
     else if (phase === 'paused') setStatus('🎙️ Chạm quả cầu để nói tiếp');
@@ -666,6 +721,24 @@
     } catch (e) {}
   }
 
+  function settingsOpen() {
+    var sheet = $('kv-jarvis-sheet');
+    return !!(sheet && sheet.classList.contains('on'));
+  }
+  function setSettingsOpen(on) {
+    var sheet = $('kv-jarvis-sheet');
+    var btn = $('kv-jarvis-settings-btn');
+    if (!sheet) return;
+    sheet.hidden = !on;
+    sheet.classList.toggle('on', !!on);
+    if (btn) btn.setAttribute('aria-expanded', String(!!on));
+    if (on) {
+      fillVoices();
+      syncVoices();
+      muteUi();
+    }
+  }
+
   function muteUi() {
     var btn = $('kv-jarvis-mute');
     if (!btn) return;
@@ -678,8 +751,185 @@
     btn.setAttribute('aria-pressed', String(!off));
   }
 
+  function foldVi(s) {
+    return String(s || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function tidyTranscript(s) {
+    var t = String(s || '').replace(/\s+/g, ' ').trim();
+    if (!t) return '';
+    var parts = t.split(' ');
+    var out = [];
+    for (var i = 0; i < parts.length; i++) {
+      var w = parts[i];
+      if (!w) continue;
+      if (out.length && foldVi(out[out.length - 1]) === foldVi(w) && foldVi(w).length >= 2) continue;
+      out.push(w);
+    }
+    t = out.join(' ');
+    var half = Math.floor(out.length / 2);
+    if (out.length >= 4 && out.length % 2 === 0) {
+      var a = foldVi(out.slice(0, half).join(' '));
+      var b = foldVi(out.slice(half).join(' '));
+      if (a && a === b) t = out.slice(0, half).join(' ');
+    }
+    return t;
+  }
+
+  function mergeHeard(base, add) {
+    var a = tidyTranscript(base);
+    var b = tidyTranscript(add);
+    if (!b) return a;
+    if (!a) return b;
+    var fa = foldVi(a);
+    var fb = foldVi(b);
+    if (!fb) return a;
+    if (fa === fb) return a.length >= b.length ? a : b;
+    if (fa.indexOf(fb) === 0 && fa.length > fb.length) return a;
+    if (fb.indexOf(fa) === 0) return b;
+    if (fa.slice(-fb.length) === fb) return a;
+    var aw = a.split(' ');
+    var bw = b.split(' ');
+    var max = Math.min(aw.length, bw.length);
+    for (var n = max; n >= 1; n--) {
+      var tail = foldVi(aw.slice(aw.length - n).join(' '));
+      var head = foldVi(bw.slice(0, n).join(' '));
+      if (tail && tail === head) return tidyTranscript(aw.concat(bw.slice(n)).join(' '));
+    }
+    return tidyTranscript(a + ' ' + b);
+  }
+
+  function lev(a, b) {
+    a = String(a || '');
+    b = String(b || '');
+    if (a === b) return 0;
+    if (!a.length) return b.length;
+    if (!b.length) return a.length;
+    var prev = [];
+    for (var j = 0; j <= b.length; j++) prev[j] = j;
+    for (var i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (var k = 1; k <= b.length; k++) {
+        var cost = a.charAt(i - 1) === b.charAt(k - 1) ? 0 : 1;
+        cur[k] = Math.min(prev[k] + 1, cur[k - 1] + 1, prev[k - 1] + cost);
+      }
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+
+  function domainPhrases() {
+    var list = [
+      ['kien vang', 'Kiến Vàng'],
+      ['giao viec', 'giao việc'],
+      ['cham cong', 'chấm công'],
+      ['ho so', 'hồ sơ'],
+      ['mat bang', 'mặt bằng'],
+      ['du an', 'dự án'],
+      ['pccc', 'PCCC'],
+      ['qcvn', 'QCVN'],
+      ['pi', 'Pi']
+    ];
+    try {
+      var H = window.__HP;
+      var people = H && typeof H.people === 'function' ? H.people() : [];
+      for (var i = 0; i < people.length; i++) {
+        var ten = String((people[i] && people[i].ten) || '').trim();
+        if (ten) list.push([foldVi(ten), ten]);
+        var bits = ten.split(/\s+/);
+        if (bits.length >= 2) {
+          var last2 = bits.slice(-2).join(' ');
+          if (foldVi(last2).length >= 5) list.push([foldVi(last2), last2]);
+        }
+      }
+    } catch (e) {}
+    return list;
+  }
+
+  function correctDomain(text) {
+    var raw = tidyTranscript(text);
+    if (!raw) return '';
+    var words = raw.split(' ');
+    var phrases = domainPhrases();
+    phrases.sort(function (a, b) { return b[0].split(' ').length - a[0].split(' ').length; });
+    var used = [];
+    for (var i = 0; i < words.length; i++) used[i] = false;
+    for (var p = 0; p < phrases.length; p++) {
+      var key = phrases[p][0];
+      var canon = phrases[p][1];
+      var kw = key.split(' ').filter(Boolean);
+      if (!kw.length) continue;
+      if (kw.length === 1 && kw[0].length < 4 && kw[0] !== 'pi') continue;
+      for (var i = 0; i <= words.length - kw.length; i++) {
+        var skip = false;
+        for (var u = 0; u < kw.length; u++) if (used[i + u]) skip = true;
+        if (skip) continue;
+        var slice = words.slice(i, i + kw.length).join(' ');
+        var folded = foldVi(slice);
+        if (!folded) continue;
+        var dist = lev(folded, key);
+        var maxDist = key.length >= 10 ? 2 : key.length >= 6 ? 1 : 0;
+        if (kw[0] === 'pi' && kw.length === 1) maxDist = 0;
+        if (folded === key || (dist > 0 && dist <= maxDist && folded.length >= 4)) {
+          var repl = canon.split(' ');
+          if (repl.length !== kw.length) continue;
+          for (var r = 0; r < repl.length; r++) {
+            words[i + r] = repl[r];
+            used[i + r] = true;
+          }
+        }
+      }
+    }
+    return tidyTranscript(words.join(' '));
+  }
+
   function transcript() {
-    return String((S.finals + ' ' + S.interim).replace(/\s+/g, ' ')).trim();
+    return tidyTranscript((S.finals || '') + ' ' + (S.interim || ''));
+  }
+
+  function lastWordFolded(text) {
+    var t = foldVi(text);
+    if (!t) return '';
+    var bits = t.split(' ');
+    return bits[bits.length - 1] || '';
+  }
+
+  function endsWithContinuation(text) {
+    var w = lastWordFolded(text);
+    return !!(w && CONT_WORDS[w]);
+  }
+
+  function silenceWaitMs() {
+    var text = transcript();
+    if (!text) return SILENCE_MS;
+    if (!S.lastFinal || S.interim) return SILENCE_HOLD_MS;
+    if (endsWithContinuation(text)) return SILENCE_HOLD_MS;
+    return SILENCE_FINAL_MS;
+  }
+
+  function pickAlt(result) {
+    if (!result) return { text: '', confidence: 0 };
+    var best = result[0] || {};
+    var bestText = best.transcript ? String(best.transcript) : '';
+    var bestConf = typeof best.confidence === 'number' ? best.confidence : 0;
+    var n = result.length || 0;
+    for (var i = 1; i < n; i++) {
+      var alt = result[i] || {};
+      var t = alt.transcript ? String(alt.transcript) : '';
+      if (!t) continue;
+      var c = typeof alt.confidence === 'number' ? alt.confidence : 0;
+      if (c > bestConf + 0.02 || (!bestText && t)) {
+        best = alt;
+        bestText = t;
+        bestConf = c;
+      }
+    }
+    return { text: bestText, confidence: bestConf };
   }
 
   function bumpListen(amount) {
@@ -707,10 +957,13 @@
     if (ring) ring.classList.add('on');
     if (lab) {
       lab.classList.add('on');
-      lab.textContent = S.countLeft > 0 ? ('Gửi sau ' + S.countLeft + 's') : '';
+      var left = Math.max(0, (S.silenceMs - (now() - S.lastHeard)) / 1000);
+      lab.textContent = left > 0.05 ? ('Gửi sau ' + left.toFixed(1) + 's') : '';
     }
     if (fg) {
-      var p = Math.max(0, Math.min(1, S.countLeft / 3));
+      var total = S.silenceMs || SILENCE_MS;
+      var leftMs = Math.max(0, total - (now() - S.lastHeard));
+      var p = Math.max(0, Math.min(1, leftMs / total));
       fg.setAttribute('stroke-dashoffset', String(351.86 * (1 - p)));
     }
   }
@@ -720,18 +973,19 @@
     if (!S.active || S.phase !== 'listening') return;
     if (!transcript()) return;
     S.lastHeard = now();
-    S.countLeft = 3;
+    S.silenceMs = silenceWaitMs();
+    S.countLeft = S.silenceMs / 1000;
     paintCount();
     S.countTimer = setInterval(function () {
       if (!S.active || S.phase !== 'listening') { clearSilence(); return; }
-      var leftMs = SILENCE_MS - (now() - S.lastHeard);
-      S.countLeft = Math.max(0, Math.ceil(leftMs / 1000));
+      var leftMs = S.silenceMs - (now() - S.lastHeard);
+      S.countLeft = Math.max(0, leftMs / 1000);
       paintCount();
-    }, 200);
+    }, 80);
     S.silenceTimer = setTimeout(function () {
       S.silenceTimer = 0;
       commitUtterance();
-    }, SILENCE_MS);
+    }, S.silenceMs);
   }
 
   function stopAnalyser() {
@@ -816,15 +1070,6 @@
   }
 
   function SR() { return window.SpeechRecognition || window.webkitSpeechRecognition; }
-
-  function foldVi(s) {
-    return String(s || '').toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd')
-      .replace(/[^a-z0-9\s]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
 
   function isWakePhrase(text) {
     var t = foldVi(text);
@@ -915,14 +1160,14 @@
     rec.lang = 'vi-VN';
     rec.continuous = !shortUtterance();
     rec.interimResults = true;
-    rec.maxAlternatives = 1;
+    rec.maxAlternatives = 3;
     S.wakeRec = rec;
     rec.onresult = function (ev) {
       if (gen !== S.wakeGen || S.active) return;
       var said = '';
       for (var i = ev.resultIndex; i < ev.results.length; i++) {
         var r = ev.results[i];
-        var bit = (r[0] && r[0].transcript) ? String(r[0].transcript) : '';
+        var bit = pickAlt(r).text;
         if (bit) said += (said ? ' ' : '') + bit;
       }
       if (said) handleWakeText(said);
@@ -1000,8 +1245,9 @@
     rec.lang = 'vi-VN';
     rec.continuous = !shortUtterance();
     rec.interimResults = true;
-    rec.maxAlternatives = 1;
+    rec.maxAlternatives = 3;
     S.rec = rec;
+    S.uttBase = S.finals || '';
     rec.onstart = function () {
       if (gen !== S.recGen) return;
       S.recOn = true;
@@ -1015,22 +1261,35 @@
     rec.onspeechstart = function () { if (gen === S.recGen) bumpListen(0.72); };
     rec.onresult = function (ev) {
       if (gen !== S.recGen || !S.active || S.phase !== 'listening') return;
+      var sessionFinal = '';
       var interim = '';
       var got = '';
-      for (var i = ev.resultIndex; i < ev.results.length; i++) {
+      var sawFinal = false;
+      var lastWasFinal = false;
+      for (var i = 0; i < ev.results.length; i++) {
         var r = ev.results[i];
-        var t = (r[0] && r[0].transcript) ? String(r[0].transcript) : '';
+        var t = pickAlt(r).text;
         if (!t) continue;
         got += t;
-        if (r.isFinal) S.finals = (S.finals ? S.finals + ' ' : '') + t.trim();
-        else interim += (interim ? ' ' : '') + t.trim();
+        if (r.isFinal) {
+          sessionFinal = mergeHeard(sessionFinal, t);
+          sawFinal = true;
+          lastWasFinal = true;
+        } else {
+          interim = mergeHeard(interim, t);
+          lastWasFinal = false;
+        }
       }
+      S.finals = mergeHeard(S.uttBase || '', sessionFinal);
       S.interim = interim;
+      S.lastFinal = !!(sawFinal && lastWasFinal && !interim);
+      S.lastResultAt = now();
       bumpListen(Math.min(1, 0.42 + got.length / 24));
       var live = transcript();
       if (live && isWakePhrase(live) && !S.finals.replace(live, '').trim()) {
         S.finals = '';
         S.interim = '';
+        S.uttBase = '';
         bumpListen(0.8);
         setCaption(Xung() + ' nói đi, em đang nghe.');
         return;
@@ -1055,8 +1314,9 @@
       S.recOn = false;
       S.rec = null;
       if (S.interim) {
-        S.finals = (S.finals ? S.finals + ' ' : '') + S.interim;
+        S.finals = mergeHeard(S.finals, S.interim);
         S.interim = '';
+        S.lastFinal = true;
       }
       if (!S.active || S.closing || S.phase !== 'listening') return;
       var heard = !!(S.gotSpeech || transcript());
@@ -1070,10 +1330,12 @@
       } else if (heard) {
         S.emptyEnds = 0;
       }
+      var recentSpeech = S.lastResultAt && (now() - S.lastResultAt) < 700;
+      var restartWait = shortUtterance() ? (recentSpeech ? 30 : 90) : (recentSpeech ? 40 : 120);
       setTimeout(function () {
         if (!S.active || S.closing || S.phase !== 'listening' || S.needTap) return;
         startRec();
-      }, shortUtterance() ? 160 : 180);
+      }, restartWait);
     };
     try {
       rec.start();
@@ -1114,6 +1376,9 @@
     if (!S.active || S.closing) return;
     S.finals = '';
     S.interim = '';
+    S.uttBase = '';
+    S.lastFinal = false;
+    S.lastResultAt = 0;
     S.emptyEnds = 0;
     clearSilence();
     setCaption(Xung() + ' nói tiếp đi, em đang nghe.');
@@ -1143,7 +1408,9 @@
         S.speakWatch = setTimeout(tick, 120);
         return;
       }
-      if (!saw && now() - t0 < 900) {
+      var queued = false;
+      try { queued = !!(hp() && hp().queued && hp().queued()); } catch (e2) {}
+      if (!saw && (queued || now() - t0 < 2200)) {
         S.speakWatch = setTimeout(tick, 80);
         return;
       }
@@ -1163,10 +1430,19 @@
     });
   }
 
-  function commitUtterance() {
+  function commitUtterance(force) {
     if (!S.active || S.closing || S.phase !== 'listening') return;
     var text = transcript();
     if (!text) return;
+    if (!force && S.lastResultAt && (now() - S.lastResultAt) < RESULT_SETTLE_MS) {
+      if (S.silenceTimer) { clearTimeout(S.silenceTimer); S.silenceTimer = 0; }
+      S.silenceTimer = setTimeout(function () {
+        S.silenceTimer = 0;
+        commitUtterance(false);
+      }, RESULT_SETTLE_MS - (now() - S.lastResultAt) + 20);
+      return;
+    }
+    text = correctDomain(text) || text;
     clearSilence();
     stopRec();
     stopAnalyser();
@@ -1202,14 +1478,14 @@
     }
     var talking = false;
     try { talking = !!(hp() && hp().speaking && hp().speaking()); } catch (e) {}
-    if (S.phase === 'speaking' || talking) {
+    if ((S.phase === 'speaking' || talking) && S.phase !== 'listening') {
       try { hp() && hp().stop && hp().stop(); } catch (e) {}
       resumeListen(true);
       return;
     }
     if (S.phase === 'listening') {
       if (transcript()) {
-        commitUtterance();
+        commitUtterance(true);
         return;
       }
       S.finals = '';
@@ -1294,6 +1570,18 @@
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
   }
 
+  function pauseForBackground() {
+    if (!S.active) {
+      stopWake();
+      stopRec();
+      stopAnalyser();
+      return;
+    }
+    haltAll();
+    setTap(true);
+    if (S.phase === 'listening' || S.phase === 'speaking' || S.phase === 'thinking') setPhase('paused');
+  }
+
   function hideOverlay() {
     var ov = $('kv-jarvis-overlay');
     if (ov) ov.hidden = true;
@@ -1310,6 +1598,7 @@
     S.phase = 'idle';
     clearTimeout(S.speakUiTimer);
     haltAll();
+    setSettingsOpen(false);
     hideOverlay();
     setTap(false);
     if (!fromFarewell) {
@@ -1710,11 +1999,15 @@
     S.phase = 'listening';
     var t = String(text || '').trim();
     if (!t) return;
-    if (isFinal === false) S.interim = t;
-    else {
-      S.finals = (S.finals ? S.finals + ' ' : '') + t;
+    if (isFinal === false) {
+      S.interim = t;
+      S.lastFinal = false;
+    } else {
+      S.finals = mergeHeard(S.finals, t);
       S.interim = '';
+      S.lastFinal = true;
     }
+    S.lastResultAt = now();
     bumpListen(Math.min(1, 0.4 + t.length / 24));
     setCaption(transcript());
     armSilence();
@@ -1731,11 +2024,17 @@
     startDraw();
     setInterval(refreshHomeUi, 800);
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) stopWake();
-      else {
+      if (document.hidden) {
+        stopWake();
+        pauseForBackground();
+      } else {
         refreshHomeUi();
         if (S.wakeOn && !S.active) startWake();
       }
+    });
+    window.addEventListener('pagehide', function () {
+      stopWake();
+      pauseForBackground();
     });
     window.addEventListener('hp-auth-ready', refreshHomeUi);
     window.addEventListener('hp-login-done', refreshHomeUi);
@@ -1750,6 +2049,8 @@
 
   window.KV_VOICE_SESSION = {
     SILENCE_MS: SILENCE_MS,
+    SILENCE_HOLD_MS: SILENCE_HOLD_MS,
+    SILENCE_FINAL_MS: SILENCE_FINAL_MS,
     open: openSession,
     close: function () { closeSession(false); },
     beginClose: beginClose,
@@ -1762,12 +2063,18 @@
     transcript: transcript,
     simulateResult: simulateResult,
     simulateWake: handleWakeText,
-    commit: commitUtterance,
+    commit: function () { commitUtterance(true); },
+    correctDomain: correctDomain,
+    mergeHeard: mergeHeard,
     tapOrb: onOrbTap,
     syncVoices: syncVoices,
+    openSettings: function () { setSettingsOpen(true); },
+    closeSettings: function () { setSettingsOpen(false); },
+    settingsOpen: settingsOpen,
     syncAgent: syncAgentBadge,
     syncChat: renderChat,
     holdsMic: holdsMic,
+    pauseForBackground: pauseForBackground,
     exclusiveMic: exclusiveMic,
     usedGetUserMedia: function () { return !!S.usedGum; },
     wakeEnabled: function () { return !!S.wakeOn; },

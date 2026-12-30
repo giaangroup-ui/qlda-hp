@@ -307,7 +307,33 @@
     audio.playsInline = true;
     audio.preload = 'auto';
     try { audio.preservesPitch = true; } catch (e) {}
+    try { audio.disableRemotePlayback = true; } catch (e2) {}
+    try { audio.setAttribute('disableRemotePlayback', ''); } catch (e3) {}
     return audio;
+  }
+
+  function clearMediaSession() {
+    try {
+      if (!navigator.mediaSession) return;
+      try { navigator.mediaSession.metadata = null; } catch (e) {}
+      try { navigator.mediaSession.playbackState = 'none'; } catch (e2) {}
+      var acts = ['play', 'pause', 'stop', 'seekbackward', 'seekforward', 'previoustrack', 'nexttrack', 'seekto'];
+      for (var i = 0; i < acts.length; i++) {
+        try { navigator.mediaSession.setActionHandler(acts[i], null); } catch (e3) {}
+      }
+    } catch (e4) {}
+  }
+
+  function clearAudioEl() {
+    try {
+      var a = audio;
+      if (!a) return;
+      try { a.pause(); } catch (e) {}
+      try { a.currentTime = 0; } catch (e2) {}
+      try { a.onended = null; a.onerror = null; a.onplaying = null; } catch (e3) {}
+      try { a.removeAttribute('src'); a.load(); } catch (e4) {}
+    } catch (e5) {}
+    clearMediaSession();
   }
 
   function jarvisHoldsMic() {
@@ -351,15 +377,11 @@
   function releaseListenAudio() {
     try {
       var a = audio;
-      if (!a) return;
-      try { a.pause(); } catch (e) {}
-      try { a.currentTime = 0; } catch (e2) {}
-      if (silentSrc(a) || !speaking) {
-        try { a.onended = null; a.onerror = null; a.onplaying = null; } catch (e3) {}
-        if (silentSrc(a)) {
-          try { a.removeAttribute('src'); a.load(); } catch (e4) {}
-        }
+      if (!a) {
+        clearMediaSession();
+        return;
       }
+      if (silentSrc(a) || !speaking) clearAudioEl();
       a._hpUnlocked = true;
     } catch (e) {}
   }
@@ -412,20 +434,9 @@
     } catch (e) {}
     try {
       var a = ensureAudioEl();
-      if (jarvisHoldsMic()) {
-        a._hpUnlocked = true;
-      } else if (!speaking && !a._hpUnlocked) {
-        a.src = SILENT_WAV;
-        var p = a.play();
-        if (p && p.then) p.then(function () {
-          try {
-            if (!speaking && a.src === SILENT_WAV) { a.pause(); a.currentTime = 0; }
-            else if (!speaking && silentSrc(a)) { a.pause(); a.currentTime = 0; }
-          } catch (e) {}
-          a._hpUnlocked = true;
-        }, function () {});
-        else a._hpUnlocked = true;
-      }
+      a._hpUnlocked = true;
+      if (!speaking) clearAudioEl();
+      else clearMediaSession();
     } catch (e) {}
   }
 
@@ -627,9 +638,18 @@
         a.playbackRate = 1;
         a.muted = false;
         a.volume = 1;
-        a.onended = function () { finish(aliveToken(token) ? 'ok' : 'stop'); };
-        a.onerror = function () { finish(aliveToken(token) ? 'fail' : 'stop'); };
-        a.onplaying = function () { if (onStart) try { onStart(); } catch (e) {} };
+        a.onended = function () {
+          clearAudioEl();
+          finish(aliveToken(token) ? 'ok' : 'stop');
+        };
+        a.onerror = function () {
+          clearAudioEl();
+          finish(aliveToken(token) ? 'fail' : 'stop');
+        };
+        a.onplaying = function () {
+          clearMediaSession();
+          if (onStart) try { onStart(); } catch (e) {}
+        };
         var p = a.play();
         if (p && p.then) p.then(function () {
           a._hpUnlocked = true;
@@ -698,66 +718,34 @@
 
   async function playArrayBuffer(ab, token, onStart) {
     if (!ab || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
-    if (isIOS) {
-      var iosBlob = new Blob([ab], { type: 'audio/mpeg' });
-      var iosUrl = URL.createObjectURL(iosBlob);
-      blobUrls.push(iosUrl);
-      var html = await playHtml(iosUrl, token, onStart);
-      if (html === 'ok' || html === 'stop') return html;
-      if (!aliveToken(token)) return 'stop';
-      var webIos = await playWebAudio(ab, token, onStart);
-      if (webIos === 'ok' || webIos === 'stop') return webIos;
-      return html;
-    }
     var web = await playWebAudio(ab, token, onStart);
     if (web === 'ok' || web === 'stop') return web;
     if (!aliveToken(token)) return 'stop';
     var blob = new Blob([ab], { type: 'audio/mpeg' });
     var url = URL.createObjectURL(blob);
     blobUrls.push(url);
-    return playHtml(url, token, onStart);
+    var html = await playHtml(url, token, onStart);
+    clearAudioEl();
+    return html;
   }
 
   async function playBlob(blob, token, onStart) {
     if (!blob || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
-    if (isIOS) {
-      var iosUrl = URL.createObjectURL(blob);
-      blobUrls.push(iosUrl);
-      var html = await playHtml(iosUrl, token, onStart);
-      if (html === 'ok' || html === 'stop') return html;
-      if (!aliveToken(token)) return 'stop';
-    }
     try {
       var ab = await blob.arrayBuffer();
       return playArrayBuffer(ab, token, onStart);
     } catch (e) {
       var url = URL.createObjectURL(blob);
       blobUrls.push(url);
-      return playHtml(url, token, onStart);
+      var html = await playHtml(url, token, onStart);
+      clearAudioEl();
+      return html;
     }
   }
 
   async function playPrepared(rec, token, onStart) {
     if (!rec || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
     unlock();
-    if (isIOS && rec.blob) {
-      var url = URL.createObjectURL(rec.blob);
-      blobUrls.push(url);
-      var html = await playHtml(url, token, onStart);
-      if (html === 'ok' || html === 'stop') return html;
-      if (!aliveToken(token)) return 'stop';
-      if (rec.buf) {
-        var ctx = ensureCtx();
-        if (ctx && ctx.state !== 'running') {
-          try { await ctx.resume(); } catch (e) {}
-        }
-        if (ctx && ctx.state === 'running') {
-          var web = await playDecoded(rec.buf, token, onStart);
-          if (web === 'ok' || web === 'stop') return web;
-        }
-      }
-      return html;
-    }
     if (rec.buf) {
       var ctx2 = ensureCtx();
       if (ctx2 && ctx2.state !== 'running') {
@@ -774,34 +762,6 @@
 
   async function playUrl(src, token, onStart) {
     if (!src || !aliveToken(token)) return aliveToken(token) ? 'fail' : 'stop';
-    if (isIOS) {
-      unlock();
-      var html = await playHtml(src, token, onStart);
-      if (html === 'ok' || html === 'stop') return html;
-      if (!aliveToken(token)) return 'stop';
-      try {
-        var acIos = new AbortController();
-        inflight.push(acIos);
-        var rIos = await fetch(absUrl(src), { signal: acIos.signal });
-        var ixIos = inflight.indexOf(acIos);
-        if (ixIos >= 0) inflight.splice(ixIos, 1);
-        if (rIos && rIos.ok) {
-          var blobIos = await rIos.blob();
-          if (blobIos && blobIos.size) {
-            var urlIos = URL.createObjectURL(blobIos);
-            blobUrls.push(urlIos);
-            var html2 = await playHtml(urlIos, token, onStart);
-            if (html2 === 'ok' || html2 === 'stop') return html2;
-            if (!aliveToken(token)) return 'stop';
-            var abIos = await blobIos.arrayBuffer();
-            if (abIos && abIos.byteLength) return playArrayBuffer(abIos, token, onStart);
-          }
-        }
-      } catch (e) {
-        if (e && (e.name === 'AbortError' || e.code === 20)) return aliveToken(token) ? 'fail' : 'stop';
-      }
-      return playHtml(src, token, onStart);
-    }
     try {
       var ac = new AbortController();
       inflight.push(ac);
@@ -815,7 +775,9 @@
     } catch (e) {
       if (e && (e.name === 'AbortError' || e.code === 20)) return aliveToken(token) ? 'fail' : 'stop';
     }
-    return playHtml(src, token, onStart);
+    var html = await playHtml(src, token, onStart);
+    clearAudioEl();
+    return html;
   }
 
   async function playSeq(urls, token, onStart) {
@@ -1060,22 +1022,114 @@
     }
   }
 
+  var qItems = [];
+  var qOpen = false;
+  var qPumping = false;
+  var qWait = null;
+
+  function queued() {
+    return !!(qOpen || qPumping || qItems.length);
+  }
+
+  function notifyQueue() {
+    if (!qWait) return;
+    var fn = qWait;
+    qWait = null;
+    try { fn(); } catch (e) {}
+  }
+
+  function waitQueue(token) {
+    return new Promise(function (resolve) {
+      if (!aliveToken(token) || qItems.length || !qOpen) return resolve();
+      qWait = resolve;
+    });
+  }
+
+  async function pumpQueue(token) {
+    if (qPumping) return;
+    qPumping = true;
+    try {
+      while (aliveToken(token) && !muted()) {
+        if (!qItems.length) {
+          if (!qOpen) break;
+          await waitQueue(token);
+          continue;
+        }
+        var text = qItems.shift();
+        if (!text) continue;
+        var nxt = qItems[0] || '';
+        emit({ state: 'chunk', text: text });
+        if (nxt) prefetch(nxt, token);
+        var st = await speakNeural(text, token, null, nxt ? [nxt] : []);
+        if (st === 'stop' || !aliveToken(token) || muted()) return;
+        if (qItems.length || qOpen) await delay(BREATH_MS, token);
+      }
+    } finally {
+      qPumping = false;
+      if (token === speechRunId) {
+        if ((qOpen || qItems.length) && !muted() && !halted) {
+          pumpQueue(token);
+        } else if (!qOpen && !qItems.length) {
+          speaking = false;
+          if (jarvisHoldsMic()) setMicSession();
+          else setPlaybackSession();
+          emit({ state: 'end' });
+        }
+      }
+    }
+  }
+
+  function speakQueueBegin() {
+    if (muted()) return 0;
+    unlock();
+    stop();
+    halted = false;
+    qItems = [];
+    qOpen = true;
+    qPumping = false;
+    var token = ++speechRunId;
+    speaking = true;
+    emit({ state: 'start' });
+    pumpQueue(token);
+    return token;
+  }
+
+  function speakQueuePush(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t || muted() || halted) return;
+    if (!qOpen) speakQueueBegin();
+    if (!qOpen || muted() || halted) return;
+    qItems.push(t);
+    prefetch(t, speechRunId);
+    notifyQueue();
+    if (!qPumping) pumpQueue(speechRunId);
+  }
+
+  function speakQueueEnd() {
+    qOpen = false;
+    notifyQueue();
+    if (!qPumping && !qItems.length && speaking) {
+      speaking = false;
+      if (jarvisHoldsMic()) setMicSession();
+      else setPlaybackSession();
+      emit({ state: 'end' });
+    } else if (!qPumping) {
+      pumpQueue(speechRunId);
+    }
+  }
+
   function stop() {
     halted = true;
     speechRunId++;
     speaking = false;
+    qOpen = false;
+    qItems = [];
+    notifyQueue();
     abortFetches();
     clearPlayTimers();
     killSynth();
     stopBuffer();
-    try {
-      if (audio) {
-        audio.pause();
-        try { audio.currentTime = 0; } catch (e) {}
-        try { audio.onended = null; audio.onerror = null; audio.onplaying = null; } catch (e) {}
-        try { audio.removeAttribute('src'); audio.load(); } catch (e) {}
-      }
-    } catch (e) {}
+    clearAudioEl();
     var ends = playEnds.splice(0, playEnds.length);
     for (var ei = 0; ei < ends.length; ei++) try { ends[ei]('stop'); } catch (e) {}
     revokeBlobs();
@@ -1083,7 +1137,20 @@
       releaseListenAudio();
       setMicSession();
     }
+    clearMediaSession();
     emit({ state: 'stop' });
+  }
+
+  function haltForBackground() {
+    try { stop(); } catch (e) {}
+    clearAudioEl();
+    clearMediaSession();
+    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e2) {}
+    try {
+      if (window.KV_VOICE_SESSION && typeof window.KV_VOICE_SESSION.pauseForBackground === 'function') {
+        window.KV_VOICE_SESSION.pauseForBackground();
+      }
+    } catch (e3) {}
   }
 
   function clipIf(name) { return 'voice/' + name; }
@@ -1091,6 +1158,12 @@
   ['pointerdown', 'touchend', 'click', 'keydown'].forEach(function (ev) {
     document.addEventListener(ev, function () { unlock(); }, true);
   });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) haltForBackground();
+    else clearMediaSession();
+  });
+  window.addEventListener('pagehide', haltForBackground);
+  clearMediaSession();
 
   window.HPVoice = {
     VOICES: VOICES,
@@ -1109,9 +1182,14 @@
     pickVoice: pickVoice,
     speak: speak,
     speakLines: speakLines,
+    speakQueueBegin: speakQueueBegin,
+    speakQueuePush: speakQueuePush,
+    speakQueueEnd: speakQueueEnd,
+    queued: queued,
     stop: stop,
     unlock: unlock,
     listenMic: listenMic,
+    clearMediaSession: clearMediaSession,
     clipIf: clipIf,
     speaking: function () { return speaking; },
     isSpeaking: function () { return speaking; },

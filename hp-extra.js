@@ -114,21 +114,113 @@
     if (Array.isArray(src.tools) && src.tools.length) out.tools = src.tools;
     if (src.prompt) out.prompt = String(src.prompt);
     if (src.json) out.json = true;
+    if (src.stream) out.stream = true;
     return out;
+  }
+  async function readAiStream(r, onDelta) {
+    var reader = r.body && typeof r.body.getReader === 'function' ? r.body.getReader() : null;
+    var dec = new TextDecoder();
+    var buf = '';
+    var text = '';
+    var last = null;
+    function takeLine(line) {
+      line = String(line || '').trim();
+      if (!line) return;
+      if (line.indexOf('data:') === 0) line = line.slice(5).trim();
+      if (!line || line === '[DONE]') return;
+      var ev = null;
+      try { ev = JSON.parse(line); } catch (e2) { return; }
+      if (!ev) return;
+      if (ev.error) throw err((ev.error && ev.error.message) || ev.message || 'Trợ lý AI chưa trả lời được.');
+      if (typeof ev.delta === 'string' && ev.delta) text += ev.delta;
+      if (typeof ev.text === 'string' && ev.text) text = ev.text;
+      last = ev;
+      if (onDelta && text) try { onDelta(text); } catch (e3) {}
+    }
+    if (!reader) {
+      var raw = '';
+      try { raw = await r.text(); } catch (e) { raw = ''; }
+      var rawLines = String(raw || '').split(/\r?\n/);
+      for (var ri = 0; ri < rawLines.length; ri++) takeLine(rawLines[ri]);
+      if (!text) {
+        try {
+          var j0 = JSON.parse(raw);
+          return j0;
+        } catch (eJ) { return null; }
+      }
+    } else while (true) {
+      var step = await reader.read();
+      if (step.done) break;
+      buf += dec.decode(step.value, { stream: true });
+      var lines = buf.split(/\r?\n/);
+      buf = lines.pop();
+      for (var i = 0; i < lines.length; i++) takeLine(lines[i]);
+    }
+    if (buf.trim()) {
+      var tail = buf.trim();
+      if (tail.indexOf('data:') === 0) tail = tail.slice(5).trim();
+      try {
+        var ev2 = JSON.parse(tail);
+        if (ev2) {
+          if (typeof ev2.delta === 'string' && ev2.delta) text += ev2.delta;
+          if (typeof ev2.text === 'string' && ev2.text) text = ev2.text;
+          last = ev2;
+          if (onDelta && text) try { onDelta(text); } catch (e4) {}
+        }
+      } catch (e5) {}
+    }
+    text = String(text || '').trim();
+    if (!text && last && last.ok === false) throw err((last.error && last.error.message) || 'Trợ lý AI chưa trả lời được.');
+    return {
+      ok: true,
+      text: text,
+      model: last && last.model,
+      stop_reason: (last && last.stop_reason) || 'end_turn',
+      content: (last && last.content) || [{ type: 'text', text: text }]
+    };
   }
   async function callBuiltin(body) {
     var payload = builtinBody(body), lastMsg = '', lastSt = 0;
+    var wantStream = !!payload.stream;
     for (var attempt = 0; attempt < 2; attempt++) {
       var r;
-      try { r = await fetch(BUILTIN_AI, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) }); }
+      try {
+        r = await fetch(BUILTIN_AI, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', accept: wantStream ? 'text/event-stream, application/json' : 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
       catch (e) {
         lastMsg = 'Không kết nối được tới trợ lý AI. Bạn kiểm tra mạng rồi thử lại.';
         if (attempt < 1) { await new Promise(function (ok) { setTimeout(ok, 900); }); continue; }
         throw err(lastMsg);
       }
+      var ct = '';
+      try { ct = String(r.headers.get('content-type') || ''); } catch (e0) {}
+      var looksStream = wantStream && r.ok && (ct.indexOf('event-stream') >= 0 || (ct.indexOf('json') < 0 && ct.indexOf('text/plain') < 0));
+      if (looksStream) {
+        try {
+          return await Promise.race([
+            readAiStream(r, body && body.onDelta),
+            new Promise(function (_, rej) { setTimeout(function () { rej(err('Trợ lý AI stream chậm, em thử lại.')); }, 10000); })
+          ]);
+        }
+        catch (eStream) {
+          lastMsg = (eStream && eStream.hpMsg) || 'Trợ lý AI chưa trả lời được.';
+          if (attempt < 1) {
+            payload.stream = false;
+            wantStream = false;
+            await new Promise(function (ok) { setTimeout(ok, 400); });
+            continue;
+          }
+          throw eStream.hpMsg ? eStream : err(lastMsg);
+        }
+      }
       var j = null; try { j = await r.json(); } catch (e) {}
       if (r.ok && j && j.ok !== false) {
         if ((!j.content || !j.content.length) && j.text) j.content = [{ type: 'text', text: String(j.text) }];
+        if (body && typeof body.onDelta === 'function' && j.text) try { body.onDelta(String(j.text)); } catch (e6) {}
         return j;
       }
       lastSt = r.status;
@@ -233,6 +325,10 @@
         if (!tramOn()) capTok = Math.max(256, Math.min(2048, capTok));
         var body = { max_tokens: capTok, system: sysText(), messages: msgs, output_config: { effort: 'medium' } };
         if (defs.length) body.tools = defs;
+        if (o.onText && builtinOn() && !tramOn()) {
+          body.stream = true;
+          body.onDelta = function (text) { try { o.onText({ text: text }); } catch (eD) {} };
+        }
         j = await callApi(body);
         checkStop(j);
         if (j.stop_reason !== 'tool_use') break;
