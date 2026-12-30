@@ -2,11 +2,11 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-26.5';</script>
+<script>window.__HP_APP_VER='2026-12-30.1';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#00463c">
-<link rel="manifest" href="manifest.webmanifest?v=2026-12-26.5">
+<link rel="manifest" href="manifest.webmanifest?v=2026-12-30.1">
 <link rel="icon" href="app-icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="app-icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,10 +17,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-26.5"></script>
-<script src="app-shim.js?v=2026-12-26.5"></script>
-<script src="hp-voice.js?v=2026-12-26.5"></script>
-<script src="kv-jarvis.js?v=2026-12-26.5"></script>
+<script src="firebase-config.js?v=2026-12-30.1"></script>
+<script src="app-shim.js?v=2026-12-30.1"></script>
+<script src="hp-voice.js?v=2026-12-30.1"></script>
+<script src="kv-jarvis.js?v=2026-12-30.1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -383,7 +383,7 @@ html.calm *{transition:none!important}
 .lk{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;border:1px solid var(--line,#ffffff22);color:var(--mut,#9bb);white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
 .lk.on{color:#0b2;border-color:#0b25;background:#0b21}
 .invmi{flex-wrap:wrap}.invmi>span{display:flex;flex-direction:column;flex:1 1 160px;min-width:0}.invmi small{color:var(--mut,#9bb);overflow-wrap:anywhere}.invmi select{min-height:40px;max-width:100%}
-#whoami{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:16px;background:#000a}
+#whoami{position:fixed;inset:0;z-index:42;display:flex;align-items:center;justify-content:center;padding:16px;background:#000a}
 #whoami .wbox{background:var(--card,#10241d);color:inherit;border-radius:18px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:18px;box-shadow:0 20px 60px #0008}
 #whoami form{display:grid;gap:8px;margin-top:10px}#whoami input,#whoami select{min-height:44px;font-size:16px}
 .acts li{display:flex;align-items:center;gap:8px}.acts li>button:first-child{flex:1;min-width:0}
@@ -582,7 +582,7 @@ img.cr.xs{display:inline-block;vertical-align:-6px;animation:none;filter:none}
 img.cr.sm{filter:drop-shadow(0 1px 1px rgba(0,40,30,.2))}
 @keyframes crIdle{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-5%) rotate(-3deg)}50%{transform:translateY(0) rotate(0)}75%{transform:translateY(-3%) rotate(2.5deg)}}
 .fab img.cr{filter:none}
-header.top{position:relative;z-index:5;min-height:76px}
+header.top{position:relative;z-index:50;min-height:76px}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0}
 .hlane{position:relative;flex:1;min-width:0;height:68px}
 #mybug{position:absolute;left:0;top:2px;width:64px;height:64px;z-index:4;transition:transform 3s linear;will-change:transform}
@@ -727,7 +727,7 @@ html.calm *,html.calm *::before,html.calm *::after{animation:none!important;tran
 /* Kiến Vàng đi tuần khắp app */
 .fab.kvw{left:0;top:0;right:auto!important;bottom:auto!important;width:72px!important;height:72px!important;border:0;border-radius:0;background:transparent;box-shadow:none;padding:0!important;transform:translate3d(var(--kx,calc(100vw - 90px)),var(--ky,calc(100vh - 160px)),0);will-change:transform;-webkit-tap-highlight-color:transparent}
 .fab.kvw em{display:none}
-.fab.kvw{z-index:45}
+.fab.kvw{z-index:76}
 .fab.kvw .kvb{position:absolute;left:0;top:0;width:72px;height:72px;transition:transform .3s}
 .fab.kvw.l .kvb{transform:scaleX(-1)}
 .fab.kvw #fab-ant{position:relative;z-index:2;width:72px;height:72px}
@@ -1529,7 +1529,10 @@ function agentMascotName(pid){pid=pid||agentPid();if(!pid||pid==='kien')return '
 function agentLabel(pid){pid=pid||agentPid();if(!pid||pid==='kien')return 'Kiến Vàng';return agentMascotName(pid)+' · Trợ lý của '+(pname(pid)||nameTag(pid))}
 function isCompanyAdmin(){return !!S.owner}
 function kvSyncHome(){try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.syncHome&&KV_VOICE_SESSION.syncHome()}catch(_){}}
-function openAssistant(voice){if(isCompanyAdmin()){stageOpen(undefined,true);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}const pid=myPid();if(pid){stageOpenAgent(pid,true);return}stageOpen(undefined,true);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}}
+function kvOpenVoice(){try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}}
+function kvUnclaimedHint(){return 'Bạn chưa chọn tên ở trang Đội. Kiến Vàng vẫn trò chuyện với bạn bình thường; khi rảnh bạn chọn tên để lịch việc gắn đúng người nhé.'}
+function kvApplyUnclaimedHint(){try{const hint=kvUnclaimedHint();ST2.lead=hint;ST2.chat=[{who:'kv',t:hint}];AGENT_CHATS.kien=ST2.chat;rStage();const cap=document.getElementById('kv-jarvis-caption');if(cap)cap.textContent=hint}catch(_){}}
+function openAssistant(voice){try{if(isCompanyAdmin()){stageOpen(undefined,true)}else{const pid=myPid();if(pid)stageOpenAgent(pid,true);else{stageOpen(undefined,true);kvApplyUnclaimedHint()}}}catch(_){}kvOpenVoice()}
 function personalGreet(pid){const A=getMemberAddressing(pid),mascot=agentMascotName(pid),who=pname(pid)||nameTag(pid);
  const T=tasks().filter(t=>t.nguoi===pid&&!t.xong),late=T.filter(t=>t.han&&days(t.han)<0),todayT=T.filter(t=>t.han&&days(t.han)===0),soon=T.filter(t=>t.han&&days(t.han)>0&&days(t.han)<=3);
  let extra='';
@@ -1541,20 +1544,20 @@ function personalGreet(pid){const A=getMemberAddressing(pid),mascot=agentMascotN
  return `${mascot} đây, trợ lý riêng của ${who}. Chào ${A.goi}!${extra} ${A.Xung} hỏi việc hôm nay, hạn nộp, dự án, hay tán gẫu một chút cũng được nha.`}
 function agentImg(pid){pid=pid||agentPid();if(!pid||pid==='kien')return 'icons/b07.webp';return 'icons/'+crKey(crOf(pid))+'.webp'}
 function agentChatOf(pid){pid=pid||'kien';if(!AGENT_CHATS[pid])AGENT_CHATS[pid]=[];return AGENT_CHATS[pid]}
-function canOpenAgent(pid){if(!pid||pid==='kien')return true;if(!S.pp.has(pid))return false;return !!(S.owner||S.boss||pid===myPid())}
+function canOpenAgent(pid){if(!pid||pid==='kien')return true;if(S.owner||S.boss)return true;const mine=myPid();if(mine&&pid===mine)return true;if(!S.pp.size)return !!mine&&pid===mine;return false}
 function kvUnlockVoice(){try{window.HPVoice&&HPVoice.unlock()}catch(_){}}
 function kvVoiceOff(){return PREF('kvvoice','1')!=='1'||!!(window.HPVoice&&HPVoice.muted&&HPVoice.muted())}
 function kvVoiceUi(){const off=kvVoiceOff();const mute=$('#kv-vmute');if(mute){mute.textContent=off?'🔇 Đang tắt tiếng':'🔊 Đang bật tiếng';mute.setAttribute('aria-pressed',String(!off));mute.classList.toggle('off',off)}const play=$('#kv-vplay');if(play){const talking=!!(window.HPVoice&&HPVoice.speaking&&HPVoice.speaking());play.textContent=talking?'⏹ Dừng':'🔊 Nghe';play.setAttribute('aria-label',talking?'Dừng đọc':'Nghe câu trả lời của Kiến Vàng')}try{mcSetUi()}catch(_){}}
 function speak(lines){kvUnlockVoice();if(window.HPVoice){HPVoice.stop();HPVoice.speakLines(lines.map(l=>({t:l[0]})));return}if(!TTS)return;TTS.speak(lines.map(l=>({text:cleanVi(l[0]),voice:l[1],language:'vi'}))).catch(()=>{})}
 function stageHead(){const b=$('#stage .st-top b');if(!b)return;if(isPersonalAgent())b.textContent=agentLabel();else b.textContent='Kiến Vàng · trợ lý';const rest=$('#kv-rest');if(rest)rest.textContent=isPersonalAgent()?('Cho '+agentMascotName()+' nghỉ'):'Cho Kiến Vàng nghỉ'}
 function stageOpen(day,voice){if(!isCompanyAdmin()){const mp=myPid();if(mp){stageOpenAgent(mp,voice);return}}if(day&&!S.giao){return}const vu=S.giao&&!$('#v-vuon').hidden&&!day;const prev=agentChatOf('kien');const A=myAddr();ST2={phase:'ask',mode:vu?'vuon':'',list:[],lead:vu?`${A.Xung} muốn cả vườn bàn chuyện gì ạ? Chọn một chủ đề hoặc nói chủ đề của ${A.xung}.`:(!S.owner?`Chào ${A.goi}, Kiến Vàng đây. ${A.Xung} nói hoặc bấm Giao thủ công để chọn người nhận, giờ bắt đầu và giờ kết thúc nhé.`:`Chào ${A.goi}, Kiến Vàng đây. ${A.Xung} cần giao việc, xem tình hình, cập nhật tiến độ hay gọi cả vườn hoa bàn bạc ạ?`),done:[],day:day||'',remind:null,agentPid:'kien'};$('#stage').hidden=false;if(!vu&&!day){if(prev.length){ST2.chat=prev;ST2.lead=prev[prev.length-1].t}else{ST2.lead=kvRnd(KV_GREET)(kvX());ST2.chat=[{who:'kv',t:ST2.lead}];AGENT_CHATS.kien=ST2.chat}}else ST2.chat=prev;stageHead();rStage();kvVoiceUi();if(!voice){if(vu)speak([[`${A.Xung} muốn cả vườn bàn chuyện gì ạ?`,'rounded']]);else if(!prev.length||day)kvSpeakChat(ST2.lead);}setTimeout(()=>$('#st-in')?.focus(),60)}
-function stageOpenAgent(pid,voice){pid=pid||myPid();if(!pid||pid==='kien'){if(isCompanyAdmin()){stageOpen(undefined,true);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}toast('Bạn chọn tên của mình ở trang Đội trước nhé',false);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}return}if(!canOpenAgent(pid)){toast('Bạn chỉ trò chuyện được với linh vật của mình',false);return}
+function stageOpenAgent(pid,voice){pid=pid||myPid();if(!pid||pid==='kien'){if(isCompanyAdmin()){stageOpen(undefined,true);kvOpenVoice();return}stageOpen(undefined,true);kvApplyUnclaimedHint();kvOpenVoice();return}if(!canOpenAgent(pid)){const mine=myPid();if(mine){pid=mine}else{stageOpen(undefined,true);kvApplyUnclaimedHint();kvOpenVoice();return}}
  const greet=personalGreet(pid);
  const chat=agentChatOf(pid);if(!chat.length)chat.push({who:'kv',t:greet});
  ST2={phase:'ask',mode:'',list:[],lead:chat[chat.length-1].t,done:[],day:'',remind:null,agentPid:pid,chat:chat};
  S.ppOpen=null;try{$('#pp').hidden=true;$('#scrim').hidden=true}catch(_){}
  $('#stage').hidden=false;stageHead();rStage();kvVoiceUi();if(!voice&&chat.length<=1&&typeof KV_VOICE_SESSION==='undefined')kvSpeakChat(greet);setTimeout(()=>$('#st-in')?.focus(),60);
- kvUnlockVoice();try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.open()}catch(_){}}
+ kvUnlockVoice();kvOpenVoice()}
 // ---------- Kiến Vàng trò chuyện ----------
 const kvX=()=>{const saved=PREF('kvxung','');if(saved==='anh'||saved==='chị'||saved==='bạn')return saved;return myAddr().xung};const kvXC=()=>{const x=kvX();return x[0].toUpperCase()+x.slice(1)};
 const kvCall=()=>{const A=myAddr();return kvX()+' '+(A.call||'')};
@@ -1666,7 +1669,7 @@ function kvWantsNav(text){const n=nrm(text).replace(/[^a-z0-9]+/g,' ').replace(/
  const phrases=['mo trang','mo muc','mo tab','mo vuon','chuyen sang','chuyen qua','chuyen den','di toi','di den','vao trang','vao muc','vao lich','vao kho','vao cham cong','vao chat','xem trang','xem ban tin vuon','mo lich','mo kho','mo chat','mo du an','mo tien do','mo nhan su','mo dieu hanh','mo cham cong','vao du an','vao tien do','vao nhan su','vao dieu hanh','vao vuon'];
  return phrases.some(p=>n===p||n.startsWith(p+' ')||n.endsWith(' '+p)||n.includes(' '+p+' ')||n.includes(p))}
 window.kvWantsNav=kvWantsNav;
-function kvChatTools(v){let all=isPersonalAgent()?kvPersonalTools():(S.giao?kvTools():kvTools().filter(t=>t.name==='mo_trang'||t.name==='tra_cuu_luat'));if(isPersonalAgent()&&S.giao){const g=kvTools().find(t=>t.name==='giao_viec');if(g&&!all.some(t=>t.name==='giao_viec'))all=all.concat([g])}if(kvWantsNav(v))return all;return all.filter(t=>t.name!=='mo_trang'&&t.name!=='hop_vuon_hoa')}
+function kvChatTools(v){let all=isPersonalAgent()?kvPersonalTools():(S.giao?kvTools():kvTools().filter(t=>t.name==='mo_trang'||t.name==='tra_cuu_luat'||t.name==='cap_nhat_viec'));if(!isPersonalAgent()&&myPid()&&!S.giao){const extra=kvPersonalTools().filter(t=>t.name==='them_viec_ca_nhan'||t.name==='cap_nhat_viec_ca_nhan'||t.name==='xem_viec_ca_nhan');for(const t of extra)if(!all.some(x=>x.name===t.name))all=all.concat([t])}if(isPersonalAgent()&&S.giao){const g=kvTools().find(t=>t.name==='giao_viec');if(g&&!all.some(t=>t.name==='giao_viec'))all=all.concat([g])}if(kvWantsNav(v))return all;return all.filter(t=>t.name!=='mo_trang'&&t.name!=='hop_vuon_hoa')}
 function kvAfterSpeak(fn,maxMs){const t0=Date.now();let saw=false;const tick=()=>{let talking=false;try{talking=!!(window.HPVoice&&((HPVoice.isSpeaking&&HPVoice.isSpeaking())||(HPVoice.speaking&&HPVoice.speaking())))}catch(_){}
   if(talking)saw=true;if(saw&&!talking){try{fn()}catch(_){}return}if(!saw&&Date.now()-t0>1400){try{fn()}catch(_){}return}if(Date.now()-t0>(maxMs||9000)){try{fn()}catch(_){}return}setTimeout(tick,120)};setTimeout(tick,60)}
 function kvLeaveTo(hash,lead,after){const msg=lead||'Kiến Vàng mở trang ngay.';
@@ -1737,7 +1740,7 @@ Trung thực tuyệt đối với dữ liệu. Không bịa việc, ngày, phầ
 
 Bạn có công cụ tra_cuu_luat. Khi được hỏi về luật, nghị định, thông tư, QCVN/TCVN, quy hoạch, PCCC, giấy phép xây dựng: luôn gọi tra_cuu_luat trước.
 
-Bạn có công cụ them_viec_ca_nhan để thêm việc mới cho ${who}, và cap_nhat_viec_ca_nhan để cập nhật phần trăm hoặc đánh dấu xong việc của chính ${who}. Không sửa việc người khác.${S.giao?' Bạn có công cụ giao_viec để giao việc thật cho thành viên khác, ghi Firestore và gửi thông báo đẩy.':' Không giao việc cho người khác.'}
+Bạn có công cụ xem_viec_ca_nhan để xem tình trạng việc của ${who}, them_viec_ca_nhan để thêm việc mới cho ${who}, và cap_nhat_viec_ca_nhan để cập nhật phần trăm hoặc đánh dấu xong việc của chính ${who}. Không sửa việc người khác.${S.giao?' Bạn có công cụ giao_viec để giao việc thật cho thành viên khác, ghi Firestore và gửi thông báo đẩy.':' Không giao việc cho người khác.'} Bạn trả lời mọi câu hỏi kiến thức chung, kỹ thuật, đời sống theo đúng nội dung, cùng năng lực với Kiến Vàng của quản trị.
 
 Chỉ mở trang khi người dùng nói rõ lệnh điều hướng như "mở trang", "chuyển sang", "vào lịch". Câu hỏi thường thì trả lời trong hội thoại.
 
@@ -1750,6 +1753,8 @@ function kvPersonalTools(){const pid=agentPid();return [
   execute:a=>{if(!pid||pid==='kien')return {loi:'không xác định được người'};const k=nrm(a&&a.tuKhoa);const t=tasks().find(t=>t.nguoi===pid&&nrm(t.noiDung).includes(k));if(!t)return {loi:'không tìm thấy việc của người này'};const done=!!(a&&a.xong);const v=done?100:Math.max(0,Math.min(100,Math.round(+(a&&a.tienDo)||0)));setTask(t.id,d=>{d.pct=v;d.xong=v>=100||done;d.xongLuc=d.xong?Date.now():0});ST2.acts=(ST2.acts||[]).concat(`“${str(t.noiDung).slice(0,50)}” → ${dPct(t.id)}%`);return {daCapNhat:true,tienDo:v}}},
  {name:'mo_trang',description:'Mở một trang của app. Chỉ dùng khi người dùng nói rõ lệnh điều hướng như mở trang, chuyển sang, vào lịch.',inputSchema:{type:'object',properties:{trang:{type:'string',enum:['dieu-hanh','du-an','tien-do','lich','nhan-su','chat','vuon']},duAn:{type:'string'}},required:['trang']},
   execute:a=>{ST2.nav=a;return {se_mo:a.trang}}},
+ {name:'xem_viec_ca_nhan',description:'Xem tình trạng việc của đúng người đang dùng linh vật AI cá nhân: việc đang mở, việc trễ hạn, việc sắp đến hạn, phần trăm tiến độ. Dùng khi hỏi hôm nay có việc gì, việc nào trễ, tiến độ ra sao.',inputSchema:{type:'object',properties:{tuKhoa:{type:'string',description:'Từ khóa lọc việc, hoặc rỗng để xem hết'}}},
+  execute:a=>{if(!pid||pid==='kien')return {loi:'không xác định được người'};const k=nrm(a&&a.tuKhoa);const T=tasks().filter(t=>t.nguoi===pid&&(!k||nrm(t.noiDung).includes(k)));const open=T.filter(t=>!t.xong);return {tong:T.length,dangMo:open.length,treHan:open.filter(t=>t.han&&days(t.han)<0).length,viec:open.slice(0,12).map(ctxTask)}}},
  {name:'tra_cuu_luat',description:'Tra cứu kho văn bản pháp luật & quy chuẩn đã lưu vĩnh viễn và tìm thêm trên vanban.chinhphu.vn khi cần. Luôn gọi công cụ này trước khi trả lời câu hỏi về luật, nghị định, thông tư, QCVN, quy hoạch, thiết kế, PCCC, giấy phép xây dựng hoặc căn cứ pháp lý.',inputSchema:{type:'object',properties:{tuKhoa:{type:'string'},linhVuc:{type:'string'},timOnline:{type:'boolean'}},required:['tuKhoa']},
   execute:async a=>lawLookup(a&&a.tuKhoa,a&&a.linhVuc,!!(a&&a.timOnline))}]}
 function dPct(id){const t=S.tk.get(id);return t?(t.xong?100:(+t.pct||0)):0}
@@ -2132,7 +2137,7 @@ function mbInit(){const el=$('#mybug');if(!el)return;const W=mbWho();if(!W.pid&&
  if(el.dataset.k!==k){el.dataset.k=k;el.querySelector('.bd').innerHTML=crit(cr,'cr');el.classList.toggle('fly',GFLY.has(k))}
  el.hidden=false;if(MB.on)return;MB.on=true;
  const [laneA]=mbLane();if(MB.x<laneA){MB.x=laneA;el.style.transform=`translateX(${laneA}px)`}
- if(el.dataset.kvBound!=='1'){el.dataset.kvBound='1';el.addEventListener('click',e=>{if(e.target.closest('img')||e.target.closest('#mybug')){e.preventDefault();e.stopPropagation();const pid=mbWho().pid;if(pid)stageOpenAgent(pid,true);else{try{openAssistant(true)}catch(_){mbThink(true)}}}})}
+ if(el.dataset.kvBound!=='1'){el.dataset.kvBound='1';el.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.launch)KV_VOICE_SESSION.launch();else openAssistant(true)}catch(_){try{openAssistant(true)}catch(__){mbThink(true)}}})}
  setTimeout(()=>mbThink(true),600);MB.th=setInterval(()=>mbThink(true),9000);
  MB.t=setTimeout(mbWalk,2500)}
 function mbLane(){const lane=$('#hlane'),w=(lane?.clientWidth)||320;let a=4;if(innerWidth>=960&&lane){a=Math.max(4,228-lane.getBoundingClientRect().left)}return [a,Math.max(a+48,w-68)]}
@@ -2541,6 +2546,8 @@ function kvTools(){return [
   execute:a=>{ST2.vuon=str(a.chuDe);return {se_mo_vuon:true}}},
  {name:'tra_cuu_luat',description:'Tra cứu kho văn bản pháp luật & quy chuẩn (Xây dựng, Quy hoạch, Thiết kế - Kiến trúc, PCCC, Môi trường, Đất đai - Nhà ở, QCVN/TCVN, Đầu tư - Đấu thầu) đã lưu vĩnh viễn và tìm thêm trên vanban.chinhphu.vn khi cần. Luôn gọi công cụ này trước khi trả lời câu hỏi về luật, nghị định, thông tư, QCVN, quy hoạch, thiết kế, PCCC, giấy phép xây dựng hoặc căn cứ pháp lý.',inputSchema:{type:'object',properties:{tuKhoa:{type:'string',description:'Số hiệu, tên luật, QCVN hoặc từ khóa'},linhVuc:{type:'string',description:'Xây dựng | Quy hoạch | Thiết kế - Kiến trúc | PCCC | Môi trường | Đất đai - Nhà ở | QCVN - TCVN | Đầu tư - Đấu thầu'},timOnline:{type:'boolean',description:'true nếu cần tìm thêm trên vanban.chinhphu.vn'}},required:['tuKhoa']},
   execute:async a=>lawLookup(a&&a.tuKhoa,a&&a.linhVuc,!!(a&&a.timOnline))}]}
+async function kvWaitAi(ms){const t0=Date.now();let kicked=0;while(!S.ai&&Date.now()-t0<(ms||2800)){if(S.aiTried&&!S.ai&&kicked)break;if(!kicked){kicked=1;try{if(window.HPX&&HPX.sampleFor&&window.__fbMembers){window.__fbMembers().then(a=>HPX.sampleFor(a)).then(s=>{if(typeof s==='function'){S.ai=s;S.aiTried=1}}).catch(()=>{})}}catch(_){}}await new Promise(r=>setTimeout(r,90))}return S.ai}
+async function kvAskAi(msgs,opt){const ai=S.ai||await kvWaitAi(2800);if(!ai)return null;let timer=0;try{return await Promise.race([ai(msgs,opt),new Promise((_,rej)=>{timer=setTimeout(()=>rej(Object.assign(new Error('timeout'),{hpMsg:'Trợ lý trả lời chậm, em dùng dữ liệu trên app để đáp trước.'})),18000)})])}finally{if(timer)clearTimeout(timer)}}
 async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v)return;if(dicOn&&DIC){await DIC.stop().catch(()=>{})}
  try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&!kvIsFarewell(v)){const cap=document.getElementById('kv-jarvis-caption');if(cap)cap.textContent=v}}catch(_){}
  if(kvIsFarewell(v)){await kvByeGo(v);return}
@@ -2548,13 +2555,14 @@ async function agentGo(){kvUnlockVoice();const v=$('#st-in')?.value.trim();if(!v
  if(!isPersonalAgent()&&S.giao&&ST2.mode==='vuon'&&(!kvVoiceOn()||kvWantsNav(v))){const t=v.replace(/^vuon:/,'');if(kvVoiceOn())kvLeaveTo('#vuon',ST2.lead||'Kiến Vàng mở vườn hoa ngay.',()=>setTimeout(()=>gRun(t),60));else{stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60)}return}
  if(!isPersonalAgent()&&kvWantsRemind(v)){kvStartRemind(v);try{window.KV_VOICE_SESSION&&KV_VOICE_SESSION.active()&&KV_VOICE_SESSION.afterReply(ST2.lead)}catch(_){}return}
  ST2.pending=[];ST2.acts=[];ST2.nav=null;ST2.vuon='';ST2.remind=null;let lead='';kvPush('me',v);if($('#st-in'))$('#st-in').value='';
- if(S.ai){ST2.lead=agentMascotName()+' đang suy nghĩ…';ST2.thinking=1;rStage();const out=()=>$('#st-lead');
+ const aiReady=S.ai||await kvWaitAi(2800);
+ if(aiReady){ST2.lead=agentMascotName()+' đang suy nghĩ…';ST2.thinking=1;rStage();const out=()=>$('#st-lead');
   try{const view=VIEWS.find(x=>!$('#v-'+x).hidden)||'dieu-hanh';
    const ctx=isPersonalAgent()?kvPersonalCtx(agentPid()):kvAdvisorCtx(view);
-   const r=await S.ai(kvChatMsgs(ctx),{modelTier:'default',cache:false,max_tokens:1536,tools:kvChatTools(v),onText:({text})=>{const o=out();if(o)o.textContent=kvPlain(text)}});
-   lead=kvPlain(r.text)}catch(e){lead='';ST2.err=aiErr(e)}ST2.thinking=0}
+   const r=await kvAskAi(kvChatMsgs(ctx),{modelTier:'default',cache:false,max_tokens:2048,tools:kvChatTools(v),onText:({text})=>{const o=out();if(o)o.textContent=kvPlain(text)}});
+   lead=kvPlain(r&&r.text)}catch(e){lead='';ST2.err=aiErr(e)}ST2.thinking=0}
  if(!kvWantsNav(v)&&!String(v).startsWith('vuon:')){ST2.nav=null;ST2.vuon=''}
- if(!S.ai||(!lead&&!ST2.pending.length&&!ST2.acts.length&&!ST2.nav&&!ST2.vuon)){const r=isPersonalAgent()?kvPersonalLocal(v):kvLocal(v);if(r.give){const L=r.give;if(ST2.day)for(const t of L)if(!t.han)t.han=ST2.day;ST2.pending=L}else lead=r.say}
+ if(!aiReady||(!lead&&!ST2.pending.length&&!ST2.acts.length&&!ST2.nav&&!ST2.vuon)){const r=isPersonalAgent()?kvPersonalLocal(v):kvLocal(v);if(r.give){const L=r.give;if(ST2.day)for(const t of L)if(!t.han)t.han=ST2.day;ST2.pending=L}else lead=r.say||ST2.err||('Em chưa trả lời kịp. '+kvXC()+' hỏi lại giúp em một câu ngắn hơn nha.')}
  lead=kvPlain(lead);const leadShow=lead.replace(/ phần trăm/g,'%');
  if(ST2.vuon){const t=ST2.vuon;if(kvVoiceOn())kvLeaveTo('#vuon',lead||'Kiến Vàng mở vườn hoa ngay.',()=>setTimeout(()=>gRun(t),60));else{stageClose();location.hash='#vuon';setTimeout(()=>gRun(t),60)}return}
  if(ST2.nav){const n=ST2.nav;if(kvVoiceOn())kvLeaveTo('#'+n.trang,lead||'Kiến Vàng mở trang ngay.',()=>{if(n.duAn&&S.pj.has(n.duAn))setTimeout(()=>openSheet(n.duAn),80)});else{speak([[lead||'Kiến Vàng mở trang ngay.','rounded']]);stageClose();location.hash='#'+n.trang;if(n.duAn&&S.pj.has(n.duAn))setTimeout(()=>openSheet(n.duAn),80)}return}
@@ -2616,7 +2624,7 @@ if(t.dataset.room){S.croom=t.dataset.room;S.inroom=true;rChatRooms();rThread(tru
  else if(id==='g-replay'){kvUnlockVoice();TTS?.stop?.();GV.playing=false;setTimeout(gPlay,50)}
  else if(id==='g-stop'){GV.playing=false;TTS?.stop?.();try{HPVoice?.stop()}catch(_){}}
  else if(id==='g-give'){stageOpen();ST2.list=GV.kl.map(t=>({...t}));ST2.phase='review';ST2.lead='Kiến Vàng gọi cả đội nhận các việc vừa chốt ở vườn hoa!';rStage()}
- else if(id==='fab'){kvUnlockVoice();openAssistant()}else if(id==='st-x'||id==='st-close2')stageClose();
+ else if(id==='fab'){kvUnlockVoice();try{if(window.KV_VOICE_SESSION&&KV_VOICE_SESSION.launch)KV_VOICE_SESSION.launch();else openAssistant()}catch(_){openAssistant()}}else if(id==='st-x'||id==='st-close2')stageClose();
  else if(id==='kv-vmute'){const off=kvVoiceOff();if(off){try{HPVoice?.setMuted(false)}catch(_){}PSET('kvvoice','1');kvUnlockVoice()}else{try{HPVoice?.setMuted(true)}catch(_){}PSET('kvvoice','0');try{HPVoice?.stop()}catch(_){}try{HPX?.stopTaskChime()}catch(_){}}kvVoiceUi();return}
  else if(id==='kv-vplay'){if(window.HPVoice&&HPVoice.speaking&&HPVoice.speaking()){try{HPVoice.stop()}catch(_){}kvVoiceUi();return}const text=ST2.lead||'';try{HPVoice?.setMuted(false)}catch(_){}PSET('kvvoice','1');try{HPVoice?.unlock()}catch(_){}try{HPVoice?.speak(text,{force:true})}catch(_){}kvVoiceUi();return}
  else if(id==='st-go'){kvUnlockVoice();agentGo()}else if(id==='st-give')stageGive();
@@ -2712,7 +2720,7 @@ use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
 window.__KVJarvisHost={send:async function(text){const el=$('#st-in');if(el)el.value=String(text||'');await agentGo()},isFarewell:kvIsFarewell,closeStage:stageClose,wantsNav:kvWantsNav,chatTools:kvChatTools,agentGo:agentGo,stageOpen:stageOpen,stageOpenAgent:stageOpenAgent,openAssistant:openAssistant,addressing:function(){return getMemberAddressing(isPersonalAgent()?agentPid():myPid())},chatLog:function(){return (ST2.chat||agentChatOf(agentPid())||[]).map(m=>({who:m.who,t:str(m.t)}))},agentInfo:function(){const pid=agentPid();return {pid:pid,name:agentMascotName(pid),label:isPersonalAgent()?agentLabel(pid):'Kiến Vàng',img:agentImg(pid),role:isPersonalAgent()?'AI cá nhân':'Trợ lý'}}};
-window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw,lawList,lawSafeUrl,lawLookup,kvTools,kvChatTools,stageOpen,stageOpenAgent,openAssistant,kvPersonalCtx,kvPersonalTools,kvPersonalData,agentPid,applyRole,applyFabAgent,getMemberAddressing,mbInit,persistAddrXung,putTask,notifyAssignedTask,resolvePid,openTaskHash,kvAdvisorCtx,kvSyncHome};
+window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw,lawList,lawSafeUrl,lawLookup,kvTools,kvChatTools,stageOpen,stageOpenAgent,openAssistant,kvPersonalCtx,kvPersonalTools,kvPersonalData,agentPid,applyRole,applyFabAgent,getMemberAddressing,mbInit,persistAddrXung,putTask,notifyAssignedTask,resolvePid,openTaskHash,kvAdvisorCtx,kvSyncHome,kvWaitAi,kvAskAi};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({open:S.open,opk:[...S.opk],stab:S.stab}));
@@ -2720,6 +2728,6 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-26.5"></script>
+<script src="hp-extra.js?v=2026-12-30.1"></script>
 </body>
 </html>

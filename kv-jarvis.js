@@ -145,7 +145,7 @@
     var css = document.createElement('style');
     css.id = 'kv-jarvis-css';
     css.textContent = [
-      '#kv-jarvis-overlay{position:fixed;inset:0;z-index:90;display:grid;overflow:hidden;',
+      '#kv-jarvis-overlay{position:fixed;inset:0;z-index:120;display:grid;overflow:hidden;',
       'padding:max(10px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));',
       'background:radial-gradient(120% 80% at 50% 18%,#081c2a 0%,#03080e 58%,#02060a 100%);color:#e8f7ff;text-align:center;-webkit-tap-highlight-color:transparent;pointer-events:auto;touch-action:manipulation}',
       '#kv-jarvis-overlay[hidden]{display:none!important}',
@@ -194,9 +194,9 @@
       '#kv-jarvis-quick-send{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(200,241,105,.55);background:#c8f169;color:#0b3a31;font:700 13px Inter,system-ui,sans-serif}',
       'html[data-theme=light] #kv-jarvis-quick-in{background:rgba(255,255,255,.1);color:#e8f7ff}',
       'html[data-theme=dark] #kv-jarvis-quick-in{background:rgba(255,255,255,.06);color:#e8f7ff}',
-      '#kv-goi-pi,#kv-wake-btn{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;flex:none;z-index:6}',
+      '#kv-goi-pi,#kv-wake-btn{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;flex:none;z-index:81;position:relative}',
       '#kv-goi-pi[aria-pressed=true],#kv-wake-btn[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
-      '#kv-mini-orb,#kv-jarvis-mini{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(154px + env(safe-area-inset-bottom,0px));z-index:48;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55));pointer-events:auto}',
+      '#kv-mini-orb,#kv-jarvis-mini{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(154px + env(safe-area-inset-bottom,0px));z-index:80;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55));pointer-events:auto}',
       '#kv-mini-orb[hidden],#kv-jarvis-mini[hidden]{display:none!important}',
       '#kv-mini-orb canvas,#kv-jarvis-mini canvas{display:block;width:72px;height:72px;pointer-events:none}',
       '@media(min-width:960px){#kv-mini-orb,#kv-jarvis-mini{bottom:108px;right:24px}}',
@@ -1634,6 +1634,13 @@
     ensureDom();
     ensureHomeUi();
     stopWake();
+    if (S.active && $('kv-jarvis-overlay') && !$('kv-jarvis-overlay').hidden) {
+      unlockAudio();
+      try { syncAgentBadge(); } catch (e) {}
+      if (S.phase !== 'listening' && S.phase !== 'thinking' && S.phase !== 'speaking') startListenNow();
+      syncHomeUi();
+      return;
+    }
     S.active = true;
     unlockAudio();
     try { hp() && hp().stop && hp().stop(); } catch (e) {}

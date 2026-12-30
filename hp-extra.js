@@ -108,7 +108,7 @@
   }
 
   function builtinBody(body) {
-    var src = body || {}, out = { max_tokens: Math.max(64, Math.min(1536, +src.max_tokens || 800)) };
+    var src = body || {}, out = { max_tokens: Math.max(64, Math.min(2048, +src.max_tokens || 800)) };
     if (src.system) out.system = String(src.system);
     if (Array.isArray(src.messages) && src.messages.length) out.messages = src.messages;
     if (Array.isArray(src.tools) && src.tools.length) out.tools = src.tools;
@@ -229,9 +229,9 @@
       var defs = tools.map(function (t) { return { name: t.name, description: t.description || '', input_schema: t.inputSchema || t.input_schema || { type: 'object', properties: {} } }; });
       var msgs = asMessages(prompt), j = null;
       for (var round = 0; round < 5; round++) {
-        var capTok = +o.max_tokens || (tramOn() ? 8000 : 1536);
-        if (!tramOn()) capTok = Math.max(256, Math.min(1536, capTok));
-        var body = { max_tokens: capTok, system: sysText(), messages: msgs, output_config: { effort: tools.length ? 'low' : 'medium' } };
+        var capTok = +o.max_tokens || (tramOn() ? 8000 : 2048);
+        if (!tramOn()) capTok = Math.max(256, Math.min(2048, capTok));
+        var body = { max_tokens: capTok, system: sysText(), messages: msgs, output_config: { effort: 'medium' } };
         if (defs.length) body.tools = defs;
         j = await callApi(body);
         checkStop(j);
@@ -383,6 +383,8 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { if (PEND) tryApply(); else checkVersion(false); } else if (PEND && !isBusy()) doUpdate(false); });
     addEventListener('focus', function () { if (PEND) tryApply(); else checkVersion(false); });
     addEventListener('pageshow', function (ev) { if (ev && ev.persisted) checkVersion(false); else if (PEND) tryApply(); });
+    addEventListener('hp-login-done', function () { checkVersion(false); });
+    addEventListener('hp-auth-ready', function () { checkVersion(false); });
     document.addEventListener('focusout', function () { if (PEND) setTimeout(tryApply, 0); });
     document.addEventListener('hp-voice', function (ev) {
       var d = ev && ev.detail || {};
@@ -1146,8 +1148,12 @@
     return outputArray;
   }
   function pushOffKey() { return 'hp-push-off-' + ((A && A.user && A.user.uid) || ''); }
+  function pushAckKey() { return 'hp-push-ack-' + ((A && A.user && A.user.uid) || ''); }
   function pushOptOut() { try { return localStorage.getItem(pushOffKey()) === '1'; } catch (e) { return false; } }
   function pushSetOptOut(on) { try { if (on) localStorage.setItem(pushOffKey(), '1'); else localStorage.removeItem(pushOffKey()); } catch (e) {} }
+  function pushReadAck() { try { return JSON.parse(localStorage.getItem(pushAckKey()) || 'null'); } catch (e) { return null; } }
+  function pushWriteAck(endpoint) { try { localStorage.setItem(pushAckKey(), JSON.stringify({ endpoint: String(endpoint || ''), t: Date.now(), ok: 1 })); } catch (e) {} }
+  function pushClearAck() { try { localStorage.removeItem(pushAckKey()); } catch (e) {} }
   function pushUi() {
     try { pushBox(); } catch (e) {}
     try { if (hp() && hp().rSet) hp().rSet(); } catch (e) {}
@@ -1178,8 +1184,23 @@
     } catch (e) {}
     pushUi();
     pushAsk();
-    if (pushOk() && Notification.permission === 'granted' && !pushOptOut()) pushToken(false);
+    if (pushOk() && Notification.permission === 'granted' && !pushOptOut()) pushEnsure();
     else pushAutoArm();
+  }
+  async function pushEnsure() {
+    if (!pushOk() || !A || pushOptOut()) return false;
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+    var ack = pushReadAck();
+    var ok = await pushToken(false);
+    if (!ok) {
+      pushClearAck();
+      setTimeout(function () { if (Notification.permission === 'granted' && !pushOptOut()) pushToken(false); }, 1800);
+      return false;
+    }
+    if (!ack || !ack.ok || (PUSH.endpoint && ack.endpoint && ack.endpoint !== PUSH.endpoint)) {
+      try { await pushApi({ action: 'subscribe', uid: A.user.uid, ten: String((myInfo() && myInfo().ten) || '').slice(0, 80), ios: isIOS(), subscription: (await (await navigator.serviceWorker.ready).pushManager.getSubscription()).toJSON() }); } catch (e) {}
+    }
+    return true;
   }
   function pushAutoKey() { return 'hp-push-auto-' + ((A && A.user && A.user.uid) || ''); }
   function pushAutoArm() {
@@ -1268,8 +1289,9 @@
       var saved = await pushApi({ action: 'subscribe', uid: A.user.uid, ten: String(ten || info.ten || '').slice(0, 80), ios: isIOS(), subscription: sub.toJSON() });
       if (!saved || saved.ok === false) throw new Error('subscribe');
       pushSetOptOut(false);
+      pushWriteAck(sub.endpoint);
       PUSH.st = 'ok'; pushUi(); return true;
-    } catch (e) { PUSH.st = 'loi'; pushUi(); return false; }
+    } catch (e) { PUSH.st = 'loi'; pushClearAck(); pushUi(); return false; }
   }
   async function pushOn() {
     pushAsk();
@@ -1287,6 +1309,7 @@
     } catch (e) {}
     try { if (endpoint) await pushApi({ action: 'unsubscribe', endpoint: endpoint }); } catch (e) {}
     PUSH.endpoint = ''; PUSH.st = '';
+    pushClearAck();
     pushSetOptOut(true);
     pushUi();
     toast('Đã tắt nhắc trên máy này');
@@ -1497,9 +1520,8 @@
   async function pushResubIfNamed() {
     try {
       if (!A || !A.user) return;
-      var info = myInfo();
-      if (!info.ten || info.ten.indexOf('@') >= 0) return;
-      if (Notification.permission === 'granted' && !pushOptOut()) await pushToken(false);
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || pushOptOut()) return;
+      await pushEnsure();
     } catch (e) {}
   }
 
@@ -1510,6 +1532,8 @@
     if (AIC == null) await loadAic();
     if (A.admin && CFG == null) await loadCfg();
     if (hp() && hp().S && !hp().S.ai) applyAi();
+    setTimeout(function () { try { if (hp() && hp().S && !hp().S.ai) applyAi(); } catch (e) {} }, 1200);
+    setTimeout(function () { try { if (hp() && hp().S && !hp().S.ai) applyAi(); } catch (e) {} }, 4000);
     try { if (window.__HP && window.__HP.lawFetch) window.__HP.lawFetch(false); } catch (e) {}
     injectTaskCss();
     ccLoad();
@@ -1518,8 +1542,10 @@
     setTimeout(pushResubIfNamed, 2500);
     setTimeout(pushResubIfNamed, 8000);
     try { window.addEventListener('hp-auth-ready', function () { setTimeout(pushResubIfNamed, 800); try { window.__HP && window.__HP.kvSyncHome && window.__HP.kvSyncHome(); } catch (e) {} }); } catch (e) {}
+    try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(pushResubIfNamed, 400); }); } catch (e) {}
+    try { window.addEventListener('pageshow', function () { setTimeout(pushResubIfNamed, 500); }); } catch (e) {}
   }
 
-  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, builtinAi: BUILTIN_AI, builtinTest: builtinTest, onNewTask: onNewTask, notifyTask: onNewTask, playTaskChime: playTaskChime, stopTaskChime: stopTaskChime, showTaskBanner: showTaskBanner, hideTaskBanner: hideTaskBanner, taskSoundMuted: taskSoundMuted, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } }, _upd: { isBusy: isBusy, wantUpdate: wantUpdate, tryApply: tryApply, pending: function () { return PEND; }, reloading: function () { return RELOADING; } } };
+  window.HPX = { setHtml: setHtml, sampleFor: sampleFor, ccCard: ccCard, nkHtml: nkHtml, builtinAi: BUILTIN_AI, builtinTest: builtinTest, onNewTask: onNewTask, notifyTask: onNewTask, playTaskChime: playTaskChime, stopTaskChime: stopTaskChime, showTaskBanner: showTaskBanner, hideTaskBanner: hideTaskBanner, taskSoundMuted: taskSoundMuted, pushEnsure: pushEnsure, pushResub: pushResubIfNamed, _mg: { open: mgOpen, go: mgGo }, _xl: { read: xlRead, parse: xlParse, rows: function () { return XL.rows; }, give: xlGive, template: xlTemplate, exp: xlExport }, _t: { dist: dist, vnParts: vnParts, makeAi: makeAi, punch: punch, setA: function (a) { A = a; }, setCfg: function (c) { CFG = c; } }, _upd: { isBusy: isBusy, wantUpdate: wantUpdate, tryApply: tryApply, pending: function () { return PEND; }, reloading: function () { return RELOADING; }, check: checkVersion } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { boot(); swWatch(); }); else { boot(); swWatch(); }
 })();
