@@ -25,6 +25,7 @@
     last: 0,
     running: false,
     staticDrawn: false,
+    sceneKey: '',
     density: 1,
     slowFrames: 0,
     frameMs: 16.7,
@@ -905,10 +906,15 @@
     fitCanvas(back, ctxB);
     fitCanvas(front, ctxF);
     var W = innerWidth, H = innerHeight;
+    var sceneKey = (cinematicScene() ? 'cine' : 'page') + (overlayLow() ? ':ov' : '') + ':' + W + 'x' + H;
     if (reducedMotion()) {
       stopLoop();
       if (!state.motes.length) spawnMotes(W, H);
       drawStatic(W, H);
+      state.sceneKey = sceneKey;
+      return;
+    }
+    if (state.running && state.sceneKey === sceneKey && state.petals.length) {
       return;
     }
     fillPetals(W, H);
@@ -917,6 +923,7 @@
     state.density = 1;
     state.slowFrames = 0;
     state.staticDrawn = false;
+    state.sceneKey = sceneKey;
     if (!state.running) {
       state.running = true;
       state.raf = requestAnimationFrame(loop);
