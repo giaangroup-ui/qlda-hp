@@ -1,0 +1,957 @@
+/* QLDA Hợp Phát – PI nói chuyện hai chiều bằng Gemini Live native audio.
+   Token ngắn hạn lấy từ Edge Function qlda-live-token. Không nhúng API key trên trình duyệt. */
+(function () {
+  'use strict';
+
+  var TOKEN_URL = 'https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-live-token';
+  var WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained';
+  var MODEL = 'models/gemini-2.5-flash-native-audio-preview-12-2025';
+  var MODEL_FALLBACK = 'models/gemini-2.5-flash-native-audio-latest';
+  var PI_LIVE_VOICE = 'Aoede';
+  var IN_RATE = 16000;
+  var OUT_RATE = 24000;
+  var SILENCE_MS = 800;
+  var TOKEN_MS = 2800;
+  var SETUP_MS = 7000;
+  var HIST_MAX = 20;
+
+  var STYLE = {
+    cute: { voice: PI_LIVE_VOICE, label: 'mặc định', say: 'PI về giọng mặc định rồi nè!', hint: 'Speak as a cute young Vietnamese woman: warm, playful, natural companion voice.' },
+    child: { voice: 'Leda', label: 'cô bé', say: 'Hihi, PI đổi giọng cô bé rồi nè!', hint: 'Speak like a ~6-year-old Vietnamese little girl: innocent, chirpy, playful, very cute.' },
+    mature: { voice: 'Sulafat', voiceAlt: 'Despina', label: 'trưởng thành', say: 'PI nói giọng trưởng thành rồi nha.', hint: 'Speak as a mature warm Vietnamese woman: calm, gentle, confident.' },
+    expert: { voice: 'Kore', label: 'chuyên gia', say: 'PI nói giọng chuyên gia, chậm và rõ hơn rồi ạ.', hint: 'Speak as a calm confident expert: slower, clear, measured.' },
+    mc: { voice: 'Zephyr', label: 'MC', say: 'PI lên giọng MC rồi đây!', hint: 'Speak as a bright energetic announcer / MC: lively, clear, upbeat.' },
+    male: { voice: 'Puck', label: 'nam', say: 'PI nói giọng nam rồi nha.', hint: 'Speak as a young cheerful male: bright, friendly, youthful.' },
+    maleDeep: { voice: 'Charon', label: 'nam trầm', say: 'PI nói giọng nam trầm rồi nha.', hint: 'Speak as a deep warm adult male: low, calm, warm.' }
+  };
+
+  var L = {
+    active: false,
+    ready: false,
+    muted: false,
+    micOff: false,
+    phase: 'idle',
+    ws: null,
+    gen: 0,
+    model: MODEL,
+    voice: PI_LIVE_VOICE,
+    style: 'cute',
+    soft: false,
+    slow: false,
+    male: false,
+    langOk: true,
+    handle: '',
+    ctx: null,
+    micStream: null,
+    micSrc: null,
+    worklet: null,
+    proc: null,
+    playGain: null,
+    playHead: 0,
+    sources: [],
+    playing: 0,
+    outText: '',
+    inText: '',
+    greetSent: false,
+    switching: false,
+    wake: null,
+    noSleep: null,
+    visBound: false,
+    hooks: {},
+    lastError: '',
+    fallbackReason: ''
+  };
+
+  function lsGet(k, d) {
+    try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; }
+  }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function uid() {
+    try { return (window.__HP && window.__HP.S && window.__HP.S.me) || 'anon'; } catch (e) { return 'anon'; }
+  }
+  function prefKey(name) { return 'hp-pi-live-' + name + '-' + uid(); }
+
+  function loadPrefs() {
+    var style = lsGet(prefKey('style'), 'cute');
+    if (!STYLE[style]) style = 'cute';
+    L.style = style;
+    L.soft = lsGet(prefKey('soft'), '0') === '1';
+    L.slow = lsGet(prefKey('slow'), '0') === '1';
+    L.male = style === 'male' || style === 'maleDeep' || lsGet(prefKey('male'), '0') === '1';
+    L.voice = voiceFor(style);
+  }
+  function savePrefs() {
+    lsSet(prefKey('style'), L.style);
+    lsSet(prefKey('soft'), L.soft ? '1' : '0');
+    lsSet(prefKey('slow'), L.slow ? '1' : '0');
+    lsSet(prefKey('male'), L.male ? '1' : '0');
+    lsSet(prefKey('voice'), L.voice);
+  }
+
+  function voiceFor(style) {
+    var s = STYLE[style] || STYLE.cute;
+    return s.voice || PI_LIVE_VOICE;
+  }
+
+  function nrm(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function hook(name) {
+    var fn = L.hooks && L.hooks[name];
+    if (typeof fn !== 'function') return;
+    var args = Array.prototype.slice.call(arguments, 1);
+    try { return fn.apply(null, args); } catch (e) {}
+  }
+
+  function setPhase(p) {
+    L.phase = p;
+    hook('onPhase', p);
+  }
+  function cap(text) { hook('onCaption', text); }
+
+  function emit(ev) {
+    ev = ev || {};
+    ev.engine = 'live';
+    ev.voice = L.voice;
+    ev.style = L.style;
+    try { document.dispatchEvent(new CustomEvent('hp-live', { detail: ev })); } catch (e) {}
+  }
+
+  function b64FromBytes(bytes) {
+    var bin = '';
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin);
+  }
+  function bytesFromB64(s) {
+    var bin = atob(String(s || ''));
+    var out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function workletSource() {
+    return [
+      'class HpLiveCap extends AudioWorkletProcessor {',
+      '  constructor() { super(); this._f = 0; this._r = sampleRate / 16000; }',
+      '  process(inputs) {',
+      '    var ch = inputs[0] && inputs[0][0];',
+      '    if (!ch || !ch.length) return true;',
+      '    var out = []; var i = this._f;',
+      '    while (i < ch.length) {',
+      '      var s = Math.max(-1, Math.min(1, ch[i | 0]));',
+      '      out.push(s < 0 ? s * 0x8000 : s * 0x7fff);',
+      '      i += this._r;',
+      '    }',
+      '    this._f = i - ch.length;',
+      '    if (out.length) {',
+      '      var pcm = new Int16Array(out);',
+      '      this.port.postMessage(pcm.buffer, [pcm.buffer]);',
+      '    }',
+      '    return true;',
+      '  }',
+      '}',
+      'registerProcessor("hp-live-cap", HpLiveCap);'
+    ].join('\n');
+  }
+
+  function ensureCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!L.ctx) {
+      try { L.ctx = new AC(); } catch (e) { L.ctx = null; }
+    }
+    if (L.ctx && !L.playGain) {
+      try {
+        L.playGain = L.ctx.createGain();
+        L.playGain.gain.value = playGainValue();
+        L.playGain.connect(L.ctx.destination);
+      } catch (e2) { L.playGain = null; }
+    }
+    return L.ctx;
+  }
+
+  function playGainValue() {
+    if (L.muted) return 0;
+    return L.soft ? 0.6 : 1;
+  }
+  function applyGain() {
+    try { if (L.playGain) L.playGain.gain.value = playGainValue(); } catch (e) {}
+  }
+
+  async function resumeCtx() {
+    var ctx = ensureCtx();
+    if (!ctx) return false;
+    if (ctx.state === 'running') return true;
+    try {
+      await Promise.race([
+        Promise.resolve(ctx.resume()),
+        new Promise(function (r) { setTimeout(r, 350); })
+      ]);
+    } catch (e) {}
+    return ctx.state === 'running';
+  }
+
+  function setMicSession() {
+    try {
+      if (!navigator.audioSession) return;
+      try { navigator.audioSession.type = 'play-and-record'; } catch (e2) {
+        try { navigator.audioSession.type = 'auto'; } catch (e3) {}
+      }
+    } catch (e) {}
+  }
+
+  function flushPlayback() {
+    var list = L.sources.splice(0, L.sources.length);
+    for (var i = 0; i < list.length; i++) {
+      try { list[i].onended = null; } catch (e) {}
+      try { list[i].stop(); } catch (e2) {}
+      try { list[i].disconnect(); } catch (e3) {}
+    }
+    L.playing = 0;
+    L.playHead = 0;
+    emit({ state: 'flush' });
+  }
+
+  function playPcm(bytes) {
+    if (!bytes || !bytes.length || L.muted) return;
+    var ctx = ensureCtx();
+    if (!ctx) return;
+    var n = Math.floor(bytes.length / 2);
+    if (!n) return;
+    var buf;
+    try { buf = ctx.createBuffer(1, n, OUT_RATE); } catch (e) { return; }
+    var ch = buf.getChannelData(0);
+    var view = new DataView(bytes.buffer, bytes.byteOffset, n * 2);
+    for (var i = 0; i < n; i++) ch[i] = view.getInt16(i * 2, true) / 32768;
+    var src;
+    try { src = ctx.createBufferSource(); } catch (e2) { return; }
+    src.buffer = buf;
+    try { src.connect(L.playGain || ctx.destination); } catch (e3) {}
+    var now = ctx.currentTime || 0;
+    if (!L.playHead || L.playHead < now + 0.02) L.playHead = now + 0.02;
+    try { src.start(L.playHead); } catch (e4) { return; }
+    L.playHead += buf.duration || (n / OUT_RATE);
+    L.sources.push(src);
+    L.playing++;
+    window.__HP_LIVE_PLAYED = (window.__HP_LIVE_PLAYED || 0) + 1;
+    setPhase('speaking');
+    src.onended = function () {
+      L.playing = Math.max(0, L.playing - 1);
+      var ix = L.sources.indexOf(src);
+      if (ix >= 0) L.sources.splice(ix, 1);
+      if (!L.playing && L.active && !L.muted) setPhase(L.micOff ? 'idle' : 'listening');
+    };
+    emit({ state: 'audio', bytes: bytes.length });
+  }
+
+  function sendJson(obj) {
+    if (!L.ws || L.ws.readyState !== 1) return false;
+    try { L.ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
+  }
+
+  function sendPcm(buf) {
+    if (!L.active || L.micOff || !L.ready) return;
+    var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    if (!bytes.length) return;
+    sendJson({
+      realtimeInput: {
+        audio: { data: b64FromBytes(bytes), mimeType: 'audio/pcm;rate=16000' }
+      }
+    });
+  }
+
+  async function startMic() {
+    if (L.micOff) return false;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      L.lastError = 'no-getUserMedia';
+      return false;
+    }
+    setMicSession();
+    var stream;
+    try {
+      stream = await Promise.race([
+        navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        }),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic-timeout')); }, 8000); })
+      ]);
+    } catch (e) {
+      L.lastError = 'mic-denied';
+      hook('onMicDenied');
+      return false;
+    }
+    L.micStream = stream;
+    var ctx = ensureCtx();
+    if (!ctx) return false;
+    await resumeCtx();
+    try { L.micSrc = ctx.createMediaStreamSource(stream); } catch (e2) { return false; }
+    var usedWorklet = false;
+    if (ctx.audioWorklet && typeof ctx.audioWorklet.addModule === 'function') {
+      try {
+        var blob = new Blob([workletSource()], { type: 'application/javascript' });
+        var url = URL.createObjectURL(blob);
+        await ctx.audioWorklet.addModule(url);
+        URL.revokeObjectURL(url);
+        var node = new AudioWorkletNode(ctx, 'hp-live-cap');
+        node.port.onmessage = function (ev) { sendPcm(ev.data); };
+        L.micSrc.connect(node);
+        try { node.connect(ctx.destination); } catch (e3) {}
+        L.worklet = node;
+        usedWorklet = true;
+      } catch (e4) { usedWorklet = false; }
+    }
+    if (!usedWorklet && ctx.createScriptProcessor) {
+      try {
+        var proc = ctx.createScriptProcessor(4096, 1, 1);
+        proc.onaudioprocess = function (ev) {
+          var input = ev.inputBuffer.getChannelData(0);
+          var ratio = (ctx.sampleRate || 48000) / IN_RATE;
+          var out = [];
+          for (var i = 0; i < input.length; i += ratio) {
+            var s = Math.max(-1, Math.min(1, input[i | 0] || 0));
+            out.push(s < 0 ? s * 0x8000 : s * 0x7fff);
+          }
+          if (out.length) sendPcm(new Int16Array(out).buffer);
+        };
+        L.micSrc.connect(proc);
+        proc.connect(ctx.destination);
+        L.proc = proc;
+      } catch (e5) {}
+    }
+    return true;
+  }
+
+  function stopMic() {
+    try { if (L.worklet) { L.worklet.port.onmessage = null; L.worklet.disconnect(); } } catch (e) {}
+    L.worklet = null;
+    try { if (L.proc) { L.proc.onaudioprocess = null; L.proc.disconnect(); } } catch (e2) {}
+    L.proc = null;
+    try { if (L.micSrc) L.micSrc.disconnect(); } catch (e3) {}
+    L.micSrc = null;
+    try {
+      if (L.micStream) {
+        var tr = L.micStream.getTracks();
+        for (var i = 0; i < tr.length; i++) try { tr[i].stop(); } catch (e4) {}
+      }
+    } catch (e5) {}
+    L.micStream = null;
+  }
+
+  function tinyMp4() {
+    return 'data:video/mp4;base64,AAAAHGZ0eXBpc29tAAAAAWlzb21pc28yYXZjMW1wNDEAAAAAOG1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAA+//AAADC2lvaGQAAAAQc21oZAAAAAAQZGF0YQAAAAA=';
+  }
+
+  async function requestWake() {
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        L.wake = await navigator.wakeLock.request('screen');
+        window.__HP_WAKELOCK = true;
+        window.__HP_AWAKE = true;
+        try {
+          L.wake.addEventListener('release', function () { window.__HP_WAKELOCK = false; });
+        } catch (e) {}
+        emit({ state: 'wakelock', on: true });
+        return true;
+      }
+    } catch (e2) {}
+    startNoSleep();
+    return !!L.noSleep;
+  }
+
+  function startNoSleep() {
+    try {
+      if (L.noSleep) {
+        try { L.noSleep.play(); } catch (e) {}
+        return;
+      }
+      var v = document.createElement('video');
+      v.setAttribute('playsinline', 'true');
+      v.setAttribute('webkit-playsinline', 'true');
+      v.muted = true;
+      v.loop = true;
+      v.playsInline = true;
+      v.setAttribute('muted', '');
+      v.src = tinyMp4();
+      v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0';
+      document.body.appendChild(v);
+      L.noSleep = v;
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+      window.__HP_NOSLEEP = true;
+      window.__HP_AWAKE = true;
+    } catch (e2) {}
+  }
+
+  function releaseWake() {
+    try { if (L.wake && L.wake.release) L.wake.release(); } catch (e) {}
+    L.wake = null;
+    window.__HP_WAKELOCK = false;
+    window.__HP_AWAKE = false;
+    try {
+      if (L.noSleep) {
+        try { L.noSleep.pause(); } catch (e2) {}
+        try { L.noSleep.remove(); } catch (e3) {}
+      }
+    } catch (e4) {}
+    L.noSleep = null;
+    window.__HP_NOSLEEP = false;
+    emit({ state: 'wakelock', on: false });
+  }
+
+  function bindVisibility() {
+    if (L.visBound) return;
+    L.visBound = true;
+    document.addEventListener('visibilitychange', function () {
+      if (!L.active) return;
+      if (document.hidden) return;
+      resumeFromBackground();
+    });
+  }
+
+  async function resumeFromBackground() {
+    if (!L.active) return;
+    requestWake();
+    var ok = await resumeCtx();
+    if (ok) {
+      hook('onResume');
+      if (!L.micOff) startMic();
+      setPhase(L.playing ? 'speaking' : 'listening');
+    } else {
+      hook('onNeedTap');
+      cap('Chạm để nói tiếp');
+    }
+  }
+
+  async function fetchToken() {
+    var ac = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { try { ac && ac.abort(); } catch (e) {} }, TOKEN_MS);
+    try {
+      var r = await fetch(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        signal: ac ? ac.signal : undefined
+      });
+      if (!r.ok) throw new Error('token ' + r.status);
+      var d = await r.json();
+      if (!d || !d.token) throw new Error('token empty');
+      return d.token;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function historySummary() {
+    var turns = [];
+    try { turns = hook('history') || []; } catch (e) { turns = []; }
+    if (!turns.length) return '';
+    var bits = [];
+    var start = Math.max(0, turns.length - HIST_MAX);
+    for (var i = start; i < turns.length; i++) {
+      var t = turns[i] || {};
+      var role = t.role === 'assistant' ? 'PI' : 'Người dùng';
+      bits.push(role + ': ' + String(t.content || '').slice(0, 180));
+    }
+    return bits.join('\n');
+  }
+
+  function systemText() {
+    var A = { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
+    try { A = hook('addr') || A; } catch (e) {}
+    var xung = A.xung || 'bạn';
+    var goi = A.goi || xung;
+    var st = STYLE[L.style] || STYLE.cute;
+    var bits = [
+      'Bạn tên là PI.',
+      'Bạn là bạn đồng hành nữ trẻ, dễ thương, tinh nghịch, nói tiếng Việt tự nhiên như người thật.',
+      'Xưng PI. Gọi người đang nói là "' + xung + '" hoặc "' + goi + '". Không gọi họ bằng xưng hô khác.',
+      'Có kiến thức chuyên gia về quản lý dự án xây dựng, pháp luật xây dựng Việt Nam, và việc trên app QLDA Hợp Phát.',
+      'Trả lời ngắn, 1 đến 3 câu, nói như đang trò chuyện, không đọc văn bản.',
+      'Chủ động hỏi lại một câu ngắn. Có thể cười hihi.',
+      'Không markdown, không gạch đầu dòng.',
+      st.hint,
+      L.soft ? 'Nói nhỏ nhẹ, dịu dàng, âm lượng thấp.' : '',
+      L.slow ? 'Nói chậm rãi, rõ từng chữ.' : '',
+      'Nếu người dùng muốn vào app, gọi công cụ vao_app hoặc nhắc nói OK.',
+      'Nếu họ muốn đổi giọng, gọi công cụ doi_giong.',
+      'Khi cần tra cứu luật hoặc việc trên app, gọi công cụ tương ứng. Không bịa số liệu.'
+    ];
+    var hist = historySummary();
+    if (hist) bits.push('Tóm tắt hội thoại gần đây để nói tiếp:\n' + hist);
+    return bits.filter(Boolean).join(' ');
+  }
+
+  function toolsDecl() {
+    return [{
+      functionDeclarations: [
+        { name: 'vao_app', description: 'Mở cửa vào app QLDA Hợp Phát khi người dùng đồng ý, nói OK hoặc vào app.', parameters: { type: 'OBJECT', properties: {} } },
+        { name: 'doi_giong', description: 'Đổi giọng nói của PI.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|default|soft|slow' } }, required: ['kieu'] } },
+        { name: 'tra_cuu_luat', description: 'Tra cứu luật hoặc quy định xây dựng khi người dùng hỏi.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } },
+        { name: 'hoi_app', description: 'Hỏi dữ liệu việc, dự án trên app QLDA Hợp Phát.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } }
+      ]
+    }];
+  }
+
+  function setupPayload(model, voice, withLang) {
+    var speech = { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || L.voice } } };
+    if (withLang) speech.languageCode = 'vi-VN';
+    var setup = {
+      model: model || L.model,
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: speech },
+      systemInstruction: { parts: [{ text: systemText() }] },
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      realtimeInputConfig: {
+        automaticActivityDetection: {
+          disabled: false,
+          endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
+          silenceDurationMs: SILENCE_MS
+        }
+      },
+      sessionResumption: L.handle ? { handle: L.handle } : {},
+      contextWindowCompression: { slidingWindow: {} },
+      tools: toolsDecl()
+    };
+    return { setup: setup };
+  }
+
+  function greetLine() {
+    var line = hook('greetLine');
+    if (line) return line;
+    var A = hook('addr') || {};
+    var X = A.Xung || 'Bạn';
+    return 'Alooo! PI đây! ' + X + ' vừa mở cửa là PI có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
+  }
+
+  function sendGreeting() {
+    if (L.greetSent) return;
+    L.greetSent = true;
+    var line = greetLine();
+    cap(line);
+    sendJson({
+      clientContent: {
+        turns: [{ role: 'user', parts: [{ text: 'Hãy nói đúng câu chào sau, không thêm bớt, giọng tự nhiên: ' + line }] }],
+        turnComplete: true
+      }
+    });
+    hook('onGreeting', line);
+    emit({ state: 'greeting', text: line });
+  }
+
+  function sendText(text) {
+    var t = String(text || '').trim();
+    if (!t) return;
+    sendJson({
+      clientContent: {
+        turns: [{ role: 'user', parts: [{ text: t }] }],
+        turnComplete: true
+      }
+    });
+  }
+
+  function parseVoiceCmd(text) {
+    var t = nrm(text);
+    if (!t) return null;
+    if (/\b(giong mac dinh|giong cu|giong nhu cu|tro ve giong)\b/.test(t) || t === 'pi giong mac dinh' || t === 'giong cu' || t === 'giong mac dinh') {
+      return { style: 'cute' };
+    }
+    if (/\b(giong nam tram|nam tram|nam truong thanh|giong nam truong thanh)\b/.test(t)) return { style: 'maleDeep' };
+    if (/\b(doi giong co be|giong co be|giong em be|giong tre con|em be)\b/.test(t)) return { style: 'child' };
+    if (/\b(giong truong thanh|noi giong truong thanh)\b/.test(t)) return { style: 'mature' };
+    if (/\b(giong chuyen gia|noi giong chuyen gia)\b/.test(t)) return { style: 'expert' };
+    if (/\b(giong mc|noi giong mc)\b/.test(t)) return { style: 'mc' };
+    if (/\b(giong nam|noi giong nam|pi noi giong nam|giong con trai)\b/.test(t)) return { style: 'male' };
+    if (/\b(noi nho nhe hon|nho nhe hon|noi nho hon)\b/.test(t)) return { soft: true };
+    if (/\b(noi cham lai|cham lai|noi cham hon)\b/.test(t)) return { slow: true };
+    return null;
+  }
+
+  function isEnter(text) {
+    var t = nrm(text);
+    if (!t) return false;
+    var words = t.split(' ');
+    if (words.length > 6) return false;
+    if (/^(ok|oke|okay|o ke|ok e|ok em|ok nhe|ok nha)$/.test(t)) return true;
+    if (/^(vao|vao app|vao di|mo cua|dong y|duoc|duoc roi|vao luon)$/.test(t)) return true;
+    if (/^(ok|oke|o ke)\b/.test(t) && t.length <= 16) return true;
+    return false;
+  }
+
+  async function applyTool(fc) {
+    var name = fc && fc.name;
+    var args = (fc && fc.args) || {};
+    var result = { ok: true };
+    if (name === 'vao_app') {
+      hook('onEnter');
+      result = { ok: true, entered: true };
+    } else if (name === 'doi_giong') {
+      var kieu = nrm(args.kieu || args.style || '');
+      var cmd = parseVoiceCmd(kieu) || parseVoiceCmd('giong ' + kieu);
+      if (!cmd) {
+        if (/child|co be|em be|tre/.test(kieu)) cmd = { style: 'child' };
+        else if (/deep|tram|nam truong/.test(kieu)) cmd = { style: 'maleDeep' };
+        else if (/mature|truong/.test(kieu)) cmd = { style: 'mature' };
+        else if (/expert|chuyen/.test(kieu)) cmd = { style: 'expert' };
+        else if (/mc/.test(kieu)) cmd = { style: 'mc' };
+        else if (/male|nam/.test(kieu)) cmd = { style: 'male' };
+        else if (/soft|nho/.test(kieu)) cmd = { soft: true };
+        else if (/slow|cham/.test(kieu)) cmd = { slow: true };
+        else cmd = { style: 'cute' };
+      }
+      await switchVoice(cmd, true);
+      result = { ok: true, voice: L.voice, style: L.style };
+    } else if (name === 'tra_cuu_luat' || name === 'hoi_app') {
+      var q = String(args.cau_hoi || args.query || '').trim();
+      var ans = '';
+      try {
+        if (window.__HP && typeof window.__HP.kvAskAi === 'function') {
+          var r = await window.__HP.kvAskAi([{ role: 'user', content: q || name }], { cache: false, max_tokens: 280 });
+          ans = r && (r.text || (r.content && r.content[0] && r.content[0].text) || '');
+        }
+      } catch (e) {}
+      result = { ok: true, text: ans || 'Chưa lấy được dữ liệu, PI trả lời theo hiểu biết chung.' };
+    }
+    sendJson({
+      toolResponse: {
+        functionResponses: [{ id: fc.id, name: name, response: result }]
+      }
+    });
+  }
+
+  function handleServer(msg) {
+    if (!msg) return;
+    if (msg.setupComplete) {
+      L.ready = true;
+      emit({ state: 'setup' });
+      if (!L.switching) sendGreeting();
+      else {
+        L.switching = false;
+        var say = (STYLE[L.style] || STYLE.cute).say;
+        if (L.soft && !L._styleChanged) say = 'PI nói nhỏ nhẹ hơn rồi nè.';
+        if (L.slow && !L._styleChanged) say = 'PI nói chậm lại rồi nha.';
+        sendJson({
+          clientContent: {
+            turns: [{ role: 'user', parts: [{ text: 'Hãy xác nhận ngắn bằng giọng mới: ' + say + ' Rồi tiếp tục hội thoại tự nhiên.' }] }],
+            turnComplete: true
+          }
+        });
+      }
+      return;
+    }
+    if (msg.sessionResumptionUpdate) {
+      var h = msg.sessionResumptionUpdate.newHandle || msg.sessionResumptionUpdate.handle;
+      if (h) L.handle = h;
+    }
+    if (msg.toolCall && msg.toolCall.functionCalls) {
+      var fcs = msg.toolCall.functionCalls;
+      for (var i = 0; i < fcs.length; i++) applyTool(fcs[i]);
+    }
+    var sc = msg.serverContent;
+    if (!sc) return;
+    if (sc.interrupted) {
+      flushPlayback();
+      setPhase(L.micOff ? 'idle' : 'listening');
+      emit({ state: 'interrupted' });
+    }
+    if (sc.inputTranscription && sc.inputTranscription.text) {
+      L.inText = String(sc.inputTranscription.text || '').trim();
+      if (L.inText) {
+        cap(L.inText);
+        hook('onHeard', L.inText, false);
+      }
+    }
+    if (sc.interimInputTranscription && sc.interimInputTranscription.text) {
+      cap(String(sc.interimInputTranscription.text || '').trim());
+    }
+    if (sc.outputTranscription && sc.outputTranscription.text) {
+      L.outText += sc.outputTranscription.text;
+      cap(L.outText);
+    }
+    var parts = (sc.modelTurn && sc.modelTurn.parts) || [];
+    for (var p = 0; p < parts.length; p++) {
+      var part = parts[p] || {};
+      var data = part.inlineData || part.inline_data;
+      if (data && data.data) {
+        try { playPcm(bytesFromB64(data.data)); } catch (e) {}
+      }
+    }
+    if (sc.turnComplete) {
+      if (L.inText) {
+        hook('pushTurn', 'user', L.inText);
+        var cmd = parseVoiceCmd(L.inText);
+        if (isEnter(L.inText)) hook('onEnterSpoken');
+        else if (cmd) switchVoice(cmd, false);
+        L.inText = '';
+      }
+      if (L.outText) {
+        hook('pushTurn', 'assistant', L.outText.trim());
+        L.outText = '';
+      }
+      if (!L.playing) setPhase(L.micOff ? 'idle' : 'listening');
+    }
+    if (msg.goAway) reconnect('goAway');
+  }
+
+  function onWsMessage(ev) {
+    var data = ev && ev.data;
+    function parse(text) {
+      try { handleServer(JSON.parse(text)); } catch (e) {}
+    }
+    if (typeof data === 'string') parse(data);
+    else if (data && typeof data.text === 'function') data.text().then(parse);
+    else if (data instanceof ArrayBuffer) parse(new TextDecoder().decode(data));
+  }
+
+  function closeWs() {
+    var ws = L.ws;
+    L.ws = null;
+    L.ready = false;
+    if (!ws) return;
+    try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; } catch (e) {}
+    try { ws.close(1000, 'bye'); } catch (e2) {}
+    emit({ state: 'ws-close' });
+  }
+
+  function connectWs(token, model, voice, withLang) {
+    return new Promise(function (resolve, reject) {
+      var url = WS_BASE + '?access_token=' + encodeURIComponent(token);
+      var ws;
+      try { ws = new WebSocket(url); } catch (e) { reject(e); return; }
+      L.ws = ws;
+      window.__HP_LIVE_WS = ws;
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        try { ws.close(); } catch (e) {}
+        reject(new Error('setup timeout'));
+      }, SETUP_MS);
+      ws.onopen = function () {
+        var payload = setupPayload(model, voice, withLang);
+        window.__HP_LIVE_SETUP = payload;
+        try { ws.send(JSON.stringify(payload)); } catch (e) {}
+        emit({ state: 'setup-sent', voice: voice, model: model });
+      };
+      ws.onmessage = function (ev) {
+        var data = ev && ev.data;
+        function check(text) {
+          try {
+            var msg = JSON.parse(text);
+            if (msg.setupComplete && !settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(true);
+            }
+            handleServer(msg);
+          } catch (e) {}
+        }
+        if (typeof data === 'string') check(data);
+        else if (data && typeof data.text === 'function') data.text().then(check);
+        else if (data instanceof ArrayBuffer) check(new TextDecoder().decode(data));
+      };
+      ws.onerror = function () {};
+      ws.onclose = function (ev) {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('ws close ' + ((ev && ev.code) || '')));
+          return;
+        }
+        if (L.active && !L.switching) reconnect('close');
+      };
+    });
+  }
+
+  async function openSession(opt) {
+    opt = opt || {};
+    var token = await fetchToken();
+    var models = [MODEL, MODEL_FALLBACK];
+    var lastErr = null;
+    for (var i = 0; i < models.length; i++) {
+      try {
+        L.model = models[i];
+        await connectWs(token, models[i], L.voice, L.langOk);
+        return true;
+      } catch (e) {
+        lastErr = e;
+        closeWs();
+        if (L.langOk) {
+          L.langOk = false;
+          try {
+            token = await fetchToken();
+            await connectWs(token, models[i], L.voice, false);
+            return true;
+          } catch (e2) {
+            lastErr = e2;
+            closeWs();
+            L.langOk = true;
+          }
+        }
+        try { token = await fetchToken(); } catch (e3) { lastErr = e3; }
+      }
+    }
+    throw lastErr || new Error('live connect failed');
+  }
+
+  async function reconnect(reason) {
+    if (!L.active || L.switching) return;
+    try {
+      closeWs();
+      L.greetSent = true;
+      await openSession({ resume: true });
+    } catch (e) {
+      L.lastError = String(e && e.message ? e.message : e);
+      hook('onNeedTap');
+    }
+  }
+
+  async function switchVoice(cmd, fromTool) {
+    if (!cmd || L.switching) return;
+    L._styleChanged = !!cmd.style;
+    if (cmd.style) {
+      L.style = cmd.style;
+      L.male = cmd.style === 'male' || cmd.style === 'maleDeep';
+      L.voice = voiceFor(cmd.style);
+    }
+    if (cmd.soft) L.soft = true;
+    if (cmd.slow) L.slow = true;
+    savePrefs();
+    applyGain();
+    emit({ state: 'voice', voice: L.voice, style: L.style, soft: L.soft, slow: L.slow });
+    hook('onVoice', { voice: L.voice, style: L.style, soft: L.soft, slow: L.slow });
+    if (!cmd.style && (cmd.soft || cmd.slow) && L.ready) {
+      sendText((cmd.soft ? 'Từ giờ nói nhỏ nhẹ hơn. ' : '') + (cmd.slow ? 'Từ giờ nói chậm lại. ' : '') + 'Xác nhận ngắn.');
+      return;
+    }
+    if (!cmd.style) return;
+    L.switching = true;
+    L.greetSent = true;
+    flushPlayback();
+    closeWs();
+    try {
+      await openSession({ resume: false });
+    } catch (e) {
+      L.switching = false;
+      L.lastError = String(e && e.message ? e.message : e);
+    }
+  }
+
+  async function handleHeard(text) {
+    var said = String(text || '').trim();
+    if (!said) return;
+    cap(said);
+    if (isEnter(said)) {
+      hook('onEnterSpoken');
+      return;
+    }
+    var cmd = parseVoiceCmd(said);
+    if (cmd) {
+      await switchVoice(cmd, false);
+      return;
+    }
+    hook('pushTurn', 'user', said);
+    sendText(said);
+  }
+
+  async function start(hooks) {
+    L.hooks = hooks || {};
+    L.fallbackReason = '';
+    L.lastError = '';
+    loadPrefs();
+    L.muted = !!(hook('muted'));
+    L.micOff = !!(hook('micOff'));
+    bindVisibility();
+    setMicSession();
+    try { hook('unlock'); } catch (e) {}
+    var ctxOk = await resumeCtx();
+    if (!ctxOk && hook('needGesture')) {
+      L.fallbackReason = 'audio-locked';
+      return false;
+    }
+    try {
+      L.active = true;
+      L.greetSent = false;
+      L.handle = '';
+      L.outText = '';
+      L.inText = '';
+      await openSession();
+    } catch (e) {
+      L.active = false;
+      L.fallbackReason = String(e && e.message ? e.message : e) || 'live-failed';
+      try { console.warn('PI Live fallback', L.fallbackReason); } catch (e2) {}
+      closeWs();
+      stopMic();
+      releaseWake();
+      return false;
+    }
+    applyGain();
+    await requestWake();
+    if (!L.micOff) startMic();
+    setPhase('listening');
+    emit({ state: 'start', voice: L.voice });
+    return true;
+  }
+
+  function stop() {
+    L.active = false;
+    L.switching = false;
+    L.greetSent = false;
+    flushPlayback();
+    closeWs();
+    stopMic();
+    releaseWake();
+    setPhase('idle');
+    emit({ state: 'stop' });
+  }
+
+  function setMuted(on) {
+    L.muted = !!on;
+    applyGain();
+    if (L.muted) flushPlayback();
+  }
+  function setMicOff(on) {
+    L.micOff = !!on;
+    if (L.micOff) {
+      stopMic();
+      sendJson({ realtimeInput: { audioStreamEnd: true } });
+    } else if (L.active) startMic();
+  }
+
+  function interrupt() {
+    flushPlayback();
+    sendJson({ realtimeInput: { text: '' } });
+    setPhase(L.micOff ? 'idle' : 'listening');
+  }
+
+  window.HPLive = {
+    PI_LIVE_VOICE: PI_LIVE_VOICE,
+    MODEL: MODEL,
+    start: start,
+    stop: stop,
+    active: function () { return !!L.active; },
+    ready: function () { return !!L.ready; },
+    phase: function () { return L.phase; },
+    voice: function () { return L.voice; },
+    style: function () { return L.style; },
+    soft: function () { return L.soft; },
+    slow: function () { return L.slow; },
+    interrupt: interrupt,
+    flushPlayback: flushPlayback,
+    setMuted: setMuted,
+    setMicOff: setMicOff,
+    sendText: sendText,
+    handleHeard: handleHeard,
+    parseVoiceCmd: parseVoiceCmd,
+    resumeFromBackground: resumeFromBackground,
+    fallbackReason: function () { return L.fallbackReason; },
+    lastError: function () { return L.lastError; },
+    playing: function () { return L.playing > 0; },
+    setupPayload: setupPayload
+  };
+})();
