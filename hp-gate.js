@@ -419,6 +419,7 @@
     if (!window.HPLive || typeof HPLive.start !== 'function') return false;
     try {
       if (window.__HP_TEST_FORCE_LEGACY || G.liveGaveUp) return false;
+      if (HPLive.enabled && !HPLive.enabled()) return false;
     } catch (e) {}
     var ok = false;
     try { ok = await HPLive.start(liveHooks()); } catch (e2) { ok = false; }

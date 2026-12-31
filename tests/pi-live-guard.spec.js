@@ -133,6 +133,33 @@ async function boot(page, role, extra) {
 }
 
 test.describe('PI Live iPhone guards', () => {
+  test('non-admin never opens a Live WebSocket or fetches a token', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'chromium');
+    let tokens = 0;
+    await boot(page, 'thi', { half: false, gate: true });
+    await page.route('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-live-token**', async (route) => {
+      tokens++;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ token: 'should-not-run' }) });
+    });
+    expect(await page.evaluate(() => window.HPLive.enabled())).toBeFalsy();
+    await page.locator('#gate').click({ position: { x: 20, y: 20 } });
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => { try { window.HPGate.hear('xin chào'); } catch (e) {} });
+    await page.evaluate(() => { try { sessionStorage.setItem('hp-gate', '1'); window.KV_VOICE_SESSION.open(); } catch (e) {} });
+    await page.waitForTimeout(800);
+    const snap = await page.evaluate(() => ({
+      ws: window.__HP_WS_OPEN || 0,
+      setups: (window.__HP_LIVE_SETUPS || []).length,
+      live: !!(window.HPLive && HPLive.active && HPLive.active()),
+      enabled: HPLive.enabled()
+    }));
+    expect(snap.enabled).toBeFalsy();
+    expect(snap.ws).toBe(0);
+    expect(snap.setups).toBe(0);
+    expect(snap.live).toBeFalsy();
+    expect(tokens).toBe(0);
+  });
+
   test('half-duplex echo does not interrupt or switch voice from PI speech', async ({ page, browserName }) => {
     test.skip(browserName !== 'webkit', 'webkit');
     await boot(page, 'owner', { half: true });

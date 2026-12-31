@@ -86,6 +86,14 @@
     replyHold: false
   };
 
+  function liveEnabled() {
+    var pref = '';
+    try { pref = localStorage.getItem('hp-pi-live-beta') || ''; } catch (e) {}
+    if (pref === '1') return true;
+    if (pref === '0') return false;
+    try { return !!(window.__HP && window.__HP.S && window.__HP.S.owner); } catch (e2) { return false; }
+  }
+
   function logEvent(type, detail) {
     var row = { t: Date.now(), type: String(type || ''), detail: detail == null ? '' : detail };
     try {
@@ -1210,6 +1218,11 @@
   }
 
   async function start(hooks) {
+    if (!liveEnabled()) {
+      L.fallbackReason = 'live-off';
+      logEvent('live-off', 'skip');
+      return false;
+    }
     if (L.active || L.ws || L.micStream) {
       logEvent('start-replace', L.mode);
       stop();
@@ -1329,6 +1342,12 @@
     playing: function () { return L.playing > 0; },
     setupPayload: setupPayload,
     log: readLog,
+    enabled: liveEnabled,
+    setEnabled: function (on) {
+      try { localStorage.setItem('hp-pi-live-beta', on ? '1' : '0'); } catch (e) {}
+      logEvent('live-pref', on ? 'on' : 'off');
+      if (!on && L.active) stop();
+    },
     halfDuplex: halfDuplex,
     micBlocked: micBlocked
   };

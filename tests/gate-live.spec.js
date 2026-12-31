@@ -39,6 +39,7 @@ async function bootLive(page, role, extra) {
   await page.addInitScript((opt) => {
     window.__HP_TEST_ROLE = opt.role;
     try { localStorage.setItem('hp-test-role', opt.role); } catch (e) {}
+    try { if (opt.role !== 'owner') localStorage.setItem('hp-pi-live-beta', '1'); } catch (e) {}
     try { sessionStorage.removeItem('hp-gate'); } catch (e) {}
     try { localStorage.setItem('hp-gate', '1'); } catch (e) {}
     try { sessionStorage.setItem('hp-tet-greet', '1'); } catch (e) {}

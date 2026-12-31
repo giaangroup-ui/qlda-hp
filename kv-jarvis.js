@@ -1522,6 +1522,7 @@
   async function tryLiveApp() {
     if (!window.HPLive || typeof HPLive.start !== 'function') return false;
     try { if (window.__HP_TEST_FORCE_LEGACY) return false; } catch (e) {}
+    try { if (HPLive.enabled && !HPLive.enabled()) return false; } catch (eOn) { return false; }
     var ok = false;
     try {
       ok = await Promise.race([
@@ -2109,6 +2110,7 @@
     try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eW) {}
     var forceLegacy = false;
     try { forceLegacy = !!window.__HP_TEST_FORCE_LEGACY; } catch (eF) {}
+    try { if (window.HPLive && HPLive.enabled && !HPLive.enabled()) forceLegacy = true; } catch (eOn) { forceLegacy = true; }
     if (forceLegacy || !window.HPLive) {
       setCaption(Xung() + ' nói đi, em đang nghe.');
       setPhase('listening');
