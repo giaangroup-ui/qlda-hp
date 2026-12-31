@@ -3,6 +3,9 @@
   'use strict';
   var role = 'owner';
   try { role = String(window.__HP_TEST_ROLE || localStorage.getItem('hp-test-role') || 'owner'); } catch (e) {}
+  var delayMs = 0;
+  try { delayMs = +(window.__HP_TEST_DELAY_MS || localStorage.getItem('hp-test-delay') || 0) || 0; } catch (eD) { delayMs = 0; }
+  function later(fn) { setTimeout(fn, delayMs); }
 
   var USERS = {
     owner: { uid: 'uid-owner', email: 'giaangroup@gmail.com', displayName: 'Gia Ân', emailVerified: true },
@@ -153,7 +156,7 @@
       try { next(snapQuery(self.path, self._docs())); } catch (e) { if (err) err(e); }
     };
     listeners.push({ path: this.path, fire: fire });
-    setTimeout(fire, 0);
+    later(fire);
     return function () { listeners = listeners.filter(function (L) { return L.fire !== fire; }); };
   };
 
@@ -180,7 +183,7 @@
       try { next(snapDoc(self.id, exists ? data : null)); } catch (e) { if (err) err(e); }
     };
     listeners.push({ path: this.path, fire: fire });
-    setTimeout(fire, 0);
+    later(fire);
     return function () { listeners = listeners.filter(function (L) { return L.fire !== fire; }); };
   };
   Doc.prototype.collection = function (name) { return new Query(this.path + '/' + name); };
@@ -211,7 +214,7 @@
     currentUser: user,
     onAuthStateChanged: function (cb) {
       authListeners.push(cb);
-      setTimeout(function () { cb(user); }, 0);
+      later(function () { cb(user); });
       return function () {};
     },
     signInWithPopup: function () { return Promise.resolve({ user: user }); },

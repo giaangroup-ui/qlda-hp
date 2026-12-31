@@ -858,15 +858,20 @@
     if (!g) return '';
     var who = 'ban';
     try {
-      var x = localStorage.getItem('hp-kvxung') || '';
+      var x = '';
+      try {
+        var H = window.__HP;
+        if (H && typeof H.myAddr === 'function') x = (H.myAddr() || {}).xung || '';
+        else if (H && typeof H.getMemberAddressing === 'function') x = (H.getMemberAddressing(H.myPid && H.myPid()) || {}).xung || '';
+      } catch (e2) {}
       if (!x) {
         try {
-          var H = window.__HP;
-          if (H && typeof H.getMemberAddressing === 'function') x = (H.getMemberAddressing(H.myPid && H.myPid()) || {}).xung || '';
-        } catch (e2) {}
+          var uid = (window.__HP && window.__HP.S && window.__HP.S.me) || '';
+          if (uid) x = localStorage.getItem('hp-kvxung-' + uid) || '';
+        } catch (e3) {}
       }
       if (x === 'anh' || x === 'chị' || x === 'chi') who = x === 'anh' ? 'anh' : 'chi';
-      else if (x === 'bạn' || x === 'ban') who = 'ban';
+      else if (x === 'bạn' || x === 'ban' || x === 'em') who = 'ban';
     } catch (e) {}
     var greets = {
       anh: [

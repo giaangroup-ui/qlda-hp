@@ -59,10 +59,21 @@
     return mem <= 2 || cores <= 2;
   }
 
+  function overlayLow() {
+    var ov = document.getElementById('kv-jarvis-overlay');
+    return !!(ov && !ov.hidden);
+  }
+
   function petalCount() {
-    var phone = innerWidth < 800;
-    if (lowPower()) return phone ? 36 : 72;
-    return phone ? 50 : 92;
+    var w = innerWidth;
+    var phone = w < 800;
+    var n;
+    if (lowPower()) n = phone ? 36 : 72;
+    else if (w >= 1400) n = 148;
+    else if (w >= 960) n = 118;
+    else n = phone ? 54 : 96;
+    if (overlayLow()) n = Math.max(16, Math.round(n * 0.32));
+    return n;
   }
 
   function yearLabel() {
@@ -70,13 +81,43 @@
     return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
   }
 
+  function identityReady() {
+    try {
+      if (window.__HP && typeof window.__HP.identityReady === 'function') return !!window.__HP.identityReady();
+      var S = window.__HP && window.__HP.S;
+      if (!S) return false;
+      if (S.mode === 'local') return true;
+      if (!S.db || !S.uidReady) return false;
+      return !!(S.okN || S.srvP || (S.pp && S.pp.size));
+    } catch (e) { return false; }
+  }
+
+  function waitIdentity(ms) {
+    ms = ms == null ? 2500 : ms;
+    try {
+      if (window.__HP && typeof window.__HP.waitIdentity === 'function') return window.__HP.waitIdentity(ms);
+    } catch (e) {}
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      (function tick() {
+        if (identityReady() || Date.now() - t0 >= ms) { resolve(identityReady()); return; }
+        setTimeout(tick, 40);
+      })();
+    });
+  }
+
   function addressing() {
     try {
-      if (window.__HP && window.__HP.S && window.__HP.S.owner) {
-        return { goi: 'anh Gia Ân', xung: 'anh', Xung: 'Anh', Goi: 'Anh Gia Ân' };
+      if (window.__HP && typeof window.__HP.myAddr === 'function') {
+        var M = window.__HP.myAddr();
+        if (M && M.goi) return M;
       }
     } catch (e) {}
     try {
+      if (!identityReady()) return { goi: 'bạn', xung: 'bạn', Xung: 'Bạn', Goi: 'Bạn' };
+      if (window.__HP && window.__HP.S && window.__HP.S.owner) {
+        return { goi: 'anh Gia Ân', xung: 'anh', Xung: 'Anh', Goi: 'Anh Gia Ân' };
+      }
       if (window.__HP && typeof window.__HP.getMemberAddressing === 'function') {
         var pid = window.__HP.myPid && window.__HP.myPid();
         if (pid) return window.__HP.getMemberAddressing(pid);
@@ -106,6 +147,7 @@
       else if (th === 'light') dark = false;
       else dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
     } catch (e) {}
+    if (document.documentElement.classList.contains('gate-open')) return '#5a1f3d';
     if (!tetOn()) return '#00463c';
     return dark ? '#4a1530' : '#fff7fa';
   }
@@ -175,6 +217,12 @@
     if (!tetOn()) { hideGreeting(); return; }
     if (!force && sessionGreeted()) return;
     if (gateOpen()) return;
+    if (!identityReady()) {
+      waitIdentity(2500).then(function () {
+        if (!identityReady()) return waitIdentity(1500);
+      }).then(function () { showGreeting(force); refreshGreetingText(); });
+      return;
+    }
     var copy = greetCopy();
     var el = document.getElementById('tet-greet');
     if (!el) {
@@ -332,7 +380,7 @@
     }
     var W = innerWidth, H = innerHeight;
     if (document.hidden) {
-      state.raf = requestAnimationFrame(loop);
+      stopLoop();
       return;
     }
     var dt = Math.min(34, ts - (state.last || ts)) / 16.67;
@@ -390,6 +438,13 @@
     var on = tetOn();
     state.on = on;
     if (!on) {
+      var gate = document.getElementById('gate');
+      if (gate && !gate.hidden) {
+        ensureBg();
+        startPetals();
+        applyMeta();
+        return;
+      }
       teardown();
       return;
     }
@@ -407,6 +462,11 @@
     if (!tetOn()) return;
     if (gateOpen()) return;
     showGreeting(false);
+  }
+
+  function onIdentity() {
+    refreshGreetingText();
+    maybeShowGreeting();
   }
 
   function orbWish() {
@@ -435,8 +495,12 @@
       if (!ov.hidden && !seen) {
         seen = true;
         setTimeout(orbWish, 700);
+        if (state.on) startPetals();
       }
-      if (ov.hidden) seen = false;
+      if (ov.hidden) {
+        seen = false;
+        if (state.on) startPetals();
+      }
     };
     var mo = new MutationObserver(check);
     var attach = function () {
@@ -480,7 +544,13 @@
     watchOrb();
     document.addEventListener('visibilitychange', function () {
       if (!state.on) return;
-      if (!document.hidden && !reducedMotion() && !state.running) startPetals();
+      if (document.hidden) { stopLoop(); return; }
+      if (!reducedMotion() && !state.running) startPetals();
+    });
+    window.addEventListener('hashchange', function () {
+      if (!state.on) return;
+      ensureBg();
+      startPetals();
     });
     window.addEventListener('resize', onResize);
     try {
@@ -502,9 +572,11 @@
       var want = tetOn();
       if (want !== state.on) apply();
     }, 20000);
-    setTimeout(maybeShowGreeting, 400);
-    setTimeout(refreshGreetingText, 1200);
-    setTimeout(refreshGreetingText, 2800);
+    waitIdentity(2500).then(function () {
+      if (!identityReady()) return waitIdentity(1500);
+    }).then(function () { maybeShowGreeting(); refreshGreetingText(); });
+    setTimeout(function () { refreshGreetingText(); }, 1200);
+    setTimeout(function () { refreshGreetingText(); }, 2800);
   }
 
   window.HPTet = {
@@ -513,7 +585,10 @@
     apply: apply,
     seasonOpen: seasonOpen,
     greetCopy: greetCopy,
-    showGreeting: showGreeting
+    showGreeting: showGreeting,
+    onIdentity: onIdentity,
+    petalsRunning: function () { return !!state.running; },
+    petalCount: petalCount
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

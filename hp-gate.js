@@ -7,6 +7,8 @@
     greeted: false,
     entered: false,
     lastTap: 0,
+    taps: [],
+    tapTimer: 0,
     lastLine: -1,
     rec: null,
     recGen: 0,
@@ -60,8 +62,40 @@
     return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
+  function identityReady() {
+    try {
+      if (window.__HP && typeof window.__HP.identityReady === 'function') return !!window.__HP.identityReady();
+      var S = window.__HP && window.__HP.S;
+      if (!S) return false;
+      if (S.mode === 'local') return true;
+      if (!S.db || !S.uidReady) return false;
+      return !!(S.okN || S.srvP || (S.pp && S.pp.size));
+    } catch (e) { return false; }
+  }
+
+  function waitIdentity(ms) {
+    ms = ms == null ? 2500 : ms;
+    try {
+      if (window.__HP && typeof window.__HP.waitIdentity === 'function') return window.__HP.waitIdentity(ms);
+    } catch (e) {}
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      (function tick() {
+        if (identityReady() || Date.now() - t0 >= ms) { resolve(identityReady()); return; }
+        setTimeout(tick, 40);
+      })();
+    });
+  }
+
   function addr() {
     try {
+      if (window.__HP && typeof window.__HP.myAddr === 'function') {
+        var M = window.__HP.myAddr();
+        if (M && M.xung) return M;
+      }
+    } catch (e) {}
+    try {
+      if (!identityReady()) return { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
       if (window.__HP && window.__HP.S && window.__HP.S.owner) {
         return { xung: 'anh', Xung: 'Anh', goi: 'anh Gia Ân' };
       }
@@ -72,7 +106,7 @@
           if (A && A.xung) return A;
         }
       }
-    } catch (e) {}
+    } catch (e2) {}
     return { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
   }
 
@@ -86,6 +120,16 @@
     }
     el.hidden = false;
     el.textContent = text;
+  }
+
+  function hint(on) {
+    var el = $('gate-hint');
+    if (!el) return;
+    el.hidden = !on;
+  }
+
+  function needHint() {
+    return !!(G.micDenied || G.srMissing);
   }
 
   function setPhase(p) {
@@ -226,10 +270,13 @@
     cap('', false);
     try { window.__HP && window.__HP.kvSyncHome && window.__HP.kvSyncHome(); } catch (e2) {}
     try { window.HPTet && HPTet.apply && HPTet.apply(); } catch (e3) {}
+    try { window.HPTetMusic && HPTetMusic.sync && HPTetMusic.sync(); } catch (e5) {}
     try { if (window.HPX && HPX._upd && HPX._upd.tryApply) setTimeout(function () { HPX._upd.tryApply(); }, 0); } catch (e4) {}
   }
 
   async function enterSpoken() {
+    await waitIdentity(2500);
+    if (!identityReady()) await waitIdentity(1500);
     var A = addr();
     await speak('Mời ' + (A.xung || 'bạn') + ' vào!');
     enter();
@@ -263,7 +310,8 @@
     if (!Ctor) {
       G.srMissing = true;
       setPhase('idle');
-      cap('Chạm quả cầu lần nữa để vào app.', true);
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
       return;
     }
     armMic();
@@ -271,7 +319,8 @@
     var rec;
     try { rec = new Ctor(); } catch (e) {
       G.srMissing = true;
-      cap('Chạm quả cầu lần nữa để vào app.', true);
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
       return;
     }
     G.rec = rec;
@@ -314,7 +363,8 @@
       if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
         G.micDenied = true;
         setPhase('idle');
-        cap('Chạm quả cầu lần nữa để vào app.', true);
+        hint(true);
+        cap('Chạm 3 lần để vào app', true);
       }
     };
     rec.onend = function () {
@@ -329,22 +379,31 @@
     };
     try { rec.start(); } catch (e) {
       G.srMissing = true;
-      cap('Chạm quả cầu lần nữa để vào app.', true);
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
     }
   }
 
   async function greet() {
     if (!visible() || G.entered) return;
-    G.greeted = true;
-    var line = pickLine();
-    await speak(line);
-    if (!visible() || G.entered) return;
-    if (muted()) {
-      setPhase('idle');
-      cap(line, true);
-      return;
-    }
-    startListen();
+    if (G.greetWait) return G.greetWait;
+    G.greetWait = (async function () {
+      await waitIdentity(2500);
+      if (!identityReady()) await waitIdentity(1500);
+      if (!visible() || G.entered) return;
+      G.greeted = true;
+      var line = pickLine();
+      await speak(line);
+      if (!visible() || G.entered) return;
+      if (muted()) {
+        setPhase('idle');
+        cap(line, true);
+        return;
+      }
+      startListen();
+      if (needHint()) hint(true);
+    })();
+    try { await G.greetWait; } finally { G.greetWait = null; }
   }
 
   function unlock() {
@@ -352,30 +411,20 @@
     markUnlocked();
   }
 
-  async function onTap() {
-    if (!visible() || G.entered || G.held) return;
-    squish();
-    unlock();
-    var now = Date.now();
-    if (now - G.lastTap < 480) {
-      G.lastTap = 0;
-      enter();
-      return;
-    }
-    G.lastTap = now;
-
+  async function afterTapWindow() {
+    if (!visible() || G.entered) return;
     if (muted()) {
       if (!G.greeted) {
+        await waitIdentity(2500);
+        if (!identityReady()) await waitIdentity(1500);
+        if (!visible() || G.entered) return;
         G.greeted = true;
         cap(pickLine(), true);
+        if (needHint()) hint(true);
         return;
       }
-      enter();
+      if (needHint()) hint(true);
       return;
-    }
-
-    if (G.micDenied || G.srMissing) {
-      if (G.greeted) { enter(); return; }
     }
 
     if (G.phase === 'speaking') {
@@ -386,15 +435,41 @@
 
     if (!G.greeted) {
       await greet();
+      if (needHint()) hint(true);
       return;
     }
 
-    if (G.micDenied || G.srMissing) {
-      enter();
+    if (needHint()) {
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
       return;
     }
 
     startListen();
+  }
+
+  function onTap() {
+    if (!visible() || G.entered || G.held) return;
+    squish();
+    unlock();
+    try { window.HPTetMusic && HPTetMusic.unlock && HPTetMusic.unlock(); } catch (e) {}
+    var now = Date.now();
+    G.taps = (G.taps || []).filter(function (t) { return now - t <= 1200; });
+    G.taps.push(now);
+    G.lastTap = now;
+    if (G.taps.length >= 3) {
+      G.taps = [];
+      clearTimeout(G.tapTimer);
+      G.tapTimer = 0;
+      try { HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e2) {}
+      enter();
+      return;
+    }
+    clearTimeout(G.tapTimer);
+    G.tapTimer = setTimeout(function () {
+      G.tapTimer = 0;
+      afterTapWindow();
+    }, 400);
   }
 
   function bindOrb() {
@@ -407,7 +482,7 @@
       G.holdTimer = setTimeout(function () {
         G.held = true;
         enter();
-      }, 650);
+      }, 1100);
     });
     cv.addEventListener('pointerup', function () { clearTimeout(G.holdTimer); });
     cv.addEventListener('pointercancel', function () { clearTimeout(G.holdTimer); });
@@ -424,8 +499,12 @@
     if (seen()) return;
     G.entered = false;
     G.greeted = false;
+    G.taps = [];
+    clearTimeout(G.tapTimer);
+    G.tapTimer = 0;
     G.micDenied = false;
     G.srMissing = !(window.SpeechRecognition || window.webkitSpeechRecognition);
+    hint(G.srMissing);
     g.hidden = false;
     document.documentElement.classList.add('gate-open');
     bindOrb();
@@ -433,7 +512,18 @@
     setPhase('idle');
     startPaint();
     try { var cv = $('gate-orb'); if (cv) cv.setAttribute('tabindex', '0'); } catch (e) {}
-    if (audioUnlocked() && !muted()) setTimeout(function () { if (visible() && !G.greeted) greet(); }, 280);
+    if (audioUnlocked() && !muted()) {
+      waitIdentity(2500).then(function () {
+        if (!identityReady()) return waitIdentity(1500);
+      }).then(function () {
+        if (visible() && !G.greeted && !G.entered) greet();
+      });
+    }
+  }
+
+  function onIdentity() {
+    if (!visible() || G.entered || G.greeted) return;
+    if (audioUnlocked() && !muted()) greet();
   }
 
   function cvFocus() {
@@ -449,6 +539,8 @@
     hear: function (text) { return afterHeard(text); },
     phase: function () { return G.phase; },
     greeted: function () { return G.greeted; },
-    visible: visible
+    visible: visible,
+    onIdentity: onIdentity,
+    addr: addr
   };
 })();
