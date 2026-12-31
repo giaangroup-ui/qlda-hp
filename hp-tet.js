@@ -556,8 +556,8 @@
     ctx.globalAlpha = 0.95 * fade;
     var gx = sweep * spr.width * 0.30;
     var gy = -spr.height * 0.04;
-    var gw = spr.width * 0.62;
-    var gh = spr.height * 0.78;
+    var gw = spr.width * 0.46;
+    var gh = spr.height * 0.58;
     ctx.drawImage(pack.glint, gx - gw / 2, gy - gh / 2, gw, gh);
     ctx.restore();
   }
