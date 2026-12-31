@@ -122,9 +122,11 @@ test.describe('in-app PI Live', () => {
     expect(tools).toMatch(/giao_viec|tra_cuu_luat|doi_giong/);
     await page.evaluate(() => window.KV_VOICE_SESSION.simulateResult('đổi giọng em bé', true));
     await page.waitForFunction(() => (window.__HP_LIVE_SETUPS || []).some((s) => s.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Leda'), null, { timeout: 8000 });
+    await page.waitForTimeout(5100);
     await page.evaluate(() => window.KV_VOICE_SESSION.simulateResult('giọng nam số 3', true));
     await page.waitForFunction(() => (window.__HP_LIVE_SETUPS || []).some((s) => s.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Charon'), null, { timeout: 8000 });
     expect(await page.evaluate(() => window.HPVoice.persona())).toBe('nam');
+    await page.waitForTimeout(5100);
     await page.evaluate(() => window.KV_VOICE_SESSION.simulateResult('giọng cũ', true));
     await page.waitForFunction(() => {
       const s = window.__HP_LIVE_SETUPS || [];

@@ -405,14 +405,20 @@
         G.needGesture = false;
         hint(false);
       },
-      onVoice: function () {}
+      onVoice: function () {},
+      onLiveLost: function () {
+        if (!visible() || G.entered || G.ended) return;
+        G.engine = 'legacy';
+        G.liveGaveUp = true;
+        startListen();
+      }
     };
   }
 
   async function tryLive() {
     if (!window.HPLive || typeof HPLive.start !== 'function') return false;
     try {
-      if (window.__HP_TEST_FORCE_LEGACY) return false;
+      if (window.__HP_TEST_FORCE_LEGACY || G.liveGaveUp) return false;
     } catch (e) {}
     var ok = false;
     try { ok = await HPLive.start(liveHooks()); } catch (e2) { ok = false; }

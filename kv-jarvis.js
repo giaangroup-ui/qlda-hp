@@ -1166,6 +1166,7 @@
   }
 
   function startWake() {
+    try { if (window.HPLive && HPLive.active && HPLive.active()) return; } catch (eL) {}
     if (!S.wakeOn || S.active || S.closing || homeBlocked()) return;
     var Ctor = SR();
     if (!Ctor) return;
@@ -1502,6 +1503,13 @@
       pushTurn: function () {},
       onHeard: function (text) { if (text) setCaption(text); },
       onVoice: function () { try { syncVoices(); } catch (e) {} },
+      onLiveLost: function () {
+        if (!S.active || S.closing) return;
+        S.live = false;
+        try { stopLiveApp(); } catch (e) {}
+        setCaption(Xung() + ' nói đi, em đang nghe.');
+        startListenNow();
+      },
       onNeedTap: function () {
         S.needTap = true;
         setTap(true);
@@ -2065,6 +2073,9 @@
     ensureDom();
     ensureHomeUi();
     stopWake();
+    try {
+      if (window.HPLive && HPLive.active && HPLive.active() && HPLive.mode && HPLive.mode() === 'gate') HPLive.stop();
+    } catch (eG) {}
     if (S.active && $('kv-jarvis-overlay') && !$('kv-jarvis-overlay').hidden) {
       unlockAudio();
       try { syncAgentBadge(); } catch (e) {}

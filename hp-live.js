@@ -27,7 +27,12 @@
 
   var MC_MAP = { cute: 'kechuyen', child: 'trecon', mature: 'nu', expert: 'nu', mc: 'nu', male: 'nam', maleDeep: 'nam' };
 
-  var FEAT = { affective: true, proactive: true, search: true };
+  var FEAT = { affective: true, proactive: false, search: true };
+  var LOG_KEY = 'hp-pi-log';
+  var LOG_MAX = 200;
+  var SWITCH_GAP_MS = 5000;
+  var PLAY_TAIL_MS = 300;
+  var RECONNECT_MAX = 3;
 
   var L = {
     active: false,
@@ -65,8 +70,40 @@
     visBound: false,
     hooks: {},
     lastError: '',
-    fallbackReason: ''
+    fallbackReason: '',
+    micGen: 0,
+    sessionGen: 0,
+    reconnecting: false,
+    reconnectTries: 0,
+    lastSwitchAt: 0,
+    playTailUntil: 0,
+    bargeUntil: 0,
+    playEl: null,
+    playDest: null,
+    micSink: null,
+    micFrames: 0,
+    silentFrames: 0,
+    replyHold: false
   };
+
+  function logEvent(type, detail) {
+    var row = { t: Date.now(), type: String(type || ''), detail: detail == null ? '' : detail };
+    try {
+      var list = [];
+      try { list = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch (e) { list = []; }
+      if (!Array.isArray(list)) list = [];
+      list.push(row);
+      if (list.length > LOG_MAX) list = list.slice(-LOG_MAX);
+      localStorage.setItem(LOG_KEY, JSON.stringify(list));
+      window.__HP_PI_LOG = list;
+    } catch (e2) {}
+  }
+  function readLog() {
+    try {
+      var list = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+      return Array.isArray(list) ? list.slice(-LOG_MAX) : [];
+    } catch (e) { return []; }
+  }
 
   function lsGet(k, d) {
     try { var v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; }
@@ -175,10 +212,52 @@
       try {
         L.playGain = L.ctx.createGain();
         L.playGain.gain.value = playGainValue();
-        L.playGain.connect(L.ctx.destination);
+        routePlayback(L.ctx);
       } catch (e2) { L.playGain = null; }
     }
     return L.ctx;
+  }
+
+  function halfDuplex() {
+    try { if (window.__HP_FORCE_HALFDUPLEX) return true; } catch (e) {}
+    return isIOSDevice();
+  }
+
+  function routePlayback(ctx) {
+    if (!L.playGain || !ctx) return;
+    var useEl = halfDuplex() && typeof ctx.createMediaStreamDestination === 'function';
+    if (useEl) {
+      try {
+        L.playDest = ctx.createMediaStreamDestination();
+        L.playGain.connect(L.playDest);
+        if (!L.playEl) {
+          L.playEl = document.createElement('audio');
+          L.playEl.setAttribute('playsinline', 'true');
+          L.playEl.setAttribute('webkit-playsinline', 'true');
+          L.playEl.autoplay = true;
+          L.playEl.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';
+          document.body.appendChild(L.playEl);
+        }
+        L.playEl.srcObject = L.playDest.stream;
+        var p = L.playEl.play();
+        if (p && p.catch) p.catch(function () {});
+        logEvent('play-route', 'media-element');
+        return;
+      } catch (e) {
+        logEvent('play-route-fail', String(e && e.message ? e.message : e));
+      }
+    }
+    try { L.playGain.connect(ctx.destination); } catch (e2) {}
+    logEvent('play-route', 'audiocontext');
+  }
+
+  function micBlocked() {
+    if (!halfDuplex()) return false;
+    if (Date.now() < L.bargeUntil) return false;
+    if (L.replyHold) return true;
+    if (L.playing > 0) return true;
+    if (Date.now() < L.playTailUntil) return true;
+    return false;
   }
 
   function playGainValue() {
@@ -220,6 +299,7 @@
     }
     L.playing = 0;
     L.playHead = 0;
+    L.playTailUntil = Date.now() + PLAY_TAIL_MS;
     emit({ state: 'flush' });
   }
 
@@ -244,12 +324,17 @@
     L.playHead += buf.duration || (n / OUT_RATE);
     L.sources.push(src);
     L.playing++;
+    L.playTailUntil = 0;
     window.__HP_LIVE_PLAYED = (window.__HP_LIVE_PLAYED || 0) + 1;
     setPhase('speaking');
     src.onended = function () {
       L.playing = Math.max(0, L.playing - 1);
       var ix = L.sources.indexOf(src);
       if (ix >= 0) L.sources.splice(ix, 1);
+      if (!L.playing) {
+        L.playTailUntil = Date.now() + PLAY_TAIL_MS;
+        L.replyHold = false;
+      }
       if (!L.playing && L.active && !L.muted) setPhase(L.micOff ? 'idle' : 'listening');
     };
     emit({ state: 'audio', bytes: bytes.length });
@@ -264,6 +349,19 @@
     if (!L.active || L.micOff || !L.ready) return;
     var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
     if (!bytes.length) return;
+    if (micBlocked()) {
+      var silent = new Uint8Array(bytes.length);
+      L.silentFrames++;
+      window.__HP_LIVE_SILENT = L.silentFrames;
+      sendJson({
+        realtimeInput: {
+          audio: { data: b64FromBytes(silent), mimeType: 'audio/pcm;rate=16000' }
+        }
+      });
+      return;
+    }
+    L.micFrames++;
+    window.__HP_LIVE_MIC = L.micFrames;
     sendJson({
       realtimeInput: {
         audio: { data: b64FromBytes(bytes), mimeType: 'audio/pcm;rate=16000' }
@@ -273,6 +371,9 @@
 
   async function startMic() {
     if (L.micOff) return false;
+    if (L.micStream || L.worklet || L.proc) stopMic();
+    var gen = ++L.micGen;
+    logEvent('mic-start', L.mode);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       L.lastError = 'no-getUserMedia';
       return false;
@@ -289,7 +390,12 @@
       ]);
     } catch (e) {
       L.lastError = 'mic-denied';
+      logEvent('mic-denied', String(e && e.message ? e.message : e));
       hook('onMicDenied');
+      return false;
+    }
+    if (gen !== L.micGen || !L.active) {
+      try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (eStop) {}
       return false;
     }
     L.micStream = stream;
@@ -305,9 +411,14 @@
         await ctx.audioWorklet.addModule(url);
         URL.revokeObjectURL(url);
         var node = new AudioWorkletNode(ctx, 'hp-live-cap');
-        node.port.onmessage = function (ev) { sendPcm(ev.data); };
+        node.port.onmessage = function (ev) { if (gen === L.micGen) sendPcm(ev.data); };
         L.micSrc.connect(node);
-        try { node.connect(ctx.destination); } catch (e3) {}
+        try {
+          L.micSink = ctx.createGain();
+          L.micSink.gain.value = 0;
+          node.connect(L.micSink);
+          L.micSink.connect(ctx.destination);
+        } catch (e3) {}
         L.worklet = node;
         usedWorklet = true;
       } catch (e4) { usedWorklet = false; }
@@ -323,10 +434,15 @@
             var s = Math.max(-1, Math.min(1, input[i | 0] || 0));
             out.push(s < 0 ? s * 0x8000 : s * 0x7fff);
           }
-          if (out.length) sendPcm(new Int16Array(out).buffer);
+          if (out.length && gen === L.micGen) sendPcm(new Int16Array(out).buffer);
         };
         L.micSrc.connect(proc);
-        proc.connect(ctx.destination);
+        try {
+          L.micSink = ctx.createGain();
+          L.micSink.gain.value = 0;
+          proc.connect(L.micSink);
+          L.micSink.connect(ctx.destination);
+        } catch (eSink) { try { proc.connect(ctx.destination); } catch (eD) {} }
         L.proc = proc;
       } catch (e5) {}
     }
@@ -334,6 +450,10 @@
   }
 
   function stopMic() {
+    L.micGen++;
+    logEvent('mic-stop', L.mode);
+    try { if (L.micSink) L.micSink.disconnect(); } catch (eS) {}
+    L.micSink = null;
     try { if (L.worklet) { L.worklet.port.onmessage = null; L.worklet.disconnect(); } } catch (e) {}
     L.worklet = null;
     try { if (L.proc) { L.proc.onaudioprocess = null; L.proc.disconnect(); } } catch (e2) {}
@@ -637,6 +757,7 @@
       tools: toolsDecl()
     };
     if (FEAT.proactive) setup.proactivity = { proactiveAudio: true };
+    else setup.proactivity = { proactiveAudio: false };
     return { setup: setup };
   }
 
@@ -652,6 +773,7 @@
   function sendGreeting() {
     if (L.greetSent) return;
     L.greetSent = true;
+    L.replyHold = true;
     var line = greetLine();
     cap(line);
     sendJson({
@@ -667,6 +789,7 @@
   function sendText(text) {
     var t = String(text || '').trim();
     if (!t) return;
+    L.replyHold = true;
     sendJson({
       clientContent: {
         turns: [{ role: 'user', parts: [{ text: t }] }],
@@ -678,18 +801,36 @@
   function parseVoiceCmd(text) {
     var t = nrm(text);
     if (!t) return null;
+    if (t.split(' ').length > 12) return null;
+    if (/(noi nho nhe hon|nho nhe hon|noi nho hon)/.test(t)) return { soft: true };
+    if (/(noi cham lai|noi cham hon)/.test(t)) return { slow: true };
+    if (!/(^| )(doi )?giong( |$)/.test(t) && !/\bgiong\b/.test(t)) return null;
     if (/(giong mac dinh|giong cu|giong nhu cu|tro ve giong|giong con gai|giong nu)/.test(t)) {
       return { style: 'cute' };
     }
-    if (/(giong nam so 3|nam so 3|giong nam tram|nam tram|nam truong thanh|nam am|giong nam am|giong anh)/.test(t)) return { style: 'maleDeep' };
-    if (/(doi giong co be|giong co be|giong em be|giong tre con|em be|co be)/.test(t)) return { style: 'child' };
+    if (/(giong nam so 3|giong nam tram|giong nam truong thanh|giong nam am|giong anh)/.test(t)) return { style: 'maleDeep' };
+    if (/(doi giong co be|giong co be|giong em be|giong tre con)/.test(t)) return { style: 'child' };
     if (/(giong truong thanh|noi giong truong thanh)/.test(t)) return { style: 'mature' };
     if (/(giong chuyen gia|noi giong chuyen gia)/.test(t)) return { style: 'expert' };
     if (/(giong mc|noi giong mc)/.test(t)) return { style: 'mc' };
-    if (/(doi giong nam|giong nam|noi giong nam|pi noi giong nam|giong con trai)/.test(t)) return { style: 'male' };
-    if (/(noi nho nhe hon|nho nhe hon|noi nho hon)/.test(t)) return { soft: true };
-    if (/(noi cham lai|cham lai|noi cham hon)/.test(t)) return { slow: true };
+    if (/(doi giong nam|giong nam|noi giong nam|giong con trai)/.test(t)) return { style: 'male' };
     return null;
+  }
+
+  function requestVoiceSwitch(cmd, fromTool) {
+    if (!cmd) return false;
+    if (L.switching || L.reconnecting) {
+      logEvent('voice-skip', 'busy');
+      return false;
+    }
+    if (Date.now() - L.lastSwitchAt < SWITCH_GAP_MS) {
+      logEvent('voice-skip', 'debounce');
+      return false;
+    }
+    L.lastSwitchAt = Date.now();
+    logEvent('voice-switch', { style: cmd.style || '', soft: !!cmd.soft, slow: !!cmd.slow, fromTool: !!fromTool });
+    switchVoice(cmd, fromTool);
+    return true;
   }
 
   function isEnter(text) {
@@ -725,7 +866,7 @@
         else if (/slow|cham/.test(kieu)) cmd = { slow: true };
         else cmd = { style: 'cute' };
       }
-      await switchVoice(cmd, true);
+      requestVoiceSwitch(cmd, true);
       result = { ok: true, voice: L.voice, style: L.style };
     } else if (name === 'tra_cuu_luat' || name === 'hoi_app' || L.mode === 'app') {
       var ran = false;
@@ -775,6 +916,7 @@
         var say = (STYLE[L.style] || STYLE.cute).say;
         if (L.soft && !L._styleChanged) say = 'PI nói nhỏ nhẹ hơn rồi nè.';
         if (L.slow && !L._styleChanged) say = 'PI nói chậm lại rồi nha.';
+        L.replyHold = true;
         sendJson({
           clientContent: {
             turns: [{ role: 'user', parts: [{ text: 'Hãy xác nhận ngắn bằng giọng mới: ' + say + ' Rồi tiếp tục hội thoại tự nhiên.' }] }],
@@ -795,15 +937,20 @@
     var sc = msg.serverContent;
     if (!sc) return;
     if (sc.interrupted) {
+      logEvent('interrupted', L.mode);
       flushPlayback();
       setPhase(L.micOff ? 'idle' : 'listening');
       emit({ state: 'interrupted' });
     }
     if (sc.inputTranscription && sc.inputTranscription.text) {
+      if (halfDuplex() && micBlocked()) {
+        logEvent('input-ignored-echo', String(sc.inputTranscription.text || '').slice(0, 80));
+      } else {
       L.inText = String(sc.inputTranscription.text || '').trim();
       if (L.inText) {
         cap(L.inText);
         hook('onHeard', L.inText, false);
+      }
       }
     }
     if (sc.interimInputTranscription && sc.interimInputTranscription.text) {
@@ -818,6 +965,7 @@
       var part = parts[p] || {};
       var data = part.inlineData || part.inline_data;
       if (data && data.data) {
+        L.replyHold = true;
         try { playPcm(bytesFromB64(data.data)); } catch (e) {}
       }
     }
@@ -826,16 +974,23 @@
         hook('pushTurn', 'user', L.inText);
         var cmd = parseVoiceCmd(L.inText);
         if (isEnter(L.inText)) hook('onEnterSpoken');
-        else if (cmd) switchVoice(cmd, false);
+        else if (cmd) requestVoiceSwitch(cmd, false);
         L.inText = '';
       }
       if (L.outText) {
         hook('pushTurn', 'assistant', L.outText.trim());
         L.outText = '';
       }
-      if (!L.playing) setPhase(L.micOff ? 'idle' : 'listening');
+      if (!L.playing) {
+        L.replyHold = false;
+        L.playTailUntil = Date.now() + PLAY_TAIL_MS;
+        setPhase(L.micOff ? 'idle' : 'listening');
+      }
     }
-    if (msg.goAway) reconnect('goAway');
+    if (msg.goAway) {
+      logEvent('goAway', L.handle ? 'resume' : 'fresh');
+      reconnect('goAway');
+    }
   }
 
   function onWsMessage(ev) {
@@ -855,6 +1010,7 @@
     if (!ws) return;
     try { ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null; } catch (e) {}
     try { ws.close(1000, 'bye'); } catch (e2) {}
+    logEvent('ws-close', 'local');
     emit({ state: 'ws-close' });
   }
 
@@ -873,6 +1029,7 @@
         reject(new Error('setup timeout'));
       }, SETUP_MS);
       ws.onopen = function () {
+        logEvent('ws-open', model);
         var payload = setupPayload(model, voice, withLang);
         window.__HP_LIVE_SETUP = payload;
         try { ws.send(JSON.stringify(payload)); } catch (e) {}
@@ -897,13 +1054,14 @@
       };
       ws.onerror = function () {};
       ws.onclose = function (ev) {
+        logEvent('ws-close', { code: (ev && ev.code) || 0, reason: (ev && ev.reason) || '' });
         if (!settled) {
           settled = true;
           clearTimeout(timer);
           reject(new Error('ws close ' + ((ev && ev.code) || '')));
           return;
         }
-        if (L.active && !L.switching) reconnect('close');
+        if (L.active && !L.switching && !L.reconnecting) reconnect('close');
       };
     });
   }
@@ -952,15 +1110,42 @@
     throw lastErr || new Error('live connect failed');
   }
 
+  function dropToFallback(reason) {
+    L.fallbackReason = reason || 'live-lost';
+    L.active = false;
+    L.reconnecting = false;
+    L.switching = false;
+    closeWs();
+    stopMic();
+    flushPlayback();
+    logEvent('fallback', L.fallbackReason);
+    hook('onLiveLost', L.fallbackReason);
+  }
+
   async function reconnect(reason) {
-    if (!L.active || L.switching) return;
+    if (!L.active || L.switching || L.reconnecting) return;
+    L.reconnecting = true;
+    L.reconnectTries++;
+    logEvent('reconnect', { reason: reason, try: L.reconnectTries });
+    if (L.reconnectTries > RECONNECT_MAX) {
+      dropToFallback('reconnect-exhausted');
+      return;
+    }
+    var wait = Math.min(4000, 350 * Math.pow(2, L.reconnectTries - 1));
+    await new Promise(function (r) { setTimeout(r, wait); });
+    if (!L.active) { L.reconnecting = false; return; }
     try {
       closeWs();
       L.greetSent = true;
       await openSession({ resume: true });
+      L.reconnectTries = 0;
+      L.reconnecting = false;
+      if (!L.micOff) startMic();
     } catch (e) {
+      L.reconnecting = false;
       L.lastError = String(e && e.message ? e.message : e);
-      hook('onNeedTap');
+      if (L.reconnectTries >= RECONNECT_MAX) dropToFallback(L.lastError || 'reconnect-failed');
+      else reconnect('retry');
     }
   }
 
@@ -996,6 +1181,7 @@
     if (!cmd.style) return;
     L.switching = true;
     L.greetSent = true;
+    L.handle = '';
     flushPlayback();
     closeWs();
     try {
@@ -1016,7 +1202,7 @@
     }
     var cmd = parseVoiceCmd(said);
     if (cmd) {
-      await switchVoice(cmd, false);
+      requestVoiceSwitch(cmd, false);
       return;
     }
     hook('pushTurn', 'user', said);
@@ -1024,8 +1210,16 @@
   }
 
   async function start(hooks) {
+    if (L.active || L.ws || L.micStream) {
+      logEvent('start-replace', L.mode);
+      stop();
+    }
     L.hooks = hooks || {};
     L.mode = (hooks && hooks.mode) || 'gate';
+    L.reconnectTries = 0;
+    L.reconnecting = false;
+    L.sessionGen++;
+    logEvent('start', L.mode);
     L.fallbackReason = '';
     L.lastError = '';
     loadPrefs();
@@ -1067,12 +1261,17 @@
     try { saveMem(); } catch (eM) {}
     L.active = false;
     L.switching = false;
+    L.reconnecting = false;
     L.greetSent = false;
+    L.sessionGen++;
     flushPlayback();
     closeWs();
     stopMic();
+    try { if (L.playEl) { L.playEl.pause(); L.playEl.srcObject = null; } } catch (eP) {}
+    try { if (L.ctx && L.ctx.state === 'running') L.ctx.suspend(); } catch (eC) {}
     releaseAwake();
     setPhase('idle');
+    logEvent('stop', L.mode);
     emit({ state: 'stop' });
   }
 
@@ -1090,6 +1289,10 @@
   }
 
   function interrupt() {
+    L.bargeUntil = Date.now() + 1200;
+    L.replyHold = false;
+    L.playTailUntil = 0;
+    logEvent('barge-in', L.mode);
     flushPlayback();
     sendJson({ realtimeInput: { text: '' } });
     setPhase(L.micOff ? 'idle' : 'listening');
@@ -1124,6 +1327,9 @@
     fallbackReason: function () { return L.fallbackReason; },
     lastError: function () { return L.lastError; },
     playing: function () { return L.playing > 0; },
-    setupPayload: setupPayload
+    setupPayload: setupPayload,
+    log: readLog,
+    halfDuplex: halfDuplex,
+    micBlocked: micBlocked
   };
 })();
