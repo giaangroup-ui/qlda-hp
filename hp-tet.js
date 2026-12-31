@@ -514,7 +514,7 @@
     var sx = flip;
     if (Math.abs(sx) < 0.14) sx = sx < 0 ? -0.14 : 0.14;
     var sy = 0.92 + 0.08 * Math.abs(flip);
-    var scale = p.r / (cinematicScene() ? 54 : 72);
+    var scale = 0.5 * p.r / (cinematicScene() ? 54 : 72); // cánh nhỏ còn 1/2 theo yêu cầu 31/12
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
