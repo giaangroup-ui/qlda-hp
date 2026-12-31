@@ -595,3 +595,254 @@ for (const role of ['owner', 'thi']) {
     await page.evaluate(() => window.HPVoice.setMuted(false));
   });
 }
+
+async function bootGatePi(page, role, theme, browserName, extra) {
+  extra = extra || {};
+  await page.addInitScript((opt) => {
+    window.__HP_TEST_ROLE = opt.role;
+    try { localStorage.setItem('hp-test-role', opt.role); } catch (e) {}
+    try { sessionStorage.removeItem('hp-gate'); } catch (e) {}
+    try { localStorage.setItem('hp-gate', '1'); } catch (e) {}
+    try { sessionStorage.setItem('hp-tet-greet', '1'); } catch (e) {}
+    if (opt.theme) {
+      try { localStorage.setItem('hp-theme', opt.theme); } catch (e) {}
+    }
+    if (opt.needGesture) window.__HP_TEST_GATE_GESTURE = true;
+    if (opt.keepChat) {
+      try {
+        const uid = opt.role === 'thi' ? 'uid-thi' : opt.role === 'unclaimed' ? 'uid-new' : 'uid-owner';
+        localStorage.setItem('hp-pi-chat-' + uid, JSON.stringify({
+          t: Date.now() - 60 * 60 * 1000,
+          turns: [
+            { role: 'user', content: 'Hôm nay mình bàn hồ sơ PCCC nha' },
+            { role: 'assistant', content: 'PI nhớ rồi, hồ sơ PCCC đang làm dở.' }
+          ]
+        }));
+      } catch (e) {}
+    }
+    class FakeSR {
+      constructor() { this.lang = 'vi-VN'; this.continuous = false; this.interimResults = true; this.maxAlternatives = 1; }
+      start() {
+        window.__HP_LAST_SR = this;
+        window.__HP_GATE_SR = this;
+        setTimeout(() => { try { this.onstart && this.onstart(); } catch (e) {} }, 0);
+      }
+      stop() { setTimeout(() => { try { this.onend && this.onend(); } catch (e) {} }, 0); }
+      abort() { this.stop(); }
+    }
+    window.SpeechRecognition = FakeSR;
+    window.webkitSpeechRecognition = FakeSR;
+    window.__HP_TTS_CALLS = [];
+    window.__HP_AI_CALLS = [];
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async (url, opt2) => {
+      const href = String(url || '');
+      if (href.includes('qlda-tts') && opt2 && opt2.body) {
+        try {
+          const b = typeof opt2.body === 'string' ? JSON.parse(opt2.body) : {};
+          window.__HP_TTS_CALLS.push({ t: Date.now(), text: b.text || '', voice: b.voice || '', rate: b.rate || '' });
+        } catch (e) {}
+      }
+      if (href.includes('qlda-ai') && opt2 && String(opt2.method || 'GET').toUpperCase() === 'POST') {
+        try {
+          const b = typeof opt2.body === 'string' ? JSON.parse(opt2.body) : {};
+          window.__HP_AI_CALLS.push(b);
+        } catch (e) {}
+      }
+      return origFetch(url, opt2);
+    };
+  }, {
+    role,
+    theme: theme || 'light',
+    needGesture: !!extra.needGesture,
+    keepChat: !!extra.keepChat
+  });
+
+  await page.route('**/firebasejs/**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(path.join(__dirname, 'firebase-mock.js'), 'utf8') });
+  });
+  await page.route('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-ai**', async (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, coKhoa: true }) });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        ok: true,
+        text: 'Ui, PI nghe rồi nè. Hồ sơ PCCC vẫn đang làm, mình nói tiếp nha?',
+        content: [{ type: 'text', text: 'Ui, PI nghe rồi nè. Hồ sơ PCCC vẫn đang làm, mình nói tiếp nha?' }]
+      })
+    });
+  });
+  await page.route('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-tts**', async (route) => {
+    const req = route.request();
+    try {
+      const b = req.postDataJSON() || {};
+      await page.evaluate((row) => {
+        window.__HP_TTS_CALLS = window.__HP_TTS_CALLS || [];
+        window.__HP_TTS_CALLS.push(row);
+      }, { t: Date.now(), text: b.text || '', voice: b.voice || '', rate: b.rate || '' }).catch(() => {});
+    } catch (e) {}
+    await route.fulfill({ status: 200, contentType: 'audio/wav', body: WAV });
+  });
+  await page.route('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-push**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, vapidPublicKey: 'BBmVjIB2_YFZohtVP7EZzfksGxw4-5O0Bl3tFtraQJg40UVtHZOFiRk8_Ga0bTJR-YA7XbTkx9c6N02d5vdzC4s' }) });
+  });
+  await page.route('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-law**', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: [] }) });
+  });
+
+  await page.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__HP && window.HPGate && window.__HP.S && window.__HP.S.uidReady, null, { timeout: 20000 });
+  await page.evaluate((th) => {
+    if (th) document.documentElement.setAttribute('data-theme', th);
+    try { window.HPTet && HPTet.apply(); } catch (e) {}
+  }, theme || 'light');
+}
+
+async function ensurePiStarted(page) {
+  const need = await page.evaluate(() => !!(window.HPGate && HPGate.needGesture && HPGate.needGesture()));
+  if (need || !(await page.evaluate(() => window.HPGate && HPGate.greeted && HPGate.greeted()))) {
+    await page.locator('#gate').click({ position: { x: 20, y: 20 } });
+  }
+  await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
+}
+
+test.describe('PI gate voice agent', () => {
+  test('greeting fires after first gesture and first tap is not triple-tap', async ({ page, browserName }) => {
+    await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await bootGatePi(page, 'owner', 'light', browserName, { needGesture: true });
+    await expect(page.locator('#gate')).toBeVisible();
+    await expect(page.locator('#gate-hint')).toBeVisible();
+    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
+    expect(await page.evaluate(() => window.HPGate.greeted())).toBeFalsy();
+    await page.locator('#gate').click({ position: { x: 24, y: 24 } });
+    await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 10000 });
+    await expect(page.locator('#gate-cap')).toContainText(/Alooo! PI đây!/i);
+    await expect(page.locator('#gate-cap')).toContainText(/Anh/);
+    await expect(page.locator('#gate')).toBeVisible();
+    await page.evaluate(() => {
+      const c = document.getElementById('gate-orb');
+      c.click();
+      c.click();
+    });
+    await page.waitForTimeout(500);
+    await expect(page.locator('#gate')).toBeVisible();
+    await page.evaluate(() => {
+      const c = document.getElementById('gate-orb');
+      c.click();
+      c.click();
+      c.click();
+    });
+    await expect(page.locator('#gate')).toBeHidden({ timeout: 5000 });
+  });
+
+  test('continuous loop listen reply listen', async ({ page, browserName }) => {
+    await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
+    await bootGatePi(page, 'thi', 'light', browserName, { needGesture: browserName === 'webkit' });
+    await ensurePiStarted(page);
+    await page.waitForFunction(() => window.HPGate.phase() === 'listening' || window.HPGate.phase() === 'speaking', null, { timeout: 12000 });
+    await page.waitForFunction(() => window.HPGate.phase() === 'listening', null, { timeout: 15000 });
+    await page.evaluate(() => window.HPGate.hear('Hôm nay trời đẹp quá'));
+    await page.waitForFunction(() => (window.__HP_AI_CALLS || []).length > 0, null, { timeout: 10000 });
+    await page.waitForFunction(() => window.HPGate.phase() === 'listening', null, { timeout: 15000 });
+    const ai = await page.evaluate(() => window.__HP_AI_CALLS || []);
+    expect(ai.length).toBeGreaterThan(0);
+    const last = ai[ai.length - 1] || {};
+    expect(String(last.system || '')).toMatch(/Bạn tên là PI/);
+    expect(JSON.stringify(last.messages || [])).toMatch(/trời đẹp/);
+  });
+
+  test('barge-in stops audio immediately', async ({ page, browserName }) => {
+    await bootGatePi(page, 'owner', 'light', browserName, { needGesture: true });
+    await ensurePiStarted(page);
+    await page.waitForFunction(() => window.HPGate.phase() === 'speaking' || (window.HPVoice && HPVoice.speaking()), null, { timeout: 10000 });
+    await page.evaluate(() => window.HPGate.barge());
+    await page.waitForTimeout(150);
+    const st = await page.evaluate(() => ({
+      speaking: !!(window.HPVoice && HPVoice.speaking()),
+      phase: window.HPGate.phase()
+    }));
+    expect(st.speaking).toBeFalsy();
+    expect(['listening', 'idle']).toContain(st.phase);
+  });
+
+  test('voice commands change PI voice params', async ({ page, browserName }) => {
+    await bootGatePi(page, 'thi', 'dark', browserName, { needGesture: true });
+    await ensurePiStarted(page);
+    await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 10000 });
+    await page.waitForFunction(() => window.HPGate.phase() === 'listening', null, { timeout: 15000 });
+    await page.evaluate(() => window.HPGate.hear('PI doi giong co be'));
+    await page.waitForFunction(() => window.HPVoice.piStyle() === 'child', null, { timeout: 8000 });
+    expect(await page.evaluate(() => window.HPVoice.piParams().voice)).toBe('trecon');
+    await expect(page.locator('#gate-cap')).toContainText(/giọng cô bé/i);
+    await page.waitForFunction(() => (window.__HP_TTS_CALLS || []).some((c) => c && c.voice === 'trecon'), null, { timeout: 8000 });
+    await page.evaluate(() => window.HPGate.hear('PI noi giong truong thanh'));
+    await page.waitForFunction(() => window.HPVoice.piStyle() === 'mature', null, { timeout: 8000 });
+    expect(await page.evaluate(() => window.HPVoice.piParams().voice)).toBe('nu');
+    await page.evaluate(() => window.HPGate.hear('PI noi cham lai'));
+    await page.waitForFunction(() => window.HPVoice.piSlow() === true, null, { timeout: 8000 });
+    expect(await page.evaluate(() => window.HPVoice.piParams().rate)).toBe('cham');
+  });
+
+  test('mute halts PI speech immediately', async ({ page, browserName }) => {
+    await bootGatePi(page, 'owner', 'light', browserName, { needGesture: true });
+    await ensurePiStarted(page);
+    await page.waitForFunction(() => window.HPGate.phase() === 'speaking' || (window.HPVoice && HPVoice.speaking()), null, { timeout: 10000 });
+    await page.locator('#gate-mute').click();
+    await page.waitForTimeout(120);
+    const muted = await page.evaluate(() => {
+      const a = window.HPVoice.audio && HPVoice.audio();
+      return {
+        muted: window.HPVoice.muted(),
+        speaking: window.HPVoice.speaking(),
+        paused: !a || a.paused || a.ended || !a.getAttribute('src')
+      };
+    });
+    expect(muted.muted).toBeTruthy();
+    expect(muted.speaking).toBeFalsy();
+    expect(muted.paused).toBeTruthy();
+  });
+
+  test('context persists across reload', async ({ page, browserName }) => {
+    await bootGatePi(page, 'thi', 'light', browserName, { needGesture: true, keepChat: true });
+    await ensurePiStarted(page);
+    await expect(page.locator('#gate-cap')).toContainText(/nói tiếp chuyện lúc nãy/i);
+    const stored = await page.evaluate(() => localStorage.getItem('hp-pi-chat-uid-thi') || '');
+    expect(stored).toMatch(/PCCC/);
+    await page.evaluate(() => window.HPGate.hear('Nhắc lại chuyện lúc nãy giúp PI'));
+    await page.waitForFunction(() => (window.__HP_AI_CALLS || []).length > 0, null, { timeout: 10000 });
+    const ai = await page.evaluate(() => window.__HP_AI_CALLS || []);
+    expect(JSON.stringify(ai)).toMatch(/PCCC/);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => {
+      try { return /PCCC/.test(localStorage.getItem('hp-pi-chat-uid-thi') || ''); } catch (e) { return false; }
+    }, null, { timeout: 8000 });
+    const again = await page.evaluate(() => localStorage.getItem('hp-pi-chat-uid-thi') || '');
+    expect(again).toMatch(/PCCC/);
+  });
+
+  test('PI gate screenshots idle listening speaking controls', async ({ page, browserName }) => {
+    fs.mkdirSync(ART, { recursive: true });
+    if (browserName === 'webkit') {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await bootGatePi(page, 'owner', 'light', browserName, { needGesture: true });
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: path.join(ART, 'gate-pi-idle-iphone.png') });
+      await ensurePiStarted(page);
+      await page.waitForFunction(() => window.HPGate.phase() === 'listening', null, { timeout: 15000 });
+      await page.screenshot({ path: path.join(ART, 'gate-pi-listening-iphone.png') });
+      await page.screenshot({ path: path.join(ART, 'gate-pi-controls-iphone.png') });
+    } else {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await bootGatePi(page, 'owner', 'light', browserName, { needGesture: true });
+      await ensurePiStarted(page);
+      await page.waitForFunction(() => window.HPGate.phase() === 'speaking' || /Alooo/.test((document.getElementById('gate-cap') || {}).textContent || ''), null, { timeout: 10000 });
+      await page.screenshot({ path: path.join(ART, 'gate-pi-speaking-desktop.png') });
+    }
+  });
+});
+
