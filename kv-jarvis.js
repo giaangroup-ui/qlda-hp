@@ -72,6 +72,8 @@
     wakeRec: null,
     wakeGen: 0,
     wakeHeard: false,
+    live: false,
+    liveWait: null,
     rippleAt: 0,
     vis: {
       energy: 0.16,
@@ -675,7 +677,7 @@
     var ov = $('kv-jarvis-overlay');
     if (ov) ov.setAttribute('data-phase', phase);
     var nm = agentInfo().name || 'Kiến Vàng';
-    if (phase === 'listening') setStatus('🎙️ Đang nghe… (ngừng 1 giây để gửi)');
+    if (phase === 'listening') setStatus(liveOn() ? '🎙️ PI đang nghe…' : '🎙️ Đang nghe… (ngừng 1 giây để gửi)');
     else if (phase === 'thinking') setStatus('✨ ' + nm + ' đang suy nghĩ…');
     else if (phase === 'speaking') setStatus('🔊 ' + nm + ' đang trả lời… (chạm quả cầu để ngắt lời)');
     else if (phase === 'paused') setStatus('🎙️ Chạm quả cầu để nói tiếp');
@@ -719,6 +721,12 @@
   }
   function pickVoice(id) {
     try { if (hp() && hp().setPersona) hp().setPersona(id); } catch (e) {}
+    try {
+      if (liveOn() && window.HPLive && HPLive.handleHeard) {
+        var map = { nu: 'giọng mặc định', nam: 'giọng nam', trecon: 'giọng em bé', kechuyen: 'giọng mặc định', longtieng: 'giọng nam', onggia: 'giọng nam số 3' };
+        if (map[id]) HPLive.handleHeard(map[id]);
+      }
+    } catch (eL) {}
     syncVoices();
     try {
       var nodes = document.querySelectorAll('[data-mcg]');
@@ -1439,7 +1447,116 @@
     });
   }
 
+  function liveOn() {
+    try { return !!(S.live && window.HPLive && HPLive.active && HPLive.active()); } catch (e) { return false; }
+  }
+
+  function appLiveHooks() {
+    return {
+      mode: 'app',
+      addr: function () {
+        try { if (host() && host().addressing) return host().addressing(); } catch (e) {}
+        return { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
+      },
+      history: function () {
+        try {
+          var log = host() && host().chatLog && host().chatLog();
+          return (log || []).slice(-20).map(function (m) {
+            return { role: m.who === 'me' ? 'user' : 'assistant', content: m.t };
+          });
+        } catch (e) { return []; }
+      },
+      greetLine: function () {
+        var A = { Xung: 'Bạn' };
+        try { if (host() && host().addressing) A = host().addressing() || A; } catch (e) {}
+        return 'Alo, PI đây! ' + (A.Xung || 'Bạn') + ' nói đi, PI đang nghe nè.';
+      },
+      muted: function () { try { return !!(hp() && hp().muted && hp().muted()); } catch (e) { return false; } },
+      micOff: function () { return false; },
+      needGesture: function () { return false; },
+      unlock: unlockAudio,
+      who: function () {
+        var A = {};
+        try { A = (host() && host().addressing && host().addressing()) || {}; } catch (e) {}
+        var role = '';
+        try { role = (window.__HP && window.__HP.S && window.__HP.S.owner) ? 'quản trị / kiến trúc sư' : 'thành viên'; } catch (e2) {}
+        return { name: A.goi || A.xung || '', role: role };
+      },
+      appCtx: function () {
+        try {
+          if (window.__HP && typeof window.__HP.kvAdvisorCtx === 'function') {
+            return String(window.__HP.kvAdvisorCtx('dieu-hanh') || '').slice(0, 1800);
+          }
+        } catch (e) {}
+        return '';
+      },
+      appTools: function () {
+        try {
+          if (window.__HP && typeof window.__HP.kvChatTools === 'function') return window.__HP.kvChatTools('') || [];
+        } catch (e) {}
+        return [];
+      },
+      onPhase: function (p) { if (S.active) setPhase(p || 'listening'); },
+      onCaption: function (text) { if (text) setCaption(text); },
+      onGreeting: function (line) { if (line) setCaption(line); },
+      pushTurn: function () {},
+      onHeard: function (text) { if (text) setCaption(text); },
+      onVoice: function () { try { syncVoices(); } catch (e) {} },
+      onNeedTap: function () {
+        S.needTap = true;
+        setTap(true);
+        setCaption('Chạm để nói tiếp');
+      },
+      onResume: function () { S.needTap = false; setTap(false); }
+    };
+  }
+
+  async function tryLiveApp() {
+    if (!window.HPLive || typeof HPLive.start !== 'function') return false;
+    try { if (window.__HP_TEST_FORCE_LEGACY) return false; } catch (e) {}
+    var ok = false;
+    try {
+      ok = await Promise.race([
+        HPLive.start(appLiveHooks()),
+        new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 4500); })
+      ]);
+    } catch (e2) { ok = false; }
+    if (!ok) {
+      try { if (HPLive.active && HPLive.active()) HPLive.stop(); } catch (eS) {}
+    }
+    if (ok) {
+      S.live = true;
+      stopRec();
+      stopAnalyser();
+      setPhase(HPLive.phase() || 'listening');
+      return true;
+    }
+    S.live = false;
+    try { console.warn('PI in-app Live fallback', HPLive.fallbackReason && HPLive.fallbackReason()); } catch (e3) {}
+    return false;
+  }
+
+  function stopLiveApp() {
+    S.live = false;
+    try { if (window.HPLive && HPLive.active && HPLive.active() && HPLive.mode && HPLive.mode() === 'app') HPLive.stop(); } catch (e) {}
+  }
+
   function commitUtterance(force) {
+    if (liveOn()) {
+      var liveText = transcript();
+      if (liveText) HPLive.handleHeard(liveText);
+      return;
+    }
+    if (S.active && S.liveWait && !S.live && S.phase !== 'listening') {
+      Promise.resolve(S.liveWait).then(function () {
+        if (!S.active || S.closing) return;
+        if (liveOn()) {
+          var queued = transcript();
+          if (queued) HPLive.handleHeard(queued);
+        } else commitUtterance(true);
+      });
+      return;
+    }
     if (!S.active || S.closing || S.phase !== 'listening') return;
     var text = transcript();
     if (!text) return;
@@ -1487,9 +1604,12 @@
     }
     var talking = false;
     try { talking = !!(hp() && hp().speaking && hp().speaking()); } catch (e) {}
+    try { if (liveOn() && HPLive.playing && HPLive.playing()) talking = true; } catch (eL) {}
     if ((S.phase === 'speaking' || talking) && S.phase !== 'listening') {
       try { hp() && hp().stop && hp().stop(); } catch (e) {}
-      resumeListen(true);
+      try { if (liveOn()) HPLive.interrupt(); } catch (e2) {}
+      if (!liveOn()) resumeListen(true);
+      else setPhase('listening');
       return;
     }
     if (S.phase === 'listening') {
@@ -1516,6 +1636,11 @@
     if (inp) inp.value = '';
     if (!S.active) openSession();
     if (!S.active || S.closing) return;
+    if (liveOn()) {
+      setCaption(text);
+      HPLive.handleHeard(text);
+      return;
+    }
     clearSilence();
     stopRec();
     stopAnalyser();
@@ -1551,10 +1676,12 @@
     try {
       if (off) {
         voice && voice.setMuted && voice.setMuted(false);
+        try { if (liveOn()) HPLive.setMuted(false); } catch (eL2) {}
         try { localStorage.setItem('kvvoice', '1'); } catch (e) {}
       } else {
         voice && voice.setMuted && voice.setMuted(true);
         voice && voice.stop && voice.stop();
+        try { if (liveOn()) HPLive.setMuted(true); } catch (eL) {}
         try { window.HPX && HPX.stopTaskChime && HPX.stopTaskChime(); } catch (e) {}
         try { localStorage.setItem('kvvoice', '0'); } catch (e) {}
       }
@@ -1586,6 +1713,10 @@
       stopAnalyser();
       return;
     }
+    if (liveOn()) {
+      try { HPLive.flushPlayback && HPLive.flushPlayback(); } catch (e) {}
+      return;
+    }
     haltAll();
     setTap(true);
     if (S.phase === 'listening' || S.phase === 'speaking' || S.phase === 'thinking') setPhase('paused');
@@ -1606,6 +1737,8 @@
     S.closing = false;
     S.phase = 'idle';
     clearTimeout(S.speakUiTimer);
+    stopLiveApp();
+    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
     haltAll();
     setSettingsOpen(false);
     hideOverlay();
@@ -1955,14 +2088,33 @@
     muteUi();
     fillVoices();
     syncAgentBadge();
-    setCaption(Xung() + ' nói đi, em đang nghe.');
+    setCaption('PI đang kết nối…');
     renderChat();
     setTap(false);
-    setPhase('listening');
+    setPhase('thinking');
     startDraw();
     requestAnimationFrame(function () { resizeCanvas(); paintAll(); });
     setTimeout(function () { resizeCanvas(); paintAll(); }, 60);
-    startListenNow();
+    try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eW) {}
+    var forceLegacy = false;
+    try { forceLegacy = !!window.__HP_TEST_FORCE_LEGACY; } catch (eF) {}
+    if (forceLegacy || !window.HPLive) {
+      setCaption(Xung() + ' nói đi, em đang nghe.');
+      setPhase('listening');
+      startListenNow();
+    } else {
+      S.liveWait = tryLiveApp().then(function (ok) {
+        if (!S.active || S.closing) return;
+        if (!ok) {
+          setCaption(Xung() + ' nói đi, em đang nghe.');
+          startListenNow();
+        } else {
+          setCaption('PI đang nghe…');
+          setStatus('PI đang nghe');
+          setPhase('listening');
+        }
+      });
+    }
     syncHomeUi();
   }
 
@@ -2005,6 +2157,10 @@
 
   function simulateResult(text, isFinal) {
     if (!S.active) openSession();
+    if (liveOn() && isFinal !== false) {
+      HPLive.handleHeard(String(text || '').trim());
+      return;
+    }
     S.phase = 'listening';
     var t = String(text || '').trim();
     if (!t) return;
@@ -2038,6 +2194,11 @@
         pauseForBackground();
       } else {
         refreshHomeUi();
+        if (liveOn()) {
+          try { HPLive.resumeFromBackground(); } catch (eR) {}
+        } else if (S.active && S.phase === 'paused') {
+          resumeListen(true);
+        }
         if (S.wakeOn && !S.active) startWake();
       }
     });
@@ -2084,6 +2245,7 @@
     syncChat: renderChat,
     holdsMic: holdsMic,
     pauseForBackground: pauseForBackground,
+    live: liveOn,
     exclusiveMic: exclusiveMic,
     usedGetUserMedia: function () { return !!S.usedGum; },
     wakeEnabled: function () { return !!S.wakeOn; },

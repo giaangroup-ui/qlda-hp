@@ -1280,6 +1280,12 @@
   }
 
   function haltForBackground() {
+    var liveOn = false;
+    try { liveOn = !!(window.HPLive && HPLive.active && HPLive.active()); } catch (eL) {}
+    if (liveOn) {
+      try { HPLive.flushPlayback && HPLive.flushPlayback(); } catch (eF) {}
+      return;
+    }
     try { stop(); } catch (e) {}
     clearAudioEl();
     clearMediaSession();
@@ -1298,7 +1304,10 @@
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) haltForBackground();
-    else clearMediaSession();
+    else {
+      clearMediaSession();
+      try { if (window.HPLive && HPLive.active && HPLive.active()) HPLive.resumeFromBackground(); } catch (eR) {}
+    }
   });
   window.addEventListener('pagehide', haltForBackground);
   clearMediaSession();

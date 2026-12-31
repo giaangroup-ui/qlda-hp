@@ -25,6 +25,8 @@
     maleDeep: { voice: 'Charon', label: 'nam trầm', say: 'PI nói giọng nam trầm rồi nha.', hint: 'Speak as a deep warm adult male: low, calm, warm.' }
   };
 
+  var MC_MAP = { cute: 'kechuyen', child: 'trecon', mature: 'nu', expert: 'nu', mc: 'nu', male: 'nam', maleDeep: 'nam' };
+
   var FEAT = { affective: true, proactive: true, search: true };
 
   var L = {
@@ -56,6 +58,8 @@
     inText: '',
     greetSent: false,
     switching: false,
+    mode: 'gate',
+    wakeHold: 0,
     wake: null,
     noSleep: null,
     visBound: false,
@@ -349,7 +353,21 @@
     return 'data:video/mp4;base64,AAAAHGZ0eXBpc29tAAAAAWlzb21pc28yYXZjMW1wNDEAAAAAOG1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAA+//AAADC2lvaGQAAAAQc21oZAAAAAAQZGF0YQAAAAA=';
   }
 
+  function isIOSDevice() {
+    return /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+  }
+  function iosStandalone() {
+    var standalone = false;
+    try { standalone = navigator.standalone === true; } catch (e) {}
+    try { if (!standalone && window.matchMedia) standalone = window.matchMedia('(display-mode: standalone)').matches; } catch (e2) {}
+    try { if (window.__HP_TEST_STANDALONE) standalone = true; } catch (e3) {}
+    try { if (window.__HP_TEST_FORCE_NOSLEEP) return true; } catch (e4) {}
+    return isIOSDevice() && standalone;
+  }
+
   async function requestWake() {
+    if (iosStandalone()) startNoSleep();
     try {
       if (navigator.wakeLock && navigator.wakeLock.request) {
         L.wake = await navigator.wakeLock.request('screen');
@@ -359,11 +377,21 @@
           L.wake.addEventListener('release', function () { window.__HP_WAKELOCK = false; });
         } catch (e) {}
         emit({ state: 'wakelock', on: true });
-        return true;
+        if (!iosStandalone()) return true;
       }
     } catch (e2) {}
     startNoSleep();
-    return !!L.noSleep;
+    return !!(L.wake || L.noSleep);
+  }
+
+  function holdAwake() {
+    L.wakeHold = (L.wakeHold || 0) + 1;
+    return requestWake();
+  }
+  function releaseAwake() {
+    L.wakeHold = Math.max(0, (L.wakeHold || 0) - 1);
+    if (L.wakeHold > 0 || L.active) return;
+    releaseWake();
   }
 
   function startNoSleep() {
@@ -393,6 +421,7 @@
   function releaseWake() {
     try { if (L.wake && L.wake.release) L.wake.release(); } catch (e) {}
     L.wake = null;
+    L.wakeHold = 0;
     window.__HP_WAKELOCK = false;
     window.__HP_AWAKE = false;
     try {
@@ -512,6 +541,7 @@
       who.name ? ('Người đang nói: ' + who.name + (who.role ? ', vai trò ' + who.role : '') + '.') : '',
       'Bây giờ là ' + nowHCM() + ' (Asia/Ho_Chi_Minh).',
       app ? ('Bối cảnh app hôm nay: ' + app) : '',
+      L.mode === 'app' ? 'Bạn đang ở trong app. Dùng công cụ app khi cần giao việc, tra luật, thêm hoặc cập nhật việc. Không bịa số liệu.' : '',
       'Khi người kia mệt, căng, buồn hay vui: nhận ra cảm xúc trước, đồng cảm một câu, rồi mới vào nội dung.',
       'Lắng nghe chủ động: nhắc lại ngắn ý họ vừa nói, rồi hỏi đúng một câu follow-up hay.',
       'Nói tiếng Việt tự nhiên như người thật. Có thể dùng à, ừ, nè, hihi nhưng đừng lạm dụng.',
@@ -534,17 +564,53 @@
     return bits.filter(Boolean).join(' ');
   }
 
+  function liveSchema(s) {
+    if (!s || typeof s !== 'object') return { type: 'STRING' };
+    var t = String(s.type || 'string').toUpperCase();
+    if (t === 'OBJECT' || s.properties) t = 'OBJECT';
+    var out = { type: t };
+    if (s.description) out.description = String(s.description).slice(0, 240);
+    if (s.properties) {
+      out.properties = {};
+      for (var k in s.properties) out.properties[k] = liveSchema(s.properties[k]);
+    }
+    if (s.items) out.items = liveSchema(s.items);
+    if (s.required) out.required = s.required;
+    if (s.enum) out.enum = s.enum;
+    return out;
+  }
+
+  function appToolDecls() {
+    var list = [];
+    try { list = hook('appTools') || []; } catch (e) { list = []; }
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i] || {};
+      if (!t.name) continue;
+      out.push({
+        name: t.name,
+        description: String(t.description || t.name).slice(0, 400),
+        parameters: liveSchema(t.inputSchema || t.parameters || { type: 'object', properties: {} })
+      });
+    }
+    return out;
+  }
+
   function toolsDecl() {
     var tools = [];
     if (FEAT.search) tools.push({ googleSearch: {} });
-    tools.push({
-      functionDeclarations: [
-        { name: 'vao_app', description: 'Mở cửa vào app QLDA Hợp Phát khi người dùng đồng ý, nói OK hoặc vào app.', parameters: { type: 'OBJECT', properties: {} } },
-        { name: 'doi_giong', description: 'Đổi giọng nói của PI. kieu: cute, child, mature, expert, mc, male, maleDeep, nam số 3, nam ấm, giọng anh.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|maleDeep|default|soft|slow' } }, required: ['kieu'] } },
-        { name: 'tra_cuu_luat', description: 'Tra cứu luật hoặc quy định xây dựng khi người dùng hỏi.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } },
-        { name: 'hoi_app', description: 'Hỏi dữ liệu việc, dự án trên app QLDA Hợp Phát.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } }
-      ]
-    });
+    var decls = [
+      { name: 'doi_giong', description: 'Đổi giọng nói của PI. kieu: cute, child, mature, expert, mc, male, maleDeep, em bé, nam, nam số 3, mặc định, con gái.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|maleDeep|default|soft|slow' } }, required: ['kieu'] } }
+    ];
+    if (L.mode !== 'app') {
+      decls.unshift({ name: 'vao_app', description: 'Mở cửa vào app QLDA Hợp Phát khi người dùng đồng ý, nói OK hoặc vào app.', parameters: { type: 'OBJECT', properties: {} } });
+      decls.push({ name: 'tra_cuu_luat', description: 'Tra cứu luật hoặc quy định xây dựng khi người dùng hỏi.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' }, tuKhoa: { type: 'STRING' } } } });
+      decls.push({ name: 'hoi_app', description: 'Hỏi dữ liệu việc, dự án trên app QLDA Hợp Phát.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } });
+    } else {
+      var extra = appToolDecls();
+      for (var i = 0; i < extra.length; i++) decls.push(extra[i]);
+    }
+    tools.push({ functionDeclarations: decls });
     return tools;
   }
 
@@ -579,6 +645,7 @@
     if (line) return line;
     var A = hook('addr') || {};
     var X = A.Xung || 'Bạn';
+    if (L.mode === 'app') return 'Alo, PI đây! ' + X + ' nói đi, PI đang nghe nè.';
     return 'Alooo! PI đây! ' + X + ' vừa mở cửa là PI có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
   }
 
@@ -611,21 +678,22 @@
   function parseVoiceCmd(text) {
     var t = nrm(text);
     if (!t) return null;
-    if (/\b(giong mac dinh|giong cu|giong nhu cu|tro ve giong)\b/.test(t) || t === 'pi giong mac dinh' || t === 'giong cu' || t === 'giong mac dinh') {
+    if (/(giong mac dinh|giong cu|giong nhu cu|tro ve giong|giong con gai|giong nu)/.test(t)) {
       return { style: 'cute' };
     }
-    if (/\b(giong nam tram|nam tram|nam truong thanh|giong nam truong thanh|giong nam so 3|nam so 3|nam am|giong nam am|giong anh)\b/.test(t)) return { style: 'maleDeep' };
-    if (/\b(doi giong co be|giong co be|giong em be|giong tre con|em be)\b/.test(t)) return { style: 'child' };
-    if (/\b(giong truong thanh|noi giong truong thanh)\b/.test(t)) return { style: 'mature' };
-    if (/\b(giong chuyen gia|noi giong chuyen gia)\b/.test(t)) return { style: 'expert' };
-    if (/\b(giong mc|noi giong mc)\b/.test(t)) return { style: 'mc' };
-    if (/\b(giong nam|noi giong nam|pi noi giong nam|giong con trai)\b/.test(t)) return { style: 'male' };
-    if (/\b(noi nho nhe hon|nho nhe hon|noi nho hon)\b/.test(t)) return { soft: true };
-    if (/\b(noi cham lai|cham lai|noi cham hon)\b/.test(t)) return { slow: true };
+    if (/(giong nam so 3|nam so 3|giong nam tram|nam tram|nam truong thanh|nam am|giong nam am|giong anh)/.test(t)) return { style: 'maleDeep' };
+    if (/(doi giong co be|giong co be|giong em be|giong tre con|em be|co be)/.test(t)) return { style: 'child' };
+    if (/(giong truong thanh|noi giong truong thanh)/.test(t)) return { style: 'mature' };
+    if (/(giong chuyen gia|noi giong chuyen gia)/.test(t)) return { style: 'expert' };
+    if (/(giong mc|noi giong mc)/.test(t)) return { style: 'mc' };
+    if (/(doi giong nam|giong nam|noi giong nam|pi noi giong nam|giong con trai)/.test(t)) return { style: 'male' };
+    if (/(noi nho nhe hon|nho nhe hon|noi nho hon)/.test(t)) return { soft: true };
+    if (/(noi cham lai|cham lai|noi cham hon)/.test(t)) return { slow: true };
     return null;
   }
 
   function isEnter(text) {
+    if (L.mode === 'app') return false;
     var t = nrm(text);
     if (!t) return false;
     var words = t.split(' ');
@@ -659,16 +727,35 @@
       }
       await switchVoice(cmd, true);
       result = { ok: true, voice: L.voice, style: L.style };
-    } else if (name === 'tra_cuu_luat' || name === 'hoi_app') {
-      var q = String(args.cau_hoi || args.query || '').trim();
-      var ans = '';
+    } else if (name === 'tra_cuu_luat' || name === 'hoi_app' || L.mode === 'app') {
+      var ran = false;
       try {
-        if (window.__HP && typeof window.__HP.kvAskAi === 'function') {
-          var r = await window.__HP.kvAskAi([{ role: 'user', content: q || name }], { cache: false, max_tokens: 280 });
-          ans = r && (r.text || (r.content && r.content[0] && r.content[0].text) || '');
+        var tools = hook('appTools') || [];
+        for (var ti = 0; ti < tools.length; ti++) {
+          if (tools[ti] && tools[ti].name === name && typeof tools[ti].execute === 'function') {
+            result = await tools[ti].execute(args || {});
+            ran = true;
+            break;
+          }
         }
-      } catch (e) {}
-      result = { ok: true, text: ans || 'Chưa lấy được dữ liệu, PI trả lời theo hiểu biết chung.' };
+      } catch (eT) {
+        result = { ok: false, error: String(eT && eT.message ? eT.message : eT) };
+        ran = true;
+      }
+      if (!ran) {
+        var q = String(args.cau_hoi || args.tuKhoa || args.query || '').trim();
+        var ans = '';
+        try {
+          if (name === 'tra_cuu_luat' && window.__HP && typeof window.__HP.lawLookup === 'function') {
+            result = await window.__HP.lawLookup(q, args.linhVuc, !!args.timOnline);
+            ran = true;
+          } else if (window.__HP && typeof window.__HP.kvAskAi === 'function') {
+            var r = await window.__HP.kvAskAi([{ role: 'user', content: q || name }], { cache: false, max_tokens: 280 });
+            ans = r && (r.text || (r.content && r.content[0] && r.content[0].text) || '');
+            result = { ok: true, text: ans || 'Chưa lấy được dữ liệu, PI trả lời theo hiểu biết chung.' };
+          }
+        } catch (e) {}
+      }
     }
     sendJson({
       toolResponse: {
@@ -889,6 +976,17 @@
     if (cmd.slow) L.slow = true;
     savePrefs();
     applyGain();
+    try { console.info('PI voice switch', { style: L.style, voice: L.voice, soft: L.soft, slow: L.slow, mode: L.mode }); } catch (eLog) {}
+    window.__HP_LIVE_VOICE_SWITCH = { t: Date.now(), style: L.style, voice: L.voice, mode: L.mode };
+    try {
+      if (window.HPVoice) {
+        var mc = MC_MAP[L.style] || 'nu';
+        if (HPVoice.setPersona) HPVoice.setPersona(mc);
+        if (cmd.style && HPVoice.setPiStyle) HPVoice.setPiStyle(cmd.style === 'male' || cmd.style === 'maleDeep' ? 'expert' : (cmd.style === 'cute' ? 'cute' : cmd.style), { male: cmd.style === 'male' || cmd.style === 'maleDeep' });
+        if (cmd.soft && HPVoice.setPiSoft) HPVoice.setPiSoft(true);
+        if (cmd.slow && HPVoice.setPiSlow) HPVoice.setPiSlow(true);
+      }
+    } catch (eMc) {}
     emit({ state: 'voice', voice: L.voice, style: L.style, soft: L.soft, slow: L.slow });
     hook('onVoice', { voice: L.voice, style: L.style, soft: L.soft, slow: L.slow });
     if (!cmd.style && (cmd.soft || cmd.slow) && L.ready) {
@@ -927,6 +1025,7 @@
 
   async function start(hooks) {
     L.hooks = hooks || {};
+    L.mode = (hooks && hooks.mode) || 'gate';
     L.fallbackReason = '';
     L.lastError = '';
     loadPrefs();
@@ -953,11 +1052,11 @@
       try { console.warn('PI Live fallback', L.fallbackReason); } catch (e2) {}
       closeWs();
       stopMic();
-      releaseWake();
+      releaseAwake();
       return false;
     }
     applyGain();
-    await requestWake();
+    await holdAwake();
     if (!L.micOff) startMic();
     setPhase('listening');
     emit({ state: 'start', voice: L.voice });
@@ -972,7 +1071,7 @@
     flushPlayback();
     closeWs();
     stopMic();
-    releaseWake();
+    releaseAwake();
     setPhase('idle');
     emit({ state: 'stop' });
   }
@@ -1019,6 +1118,9 @@
     saveMemory: saveMem,
     features: function () { return { affective: FEAT.affective, proactive: FEAT.proactive, search: FEAT.search, thinking: false }; },
     resumeFromBackground: resumeFromBackground,
+    holdAwake: holdAwake,
+    releaseAwake: releaseAwake,
+    mode: function () { return L.mode; },
     fallbackReason: function () { return L.fallbackReason; },
     lastError: function () { return L.lastError; },
     playing: function () { return L.playing > 0; },

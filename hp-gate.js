@@ -299,13 +299,13 @@
         }
       }
     } catch (eL) {}
-    if (/\b(giong mac dinh|giong cu)\b/.test(t)) {
+    if (/(giong mac dinh|giong cu|giong con gai)/.test(t)) {
       return { style: 'cute', say: 'PI về giọng mặc định rồi nè!' };
     }
     if (/\b(giong nam tram|nam tram|nam truong thanh|giong nam so 3|nam so 3|nam am|giong anh)\b/.test(t)) {
       return { style: 'maleDeep', male: true, say: 'PI nói giọng nam trầm rồi nha.' };
     }
-    if (/\b(pi\s+)?(doi giong co be|giong co be|giong em be|giong tre con)\b/.test(t) || t === 'pi doi giong co be') {
+    if (/(doi giong co be|giong co be|giong em be|giong tre con|em be)/.test(t) || t === 'pi doi giong co be') {
       return { style: 'child', say: 'Hihi, PI đổi giọng cô bé rồi nè!' };
     }
     if (/\b(pi\s+)?(noi giong truong thanh|giong truong thanh)\b/.test(t)) {
@@ -649,6 +649,7 @@
     stopListen();
     stopBargeWatch();
     stopLive();
+    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
     stopPaint();
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
     clearPiVoice();
@@ -845,6 +846,7 @@
   async function startConversation(fromGesture) {
     if (!visible() || G.entered) return;
     if (fromGesture) unlock();
+    try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eW) {}
     G.needGesture = false;
     if (muted()) {
       if (!G.greeted) {
@@ -966,6 +968,7 @@
     stopListen();
     stopBargeWatch();
     stopLive();
+    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
     clearPiVoice();
     setPhase('idle');
