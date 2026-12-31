@@ -91,6 +91,7 @@ test.describe('photo-real peach petals', () => {
     await page.setViewportSize(iphone ? { width: 390, height: 844 } : { width: 1280, height: 800 });
     await boot(page, 'owner', { keepGate: true, theme: 'light' });
     await expect(page.locator('#gate')).toBeVisible();
+    await page.waitForFunction(() => window.HPTet && HPTet.petalsRunning && HPTet.petalsRunning(), null, { timeout: 8000 });
     await expect(page.locator('#tet-petals-front')).toHaveCSS('pointer-events', 'none');
     await expect(page.locator('#tet-rays')).toHaveCount(1);
     const running = await page.evaluate(() => HPTet.petalsRunning());
@@ -116,6 +117,7 @@ test.describe('photo-real peach petals', () => {
       document.documentElement.setAttribute('data-theme', 'light');
       HPTet.apply();
     });
+    await page.waitForFunction(() => window.HPTet && HPTet.petalsRunning && HPTet.petalsRunning(), null, { timeout: 8000 });
     await expect(page.locator('html')).toHaveClass(/tet2027/);
     const n = await page.evaluate(() => HPTet.livePetalCount());
     expect(n).toBeGreaterThan(250);
@@ -171,6 +173,14 @@ test.describe('photo-real peach petals', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await boot(page, 'owner', { keepGate: true, reducedMotion: true });
     await page.evaluate(() => HPTet.apply());
+    await page.waitForFunction(() => {
+      const cv = document.getElementById('tet-petals-front');
+      if (!cv) return false;
+      const ctx = cv.getContext('2d');
+      const d = ctx.getImageData(0, 0, Math.min(80, cv.width), Math.min(80, cv.height)).data;
+      for (let i = 3; i < d.length; i += 16) if (d[i] > 0) return true;
+      return false;
+    }, null, { timeout: 8000 });
     const running = await page.evaluate(() => HPTet.petalsRunning());
     expect(running).toBeFalsy();
     const ink = await page.evaluate(() => {

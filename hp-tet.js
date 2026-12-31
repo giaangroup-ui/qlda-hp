@@ -20,6 +20,8 @@
     motes: [],
     bokeh: [],
     sprites: null,
+    spritesReady: false,
+    preloadPromise: null,
     wind: 0.18,
     windTarget: 0.22,
     last: 0,
@@ -301,102 +303,71 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  var PETAL_VARIANTS = [
-    { w: 46, h: 78, tip: 1, base: -1, twist: -0.08, baseCol: 'rgba(255,206,220,0.94)', mid: 'rgba(255,143,191,0.96)', sat: 'rgba(240,96,154,0.98)', lite: 'rgba(255,168,198,0.92)', edge: 'rgba(255,196,214,0.58)', cup: 'rgba(168,28,82,0.32)', cupX: -4, cupY: 6, foldL: 0.24, foldR: 0.18, hx: -8, hy: -10, specR: 18, specA: 0.58, specRot: -0.5 },
-    { w: 52, h: 72, tip: -2, base: 2, twist: 0.12, baseCol: 'rgba(255,214,226,0.92)', mid: 'rgba(255,150,196,0.95)', sat: 'rgba(236,88,148,0.97)', lite: 'rgba(255,176,204,0.90)', edge: 'rgba(255,206,220,0.52)', cup: 'rgba(176,32,88,0.30)', cupX: 3, cupY: 8, foldL: 0.20, foldR: 0.22, hx: 6, hy: -6, specR: 16, specA: 0.52, specRot: 0.4 },
-    { w: 40, h: 84, tip: 0, base: 0, twist: -0.18, baseCol: 'rgba(255,200,216,0.93)', mid: 'rgba(255,132,184,0.96)', sat: 'rgba(232,78,142,0.98)', lite: 'rgba(255,160,192,0.92)', edge: 'rgba(255,190,210,0.55)', cup: 'rgba(150,22,76,0.36)', cupX: -2, cupY: 10, foldL: 0.28, foldR: 0.16, hx: -4, hy: -16, specR: 15, specA: 0.62, specRot: -0.2 },
-    { w: 50, h: 70, tip: 3, base: -2, twist: 0.05, baseCol: 'rgba(255,220,230,0.90)', mid: 'rgba(255,158,200,0.94)', sat: 'rgba(244,108,160,0.96)', lite: 'rgba(255,186,210,0.88)', edge: 'rgba(255,214,226,0.50)', cup: 'rgba(186,40,96,0.26)', cupX: 5, cupY: 4, foldL: 0.18, foldR: 0.20, hx: 10, hy: -4, specR: 17, specA: 0.54, specRot: 0.6 },
-    { w: 44, h: 80, tip: -1, base: 1, twist: 0.2, baseCol: 'rgba(255,204,220,0.93)', mid: 'rgba(255,140,188,0.96)', sat: 'rgba(228,72,138,0.98)', lite: 'rgba(255,164,196,0.91)', edge: 'rgba(255,188,208,0.56)', cup: 'rgba(160,24,80,0.34)', cupX: -6, cupY: 7, foldL: 0.26, foldR: 0.18, hx: -10, hy: -8, specR: 14, specA: 0.56, specRot: -0.7 },
-    { w: 54, h: 68, tip: 2, base: 0, twist: -0.04, baseCol: 'rgba(255,218,228,0.91)', mid: 'rgba(255,154,198,0.95)', sat: 'rgba(242,102,156,0.97)', lite: 'rgba(255,180,206,0.89)', edge: 'rgba(255,210,222,0.52)', cup: 'rgba(180,36,92,0.28)', cupX: 2, cupY: 5, foldL: 0.16, foldR: 0.21, hx: 4, hy: -12, specR: 19, specA: 0.50, specRot: 0.2 },
-    { w: 42, h: 76, tip: 0, base: -1, twist: 0.1, baseCol: 'rgba(255,210,224,0.92)', mid: 'rgba(255,146,192,0.96)', sat: 'rgba(234,84,146,0.98)', lite: 'rgba(255,170,200,0.92)', edge: 'rgba(255,198,216,0.55)', cup: 'rgba(170,30,86,0.33)', cupX: -3, cupY: 9, foldL: 0.22, foldR: 0.17, hx: -6, hy: -14, specR: 15, specA: 0.60, specRot: -0.35 },
-    { w: 48, h: 74, tip: -3, base: 2, twist: -0.14, baseCol: 'rgba(255,216,228,0.90)', mid: 'rgba(255,160,202,0.94)', sat: 'rgba(246,114,164,0.96)', lite: 'rgba(255,188,212,0.88)', edge: 'rgba(255,216,228,0.50)', cup: 'rgba(188,44,98,0.25)', cupX: 4, cupY: 3, foldL: 0.18, foldR: 0.23, hx: 8, hy: -2, specR: 18, specA: 0.48, specRot: 0.55 },
-    { w: 38, h: 82, tip: 1, base: 0, twist: 0.16, baseCol: 'rgba(255,198,214,0.93)', mid: 'rgba(255,128,180,0.97)', sat: 'rgba(224,68,134,0.98)', lite: 'rgba(255,156,190,0.92)', edge: 'rgba(255,184,206,0.58)', cup: 'rgba(146,18,72,0.37)', cupX: -1, cupY: 11, foldL: 0.29, foldR: 0.15, hx: -3, hy: -18, specR: 13, specA: 0.64, specRot: -0.15 },
-    { w: 51, h: 71, tip: 0, base: -2, twist: -0.06, baseCol: 'rgba(255,222,232,0.89)', mid: 'rgba(255,166,204,0.93)', sat: 'rgba(248,120,168,0.95)', lite: 'rgba(255,192,214,0.87)', edge: 'rgba(255,220,230,0.48)', cup: 'rgba(192,48,102,0.24)', cupX: 6, cupY: 6, foldL: 0.17, foldR: 0.20, hx: 11, hy: -8, specR: 16, specA: 0.46, specRot: 0.45 }
+  var PETAL_SRC = [
+    'assets/tet/petal-1.webp',
+    'assets/tet/petal-2.webp',
+    'assets/tet/petal-3.webp',
+    'assets/tet/petal-4.webp',
+    'assets/tet/petal-5.webp',
+    'assets/tet/petal-6.webp',
+    'assets/tet/petal-7.webp',
+    'assets/tet/petal-8.webp'
   ];
+  var BG_SRC = ['assets/tet/bg-portrait.webp', 'assets/tet/bg-landscape.webp'];
 
-  function makePetalSprite(v) {
-    var S = 160;
+  function loadImg(src) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.decoding = 'async';
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = src;
+    });
+  }
+
+  function canvasFromImage(img) {
     var c = document.createElement('canvas');
-    c.width = S;
-    c.height = S;
-    var ctx = c.getContext('2d');
-    ctx.translate(S / 2, S / 2 + 4);
-    ctx.rotate(v.twist || 0);
-    var w = v.w, h = v.h;
-    function path(scale) {
-      scale = scale || 1;
-      var W = w * scale, H = h * scale;
-      ctx.beginPath();
-      ctx.moveTo(v.tip, -H * 0.50);
-      ctx.bezierCurveTo(W * 0.38, -H * 0.52, W * 0.62, -H * 0.28, W * 0.54, -H * 0.02);
-      ctx.bezierCurveTo(W * 0.50, H * 0.22, W * 0.34, H * 0.46, v.base, H * 0.50);
-      ctx.bezierCurveTo(-W * 0.30, H * 0.48, -W * 0.54, H * 0.26, -W * 0.56, 0);
-      ctx.bezierCurveTo(-W * 0.60, -H * 0.26, -W * 0.40, -H * 0.52, v.tip, -H * 0.50);
-      ctx.closePath();
-    }
-    ctx.save();
-    ctx.globalAlpha = 0.30;
-    try { ctx.filter = 'blur(3.2px)'; } catch (e) {}
-    path(1.06);
-    ctx.fillStyle = v.edge;
-    ctx.fill();
-    ctx.restore();
-    try { ctx.filter = 'none'; } catch (e2) {}
-
-    path(1);
-    var g = ctx.createLinearGradient(-w * 0.2, h * 0.5, w * 0.15, -h * 0.5);
-    g.addColorStop(0, v.baseCol);
-    g.addColorStop(0.28, v.mid);
-    g.addColorStop(0.62, v.sat);
-    g.addColorStop(0.88, v.lite);
-    g.addColorStop(1, v.edge);
-    ctx.fillStyle = g;
-    ctx.fill();
-
-    ctx.save();
-    path(1);
-    ctx.clip();
-    var cup = ctx.createRadialGradient(v.cupX, v.cupY, 4, 0, 4, h * 0.55);
-    cup.addColorStop(0, v.cup);
-    cup.addColorStop(0.55, 'rgba(180,40,90,0.12)');
-    cup.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = cup;
-    ctx.fillRect(-S, -S, S * 2, S * 2);
-
-    var fold = ctx.createLinearGradient(-w * 0.55, 0, w * 0.55, 0);
-    fold.addColorStop(0, 'rgba(255,230,240,' + v.foldL + ')');
-    fold.addColorStop(0.35, 'rgba(255,255,255,0)');
-    fold.addColorStop(0.62, 'rgba(140,20,70,' + v.foldR + ')');
-    fold.addColorStop(1, 'rgba(255,210,226,0.20)');
-    ctx.fillStyle = fold;
-    ctx.fillRect(-S, -S, S * 2, S * 2);
-
-    var rim = ctx.createRadialGradient(0, 0, h * 0.18, 0, 0, h * 0.58);
-    rim.addColorStop(0, 'rgba(255,255,255,0)');
-    rim.addColorStop(0.72, 'rgba(255,255,255,0)');
-    rim.addColorStop(1, 'rgba(255,236,244,0.44)');
-    ctx.fillStyle = rim;
-    ctx.fillRect(-S, -S, S * 2, S * 2);
-
-    ctx.globalAlpha = 0.14;
-    ctx.strokeStyle = 'rgba(190,50,100,0.9)';
-    ctx.lineWidth = 1.05;
-    ctx.beginPath();
-    ctx.moveTo(v.base * 0.3, h * 0.42);
-    ctx.quadraticCurveTo(v.tip * 0.4, 0, v.tip, -h * 0.38);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-
-    var spec = ctx.createRadialGradient(v.hx, v.hy, 1, v.hx, v.hy, v.specR);
-    spec.addColorStop(0, 'rgba(255,255,255,' + v.specA + ')');
-    spec.addColorStop(0.35, 'rgba(255,230,240,' + (v.specA * 0.45) + ')');
-    spec.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = spec;
-    ctx.beginPath();
-    ctx.ellipse(v.hx, v.hy, v.specR * 0.55, v.specR, v.specRot, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+    c.width = img.naturalWidth || img.width || 160;
+    c.height = img.naturalHeight || img.height || 160;
+    c.getContext('2d').drawImage(img, 0, 0);
     return c;
+  }
+
+  function makeGlintCanvas() {
+    var glint = document.createElement('canvas');
+    glint.width = 96;
+    glint.height = 96;
+    var gctx = glint.getContext('2d');
+    var gg = gctx.createRadialGradient(48, 48, 1, 48, 48, 44);
+    gg.addColorStop(0, 'rgba(255,255,248,1)');
+    gg.addColorStop(0.22, 'rgba(255,232,170,0.9)');
+    gg.addColorStop(0.58, 'rgba(255,206,130,0.34)');
+    gg.addColorStop(1, 'rgba(255,196,120,0)');
+    gctx.fillStyle = gg;
+    gctx.beginPath();
+    gctx.ellipse(48, 48, 22, 40, -0.4, 0, Math.PI * 2);
+    gctx.fill();
+    return glint;
+  }
+
+  function preloadAssets() {
+    if (state.preloadPromise) return state.preloadPromise;
+    state.preloadPromise = Promise.all(PETAL_SRC.map(loadImg).concat(BG_SRC.map(loadImg))).then(function (imgs) {
+      var sharp = [];
+      var near = [];
+      var far = [];
+      for (var i = 0; i < PETAL_SRC.length; i++) {
+        if (!imgs[i]) continue;
+        var s = canvasFromImage(imgs[i]);
+        sharp.push(s);
+        near.push(blurSprite(s, 1.15));
+        far.push(blurSprite(s, 3.4));
+      }
+      if (!sharp.length) return;
+      state.sprites = { sharp: sharp, near: near, far: far, n: sharp.length, glint: makeGlintCanvas() };
+      state.spritesReady = true;
+    });
+    return state.preloadPromise;
   }
 
   function blurSprite(src, radius) {
@@ -414,34 +385,13 @@
 
   function ensureSprites() {
     if (state.sprites) return state.sprites;
-    var sharp = [];
-    var near = [];
-    var far = [];
-    for (var i = 0; i < PETAL_VARIANTS.length; i++) {
-      var s = makePetalSprite(PETAL_VARIANTS[i]);
-      sharp.push(s);
-      near.push(blurSprite(s, 1.15));
-      far.push(blurSprite(s, 3.4));
-    }
-    var glint = document.createElement('canvas');
-    glint.width = 96;
-    glint.height = 96;
-    var gctx = glint.getContext('2d');
-    var gg = gctx.createRadialGradient(48, 48, 1, 48, 48, 44);
-    gg.addColorStop(0, 'rgba(255,255,248,1)');
-    gg.addColorStop(0.22, 'rgba(255,232,170,0.9)');
-    gg.addColorStop(0.58, 'rgba(255,206,130,0.34)');
-    gg.addColorStop(1, 'rgba(255,196,120,0)');
-    gctx.fillStyle = gg;
-    gctx.beginPath();
-    gctx.ellipse(48, 48, 22, 40, -0.4, 0, Math.PI * 2);
-    gctx.fill();
-    state.sprites = { sharp: sharp, near: near, far: far, n: sharp.length, glint: glint };
-    return state.sprites;
+    preloadAssets();
+    return null;
   }
 
   function spriteFor(p) {
     var pack = ensureSprites();
+    if (!pack || !pack.n) return null;
     var i = p.variant % pack.n;
     if (p.depth === 0) return pack.far[i];
     if (p.depth === 2) return pack.near[i];
@@ -490,8 +440,8 @@
     else r = (cinematic ? 20 : 16) + Math.random() * 14;
     var a;
     if (depth === 0) a = cinematic ? 0.42 + Math.random() * 0.18 : 0.34 + Math.random() * 0.16;
-    else if (depth === 1) a = cinematic ? 0.78 + Math.random() * 0.16 : 0.62 + Math.random() * 0.16;
-    else a = cinematic ? 0.88 + Math.random() * 0.12 : 0.55 + Math.random() * 0.16;
+    else if (depth === 1) a = cinematic ? 0.78 + Math.random() * 0.16 : 0.48 + Math.random() * 0.14;
+    else a = cinematic ? 0.88 + Math.random() * 0.12 : 0.42 + Math.random() * 0.14;
     return {
       x: Math.random() * W,
       y: scatter ? Math.random() * H : -24 - Math.random() * H * 0.28,
@@ -504,7 +454,7 @@
       vf: 0.035 + Math.random() * 0.055,
       flip: Math.random() * Math.PI * 2,
       vflip: 0.045 + Math.random() * 0.07,
-      variant: (Math.random() * PETAL_VARIANTS.length) | 0,
+      variant: (Math.random() * PETAL_SRC.length) | 0,
       depth: depth,
       a: a,
       front: !!front,
@@ -547,34 +497,37 @@
 
   function drawGlint(ctx, p, spr) {
     if (!(p.glint > 0) || p.depth === 0) return;
-    var pack = ensureSprites();
     var u = Math.min(1, (p.glintAge || 0) / p.glintDur);
     var fade = u < 0.22 ? u / 0.22 : u > 0.72 ? (1 - u) / 0.28 : 1;
     if (fade <= 0) return;
-    var sweep = -0.55 + u * 1.15;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = 0.95 * fade;
-    var gx = sweep * spr.width * 0.30;
-    var gy = -spr.height * 0.04;
-    var gw = spr.width * 0.46;
-    var gh = spr.height * 0.58;
-    ctx.drawImage(pack.glint, gx - gw / 2, gy - gh / 2, gw, gh);
+    ctx.globalAlpha = 0.34 * fade;
+    ctx.drawImage(spr, -spr.width / 2, -spr.height / 2, spr.width, spr.height);
     ctx.restore();
   }
 
   function drawPetal(ctx, p) {
     var spr = spriteFor(p);
-    var sx = Math.cos(p.flip);
+    if (!spr) return;
+    var flip = Math.cos(p.flip);
+    var sx = flip;
     if (Math.abs(sx) < 0.14) sx = sx < 0 ? -0.14 : 0.14;
-    var scale = (p.r * 2.15) / 78;
+    var sy = 0.92 + 0.08 * Math.abs(flip);
+    var scale = p.r / (cinematicScene() ? 54 : 72);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    ctx.scale(sx * scale, scale * (0.90 + 0.10 * Math.abs(sx)));
+    ctx.scale(sx * scale, sy * scale);
     ctx.globalAlpha = p.a;
-    var dw = spr.width, dh = spr.height;
-    ctx.drawImage(spr, -dw / 2, -dh / 2, dw, dh);
+    ctx.drawImage(spr, -spr.width / 2, -spr.height / 2, spr.width, spr.height);
+    if (flip < 0) {
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = p.a * 0.42;
+      ctx.fillStyle = 'rgba(72, 16, 38, 0.85)';
+      ctx.fillRect(-spr.width / 2, -spr.height / 2, spr.width, spr.height);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     drawGlint(ctx, p, spr);
     ctx.restore();
   }
@@ -600,7 +553,7 @@
   }
 
   function drawRays(ctx, W, H, ts, cinematic) {
-    var alpha = cinematic ? 0.34 : 0.15;
+    var alpha = cinematic ? 0.16 : 0.13;
     var breathe = 0.86 + 0.14 * Math.sin((ts || 0) * 0.00038);
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
@@ -622,7 +575,7 @@
       ctx.fillStyle = g;
       ctx.fill();
     }
-    var glowA = cinematic ? 0.40 : 0.13;
+    var glowA = cinematic ? 0.18 : 0.12;
     var glow = ctx.createRadialGradient(W * 0.94, H * 0.01, 8, W * 0.90, 0, Math.max(W, H) * 0.74);
     glow.addColorStop(0, 'rgba(255, 210, 140, ' + (glowA * breathe) + ')');
     glow.addColorStop(1, 'rgba(255, 210, 140, 0)');
@@ -894,6 +847,12 @@
   }
 
   function startPetals() {
+    if (!state.spritesReady) {
+      preloadAssets().then(function () {
+        if (state.spritesReady && (state.on || gateOpen())) startPetals();
+      });
+      return;
+    }
     ensureSprites();
     var rays = ensureCanvas('tet-rays', false);
     var back = ensureCanvas('tet-petals', false);
@@ -1046,6 +1005,7 @@
   }
 
   function boot() {
+    preloadAssets();
     apply();
     watchGate();
     watchOrb();
