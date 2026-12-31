@@ -238,7 +238,9 @@
     var A = addr();
     var X = A.Xung || 'Bạn';
     var line = 'Alooo! PI đây! ' + X + ' vừa mở cửa là PI có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
-    if (recentHistory()) line += ' Mình nói tiếp chuyện lúc nãy nha?';
+    var mem = '';
+    try { mem = (window.HPLive && HPLive.memory && HPLive.memory()) || ''; } catch (eM) {}
+    if (recentHistory() || mem) line += ' Mình nói tiếp chuyện lúc nãy nha?';
     return line;
   }
 
@@ -300,7 +302,7 @@
     if (/\b(giong mac dinh|giong cu)\b/.test(t)) {
       return { style: 'cute', say: 'PI về giọng mặc định rồi nè!' };
     }
-    if (/\b(giong nam tram|nam tram|nam truong thanh)\b/.test(t)) {
+    if (/\b(giong nam tram|nam tram|nam truong thanh|giong nam so 3|nam so 3|nam am|giong anh)\b/.test(t)) {
       return { style: 'maleDeep', male: true, say: 'PI nói giọng nam trầm rồi nha.' };
     }
     if (/\b(pi\s+)?(doi giong co be|giong co be|giong em be|giong tre con)\b/.test(t) || t === 'pi doi giong co be') {
@@ -350,6 +352,29 @@
     return {
       addr: addr,
       history: function () { return G.chat.slice(); },
+      who: function () {
+        var A = addr();
+        var name = A.goi || A.xung || '';
+        var role = '';
+        try {
+          if (window.__HP && window.__HP.S && window.__HP.S.owner) role = 'chủ app / kiến trúc sư điều hành QLDA Hợp Phát';
+          else if (window.__HP && window.__HP.myPid && window.__HP.pname) role = 'thành viên đội';
+        } catch (e) {}
+        return { name: name, role: role };
+      },
+      appCtx: function () {
+        try {
+          var H = window.__HP;
+          if (!H || typeof H.tasks !== 'function') return '';
+          var S = H.S || {};
+          var pid = H.myPid && H.myPid();
+          var all = H.tasks() || [];
+          var mine = all.filter(function (t) { return t && !t.xong && (S.owner || t.nguoi === pid); });
+          var late = mine.filter(function (t) { return t.han && H.today && t.han < H.today(); });
+          var pj = (H.projects && H.projects()) || [];
+          return mine.length + ' việc chưa xong' + (late.length ? ', ' + late.length + ' việc trễ' : '') + ', ' + pj.length + ' dự án';
+        } catch (e) { return ''; }
+      },
       greetLine: greetLine,
       muted: muted,
       micOff: function () { return !!G.micOff; },

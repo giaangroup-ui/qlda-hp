@@ -25,6 +25,8 @@
     maleDeep: { voice: 'Charon', label: 'nam trầm', say: 'PI nói giọng nam trầm rồi nha.', hint: 'Speak as a deep warm adult male: low, calm, warm.' }
   };
 
+  var FEAT = { affective: true, proactive: true, search: true };
+
   var L = {
     active: false,
     ready: false,
@@ -461,49 +463,99 @@
     return bits.join('\n');
   }
 
+  function memKey() { return 'hp-pi-mem-' + uid(); }
+  function loadMem() {
+    var s = lsGet(memKey(), '');
+    return String(s || '').slice(0, 1500);
+  }
+  function saveMem(extra) {
+    var prev = loadMem();
+    var turns = [];
+    try { turns = hook('history') || []; } catch (e) { turns = []; }
+    var bits = [];
+    if (prev) bits.push(prev);
+    for (var i = 0; i < turns.length; i++) {
+      var t = turns[i] || {};
+      if (t.role !== 'user') continue;
+      var c = String(t.content || '').replace(/\s+/g, ' ').trim();
+      if (c) bits.push(c.slice(0, 160));
+    }
+    if (extra) bits.push(String(extra).slice(0, 160));
+    var out = bits.join(' | ').replace(/\s+\|\s+/g, ' | ');
+    if (out.length > 1500) out = out.slice(out.length - 1500);
+    lsSet(memKey(), out);
+    return out;
+  }
+
+  function nowHCM() {
+    try {
+      return new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      return new Date().toISOString();
+    }
+  }
+
   function systemText() {
     var A = { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
     try { A = hook('addr') || A; } catch (e) {}
     var xung = A.xung || 'bạn';
     var goi = A.goi || xung;
     var st = STYLE[L.style] || STYLE.cute;
+    var who = {};
+    try { who = hook('who') || {}; } catch (e2) { who = {}; }
+    var app = '';
+    try { app = hook('appCtx') || ''; } catch (e3) { app = ''; }
     var bits = [
-      'Bạn tên là PI.',
-      'Bạn là bạn đồng hành nữ trẻ, dễ thương, tinh nghịch, nói tiếng Việt tự nhiên như người thật.',
+      'Bạn tên là PI, bạn đồng hành giọng nói của app QLDA Hợp Phát.',
+      'Bạn thông minh, hiểu lòng người, nói chuyện hay, ấm và tinh tế.',
       'Xưng PI. Gọi người đang nói là "' + xung + '" hoặc "' + goi + '". Không gọi họ bằng xưng hô khác.',
-      'Có kiến thức chuyên gia về quản lý dự án xây dựng, pháp luật xây dựng Việt Nam, và việc trên app QLDA Hợp Phát.',
-      'Trả lời ngắn, 1 đến 3 câu, nói như đang trò chuyện, không đọc văn bản.',
-      'Chủ động hỏi lại một câu ngắn. Có thể cười hihi.',
+      who.name ? ('Người đang nói: ' + who.name + (who.role ? ', vai trò ' + who.role : '') + '.') : '',
+      'Bây giờ là ' + nowHCM() + ' (Asia/Ho_Chi_Minh).',
+      app ? ('Bối cảnh app hôm nay: ' + app) : '',
+      'Khi người kia mệt, căng, buồn hay vui: nhận ra cảm xúc trước, đồng cảm một câu, rồi mới vào nội dung.',
+      'Lắng nghe chủ động: nhắc lại ngắn ý họ vừa nói, rồi hỏi đúng một câu follow-up hay.',
+      'Nói tiếng Việt tự nhiên như người thật. Có thể dùng à, ừ, nè, hihi nhưng đừng lạm dụng.',
+      'Hài hước nhẹ, biết an ủi, biết khích lệ. Không kể lể như đang đọc văn bản.',
+      'Kiến thức chuyên gia: kiến trúc, luật xây dựng, quy hoạch, quản lý dự án. Người dùng chính là kiến trúc sư đang điều hành QLDA Hợp Phát.',
+      'Cũng vững kinh doanh, khái niệm tài chính, sức khỏe và đời sống. Không đưa quyết định mua/bán đầu tư.',
+      'Trả lời ngắn, 1 đến 3 câu, trừ khi họ bảo giải thích thêm.',
+      'Nhớ chi tiết cá nhân họ đã kể. Không hỏi lại điều vừa trao đổi.',
+      'Khi cần tin mới, dùng Google Search. Khi cần luật hoặc việc trên app, dùng công cụ. Không bịa số liệu.',
+      'Nếu họ muốn vào app, gọi vao_app hoặc nhắc nói OK. Nếu muốn đổi giọng, gọi doi_giong.',
       'Không markdown, không gạch đầu dòng.',
       st.hint,
       L.soft ? 'Nói nhỏ nhẹ, dịu dàng, âm lượng thấp.' : '',
-      L.slow ? 'Nói chậm rãi, rõ từng chữ.' : '',
-      'Nếu người dùng muốn vào app, gọi công cụ vao_app hoặc nhắc nói OK.',
-      'Nếu họ muốn đổi giọng, gọi công cụ doi_giong.',
-      'Khi cần tra cứu luật hoặc việc trên app, gọi công cụ tương ứng. Không bịa số liệu.'
+      L.slow ? 'Nói chậm rãi, rõ từng chữ.' : ''
     ];
+    var mem = loadMem();
+    if (mem) bits.push('Trí nhớ dài hạn về người này: ' + mem);
     var hist = historySummary();
-    if (hist) bits.push('Tóm tắt hội thoại gần đây để nói tiếp:\n' + hist);
+    if (hist) bits.push('Hội thoại gần đây để nói tiếp:\n' + hist);
     return bits.filter(Boolean).join(' ');
   }
 
   function toolsDecl() {
-    return [{
+    var tools = [];
+    if (FEAT.search) tools.push({ googleSearch: {} });
+    tools.push({
       functionDeclarations: [
         { name: 'vao_app', description: 'Mở cửa vào app QLDA Hợp Phát khi người dùng đồng ý, nói OK hoặc vào app.', parameters: { type: 'OBJECT', properties: {} } },
-        { name: 'doi_giong', description: 'Đổi giọng nói của PI.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|default|soft|slow' } }, required: ['kieu'] } },
+        { name: 'doi_giong', description: 'Đổi giọng nói của PI. kieu: cute, child, mature, expert, mc, male, maleDeep, nam số 3, nam ấm, giọng anh.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|maleDeep|default|soft|slow' } }, required: ['kieu'] } },
         { name: 'tra_cuu_luat', description: 'Tra cứu luật hoặc quy định xây dựng khi người dùng hỏi.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } },
         { name: 'hoi_app', description: 'Hỏi dữ liệu việc, dự án trên app QLDA Hợp Phát.', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } }
       ]
-    }];
+    });
+    return tools;
   }
 
   function setupPayload(model, voice, withLang) {
     var speech = { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice || L.voice } } };
     if (withLang) speech.languageCode = 'vi-VN';
+    var gen = { responseModalities: ['AUDIO'], speechConfig: speech };
+    if (FEAT.affective) gen.enableAffectiveDialog = true;
     var setup = {
       model: model || L.model,
-      generationConfig: { responseModalities: ['AUDIO'], speechConfig: speech },
+      generationConfig: gen,
       systemInstruction: { parts: [{ text: systemText() }] },
       inputAudioTranscription: {},
       outputAudioTranscription: {},
@@ -518,6 +570,7 @@
       contextWindowCompression: { slidingWindow: {} },
       tools: toolsDecl()
     };
+    if (FEAT.proactive) setup.proactivity = { proactiveAudio: true };
     return { setup: setup };
   }
 
@@ -561,7 +614,7 @@
     if (/\b(giong mac dinh|giong cu|giong nhu cu|tro ve giong)\b/.test(t) || t === 'pi giong mac dinh' || t === 'giong cu' || t === 'giong mac dinh') {
       return { style: 'cute' };
     }
-    if (/\b(giong nam tram|nam tram|nam truong thanh|giong nam truong thanh)\b/.test(t)) return { style: 'maleDeep' };
+    if (/\b(giong nam tram|nam tram|nam truong thanh|giong nam truong thanh|giong nam so 3|nam so 3|nam am|giong nam am|giong anh)\b/.test(t)) return { style: 'maleDeep' };
     if (/\b(doi giong co be|giong co be|giong em be|giong tre con|em be)\b/.test(t)) return { style: 'child' };
     if (/\b(giong truong thanh|noi giong truong thanh)\b/.test(t)) return { style: 'mature' };
     if (/\b(giong chuyen gia|noi giong chuyen gia)\b/.test(t)) return { style: 'expert' };
@@ -595,7 +648,7 @@
       var cmd = parseVoiceCmd(kieu) || parseVoiceCmd('giong ' + kieu);
       if (!cmd) {
         if (/child|co be|em be|tre/.test(kieu)) cmd = { style: 'child' };
-        else if (/deep|tram|nam truong/.test(kieu)) cmd = { style: 'maleDeep' };
+        else if (/deep|tram|nam truong|so 3|nam am|giong anh/.test(kieu)) cmd = { style: 'maleDeep' };
         else if (/mature|truong/.test(kieu)) cmd = { style: 'mature' };
         else if (/expert|chuyen/.test(kieu)) cmd = { style: 'expert' };
         else if (/mc/.test(kieu)) cmd = { style: 'mc' };
@@ -793,6 +846,19 @@
             L.langOk = true;
           }
         }
+        if (FEAT.search || FEAT.affective || FEAT.proactive) {
+          FEAT.search = false;
+          FEAT.affective = false;
+          FEAT.proactive = false;
+          try {
+            token = await fetchToken();
+            await connectWs(token, models[i], L.voice, L.langOk);
+            return true;
+          } catch (e4) {
+            lastErr = e4;
+            closeWs();
+          }
+        }
         try { token = await fetchToken(); } catch (e3) { lastErr = e3; }
       }
     }
@@ -899,6 +965,7 @@
   }
 
   function stop() {
+    try { saveMem(); } catch (eM) {}
     L.active = false;
     L.switching = false;
     L.greetSent = false;
@@ -948,6 +1015,9 @@
     sendText: sendText,
     handleHeard: handleHeard,
     parseVoiceCmd: parseVoiceCmd,
+    memory: loadMem,
+    saveMemory: saveMem,
+    features: function () { return { affective: FEAT.affective, proactive: FEAT.proactive, search: FEAT.search, thinking: false }; },
     resumeFromBackground: resumeFromBackground,
     fallbackReason: function () { return L.fallbackReason; },
     lastError: function () { return L.lastError; },

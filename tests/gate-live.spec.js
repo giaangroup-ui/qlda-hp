@@ -185,6 +185,10 @@ test.describe('PI Gemini Live', () => {
     expect(JSON.stringify(sent)).toMatch(/Alooo! PI đây!/);
     const setup = await page.evaluate(() => (window.__HP_LIVE_SETUPS || [])[0] || {});
     expect(setup.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName).toBe('Aoede');
+    expect(setup.generationConfig.enableAffectiveDialog).toBeTruthy();
+    expect(setup.proactivity && setup.proactivity.proactiveAudio).toBeTruthy();
+    expect(JSON.stringify(setup.tools || [])).toMatch(/googleSearch/);
+    expect(JSON.stringify(setup.systemInstruction || {})).toMatch(/hiểu lòng người|đồng cảm/);
     await page.waitForFunction(() => (window.__HP_LIVE_PLAYED || 0) > 0, null, { timeout: 5000 });
     expect(await page.evaluate(() => !!(window.__HP_WAKELOCK || window.__HP_AWAKE || window.__HP_NOSLEEP))).toBeTruthy();
     await expect(page.locator('#gate')).toBeVisible();
@@ -215,7 +219,7 @@ test.describe('PI Gemini Live', () => {
     expect(hint).toMatch(/6-year-old Vietnamese little girl/);
     await page.evaluate(() => window.HPGate.hear('PI nói giọng nam'));
     await page.waitForFunction(() => (window.__HP_LIVE_SETUPS || []).some((s) => s.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Puck'), null, { timeout: 8000 });
-    await page.evaluate(() => window.HPGate.hear('giọng nam trầm'));
+    await page.evaluate(() => window.HPGate.hear('giọng nam số 3'));
     await page.waitForFunction(() => (window.__HP_LIVE_SETUPS || []).some((s) => s.generationConfig.speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName === 'Charon'), null, { timeout: 8000 });
     await page.evaluate(() => window.HPGate.hear('giọng mặc định'));
     await page.waitForFunction(() => {
