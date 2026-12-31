@@ -534,7 +534,7 @@
     var face = Math.abs(Math.cos(p.flip));
     var catchLight = face > 0.62;
     var chance = (beam ? 0.022 : 0.0045) * dt * (catchLight ? 1.7 : 0.45);
-    if (p.depth === 0) chance *= 0.35;
+    if (p.depth === 0) return;
     if (Math.random() < chance) {
       p.glint = 1;
       p.glintDur = 150 + Math.random() * 150;
@@ -578,6 +578,26 @@
     ctx.restore();
   }
 
+  function ensureGlow() {
+    if (state.glow) return state.glow;
+    function blob(size, color) {
+      var c = document.createElement('canvas');
+      c.width = c.height = size;
+      var gctx = c.getContext('2d');
+      var g = gctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0, color);
+      g.addColorStop(1, 'rgba(255,220,170,0)');
+      gctx.fillStyle = g;
+      gctx.fillRect(0, 0, size, size);
+      return c;
+    }
+    state.glow = {
+      mote: blob(32, 'rgba(255,236,190,1)'),
+      bokeh: blob(64, 'rgba(255,220,170,1)')
+    };
+    return state.glow;
+  }
+
   function drawRays(ctx, W, H, ts, cinematic) {
     var alpha = cinematic ? 0.34 : 0.15;
     var breathe = 0.86 + 0.14 * Math.sin((ts || 0) * 0.00038);
@@ -617,33 +637,45 @@
     ctx.restore();
   }
 
+  function paintRaysCache(W, H, ts, cinematic) {
+    var cache = state.rayCache;
+    if (!cache || cache.w !== W || cache.h !== H || cache.cinematic !== cinematic || (ts - cache.ts) > 90) {
+      var cv = (cache && cache.canvas) || document.createElement('canvas');
+      var dpr = 1;
+      cv.width = Math.max(1, Math.floor(W * dpr));
+      cv.height = Math.max(1, Math.floor(H * dpr));
+      var rctx = cv.getContext('2d');
+      rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rctx.clearRect(0, 0, W, H);
+      drawRays(rctx, W, H, ts, cinematic);
+      state.rayCache = { canvas: cv, w: W, h: H, cinematic: cinematic, ts: ts || 0 };
+    }
+    return state.rayCache.canvas;
+  }
+
   function drawAtmosphere(ctx, W, H, ts, cinematic) {
-    drawRays(ctx, W, H, ts, cinematic);
+    var rays = paintRaysCache(W, H, ts, cinematic);
+    var breathe = 0.88 + 0.12 * Math.sin((ts || 0) * 0.00038);
+    ctx.save();
+    ctx.globalAlpha = breathe;
+    ctx.drawImage(rays, 0, 0, W, H);
+    ctx.restore();
+    var glow = ensureGlow();
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     for (var i = 0; i < state.bokeh.length; i++) {
       var b = state.bokeh[i];
       var tw = 0.7 + 0.3 * Math.sin((ts || 0) * 0.001 + b.tw);
-      var bg = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r);
-      bg.addColorStop(0, 'rgba(255, 220, 170, ' + (b.a * tw * (cinematic ? 1.3 : 0.7)) + ')');
-      bg.addColorStop(1, 'rgba(255, 220, 170, 0)');
-      ctx.fillStyle = bg;
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = b.a * tw * (cinematic ? 1.3 : 0.7);
+      ctx.drawImage(glow.bokeh, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
     }
     for (var j = 0; j < state.motes.length; j++) {
       var m = state.motes[j];
       var mt = 0.45 + 0.55 * Math.abs(Math.sin(m.tw));
-      var beamBoost = inSunBeam(m, W, H) ? 1.45 : 0.7;
-      var ma = m.a * mt * beamBoost * (cinematic ? 1 : 0.55);
-      var mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, m.r * 3.2);
-      mg.addColorStop(0, 'rgba(255, 236, 190, ' + ma + ')');
-      mg.addColorStop(1, 'rgba(255, 236, 190, 0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath();
-      ctx.arc(m.x, m.y, m.r * 3.2, 0, Math.PI * 2);
-      ctx.fill();
+      var beamBoost = (m.x > W * 0.42 && m.y < H * 0.72) ? 1.35 : 0.75;
+      ctx.globalAlpha = m.a * mt * beamBoost * (cinematic ? 1 : 0.55);
+      var rr = m.r * 3.2;
+      ctx.drawImage(glow.mote, m.x - rr, m.y - rr, rr * 2, rr * 2);
     }
     ctx.restore();
   }
@@ -762,16 +794,17 @@
       ctxR.clearRect(0, 0, W, H);
       drawAtmosphere(ctxR, W, H, ts, cinematic);
     }
-    if (ctxB) ctxB.clearRect(0, 0, W, H);
     if (ctxF) ctxF.clearRect(0, 0, W, H);
     var i, p;
     if (cinematic) {
+      if (ctxB) ctxB.clearRect(0, 0, W, H);
       if (ctxF) {
         for (i = 0; i < state.petals.length; i++) drawPetal(ctxF, state.petals[i]);
         for (i = 0; i < state.front.length; i++) drawPetal(ctxF, state.front[i]);
         for (i = 0; i < state.resting.length; i++) drawPetal(ctxF, state.resting[i]);
       }
     } else {
+      if (ctxB) ctxB.clearRect(0, 0, W, H);
       if (ctxB) {
         for (i = 0; i < state.petals.length; i++) drawPetal(ctxB, state.petals[i]);
       }
@@ -822,15 +855,17 @@
     var dt = Math.min(34, raw) / 16.67;
     state.last = ts;
     if (!state.t0) state.t0 = ts;
-    adaptFps(raw || 16.7);
     if (Math.random() < 0.012 * dt) state.windTarget = (Math.random() - 0.28) * 1.7;
     state.wind += (state.windTarget - state.wind) * 0.03 * dt;
     var now = ts;
+    var p0 = performance.now();
     stepPetals(state.petals, W, H, dt, false, now);
     stepPetals(state.front, W, H, dt, true, now);
     stepResting(dt);
     stepMotes(W, H, dt);
     paintScene(W, H, ts);
+    state.paintMs = performance.now() - p0;
+    adaptFps(state.paintMs > 0 ? state.paintMs : (raw || 16.7));
     state.raf = requestAnimationFrame(loop);
   }
 
@@ -1087,7 +1122,7 @@
     petalsRunning: function () { return !!state.running; },
     petalCount: petalCount,
     livePetalCount: function () { return state.petals.length + state.front.length + state.resting.length; },
-    lastFrameMs: function () { return state.frameMs; },
+    lastFrameMs: function () { return state.paintMs || state.frameMs; },
     density: function () { return state.density; },
     adaptFps: adaptFps,
     forceGlints: forceGlints,
