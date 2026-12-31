@@ -326,7 +326,8 @@
       for (var round = 0; round < 5; round++) {
         var capTok = +o.max_tokens || (tramOn() ? 8000 : 2048);
         if (!tramOn()) capTok = Math.max(256, Math.min(2048, capTok));
-        var body = { max_tokens: capTok, system: sysText(), messages: msgs, output_config: { effort: 'medium' } };
+        var sys = (o.system && String(o.system).trim()) ? String(o.system).trim() : sysText();
+        var body = { max_tokens: capTok, system: sys, messages: msgs, output_config: { effort: 'medium' } };
         if (defs.length) body.tools = defs;
         if (o.onText && builtinOn() && !tramOn()) {
           body.stream = true;
@@ -409,6 +410,10 @@
       if (ov && !ov.hidden) return true;
       if (window.HPVoice && typeof window.HPVoice.isSpeaking === 'function' && window.HPVoice.isSpeaking()) return true;
       if (window.HPVoice && typeof window.HPVoice.speaking === 'function' && window.HPVoice.speaking()) return true;
+      if (window.HPGate && HPGate.visible && HPGate.visible()) {
+        var gp = HPGate.phase && HPGate.phase();
+        if (gp === 'listening' || gp === 'speaking' || gp === 'thinking') return true;
+      }
       var a = document.activeElement;
       if (a && a.isContentEditable && String(a.textContent || '').trim()) return true;
       var els = document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=number], input[type=url], input[type=password]');

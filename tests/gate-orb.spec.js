@@ -120,7 +120,7 @@ test.describe('gate orb', () => {
     await expect(page.locator('#g-open')).toHaveCount(0);
     await expect(page.locator('#gant')).toHaveCount(0);
     await expect(page.locator('#gsay2')).toHaveCount(0);
-    await expect(page.locator('#gate-cap')).toBeHidden();
+    await expect(page.locator('#gate-ctl')).toBeVisible();
   });
 
   test('tap speaks playful line and requests neural TTS', async ({ page, browserName }) => {
@@ -129,10 +129,10 @@ test.describe('gate orb', () => {
     await bootGate(page, 'thi', 'light');
     await page.locator('#gate-orb').click();
     await expect(page.locator('#gate-cap')).toBeVisible();
-    await expect(page.locator('#gate-cap')).toContainText(/đau|chọc|Ui da|chạm em|quả cầu/i);
+    await expect(page.locator('#gate-cap')).toContainText(/PI đây|Alooo|trò chuyện/i);
     await page.waitForFunction(() => (window.__HP_TTS_CALLS || []).length > 0, null, { timeout: 8000 });
     const calls = await page.evaluate(() => window.__HP_TTS_CALLS || []);
-    expect(calls.join(' ')).toMatch(/OK|vào app/i);
+    expect(calls.join(' ')).toMatch(/PI đây|Alooo|trò chuyện/i);
   });
 
   test('saying OK enters the app', async ({ page, browserName }) => {
@@ -173,7 +173,7 @@ test.describe('gate orb', () => {
     await page.locator('#gate-orb').click();
     await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 10000 });
     await expect(page.locator('#gate-hint')).toBeVisible();
-    await expect(page.locator('#gate-hint')).toContainText('Chạm 3 lần để vào app');
+    await expect(page.locator('#gate-hint')).toContainText(/Chạm 3 lần để vào app|Chạm để trò chuyện với PI/);
     await page.waitForTimeout(500);
     await page.locator('#gate-orb').click();
     await expect(page.locator('#gate')).toBeVisible();

@@ -8,6 +8,10 @@
   var PERSONA_KEY = 'hp-mcgioi';
   var RATE_KEY = 'hp-vrate';
   var MUTE_KEY = 'hp-vmute';
+  var PI_STYLE_KEY = 'hp-pi-style';
+  var PI_SOFT_KEY = 'hp-pi-soft';
+  var PI_SLOW_KEY = 'hp-pi-slow';
+  var PI_MALE_KEY = 'hp-pi-male';
   var VOICE_IDS = ['nu', 'nam', 'trecon', 'onggia', 'longtieng', 'kechuyen'];
   var VOICES = [
     { id: 'nu', label: 'Hoài My', shortLabel: 'Hoài My', desc: 'Nữ duyên dáng, mặc định', icon: '👩' },
@@ -46,6 +50,8 @@
   var SILENT_WAV = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
   var speakStartedAt = 0;
   var lastChunkText = '';
+  var speakOv = null;
+  var playGain = null;
   var isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '') ||
     (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
 
@@ -105,12 +111,16 @@
     var g = persona();
     return (g === 'nu' || g === 'nam') ? g : '';
   }
-  function persona() {
+  function storedPersona() {
     var g = lsGet(PERSONA_KEY, '');
     if (isVoice(g)) return g;
     var old = lsGet('hp-kvgiong', 'auto');
     if (isVoice(old)) return old;
     return 'nu';
+  }
+  function persona() {
+    if (speakOv && isVoice(speakOv.voice)) return speakOv.voice;
+    return storedPersona();
   }
   function setPersona(g) {
     g = isVoice(g) ? g : 'nu';
@@ -126,10 +136,69 @@
   }
   function setRate(r) { lsSet(RATE_KEY, String(r)); return rate(); }
   function ttsRate() {
+    if (speakOv && speakOv.rate) return speakOv.rate;
     var r = rate();
     if (r <= 0.9) return 'cham';
     if (r >= 1.05) return 'nhanh';
     return 'vua';
+  }
+  function piStyle() {
+    var s = lsGet(PI_STYLE_KEY, 'cute');
+    if (s === 'child' || s === 'mature' || s === 'expert' || s === 'mc' || s === 'cute') return s;
+    return 'cute';
+  }
+  function piSoft() { return lsGet(PI_SOFT_KEY, '0') === '1'; }
+  function piSlow() { return lsGet(PI_SLOW_KEY, '0') === '1'; }
+  function piMale() { return lsGet(PI_MALE_KEY, '0') === '1'; }
+  function piParams() {
+    var style = piStyle();
+    var voice = 'kechuyen';
+    var rateName = 'nhanh';
+    if (style === 'child') { voice = 'trecon'; rateName = 'vua'; }
+    else if (style === 'mature') { voice = 'nu'; rateName = 'vua'; }
+    else if (style === 'expert') { voice = piMale() ? 'nam' : 'nu'; rateName = 'cham'; }
+    else if (style === 'mc') { voice = 'nu'; rateName = 'nhanh'; }
+    if (piSlow()) rateName = 'cham';
+    return { style: style, voice: voice, rate: rateName, volume: piSoft() ? 0.52 : 1, soft: piSoft(), slow: piSlow(), male: piMale() };
+  }
+  function setPiStyle(style, opt) {
+    opt = opt || {};
+    style = (style === 'child' || style === 'mature' || style === 'expert' || style === 'mc') ? style : 'cute';
+    lsSet(PI_STYLE_KEY, style);
+    if (style === 'expert') lsSet(PI_MALE_KEY, opt.male ? '1' : '0');
+    emit({ state: 'pi-voice', pi: piParams() });
+    return piParams();
+  }
+  function setPiSoft(on) { lsSet(PI_SOFT_KEY, on ? '1' : '0'); applyVolume(); return piSoft(); }
+  function setPiSlow(on) { lsSet(PI_SLOW_KEY, on ? '1' : '0'); return piSlow(); }
+  function volume() {
+    if (speakOv && speakOv.volume != null) return speakOv.volume;
+    return 1;
+  }
+  function applyVolume() {
+    var v = volume();
+    try { if (audio) audio.volume = v; } catch (e) {}
+    try { if (playGain) playGain.gain.value = v; } catch (e2) {}
+  }
+  function beginPiSpeak() {
+    speakOv = piParams();
+    applyVolume();
+    return speakOv;
+  }
+  function endPiSpeak() {
+    speakOv = null;
+    applyVolume();
+  }
+  function ensureGain(ctx) {
+    if (!ctx) return null;
+    if (!playGain || playGain.context !== ctx) {
+      try {
+        playGain = ctx.createGain();
+        playGain.connect(ctx.destination);
+      } catch (e) { playGain = null; }
+    }
+    applyVolume();
+    return playGain;
   }
   function muted() { return lsGet(MUTE_KEY, '0') === '1'; }
   function setMuted(on) {
@@ -149,7 +218,7 @@
   }
 
   function emit(ev) {
-    ev.persona = ev.persona || persona();
+    ev.persona = ev.persona || storedPersona();
     ev.speaking = speaking;
     ev.runId = speechRunId;
     if (ev.state === 'start') {
@@ -338,6 +407,9 @@
   }
 
   function jarvisHoldsMic() {
+    try {
+      if (window.HPGate && typeof HPGate.holdsMic === 'function' && HPGate.holdsMic()) return true;
+    } catch (eG) {}
     try {
       var J = window.KV_VOICE_SESSION;
       if (!J) return false;
@@ -693,7 +765,7 @@
         try { a.load(); } catch (e) {}
         a.playbackRate = 1;
         a.muted = false;
-        a.volume = 1;
+        a.volume = volume();
         a.onended = function () {
           clearAudioEl();
           finish(aliveToken(token) ? 'ok' : 'stop');
@@ -745,7 +817,8 @@
         stopBuffer();
         var src = ctx.createBufferSource();
         src.buffer = buffer;
-        src.connect(ctx.destination);
+        var gain = ensureGain(ctx);
+        src.connect(gain || ctx.destination);
         bufSrc = src;
         src.onended = function () {
           if (bufSrc === src) bufSrc = null;
@@ -988,7 +1061,11 @@
     speaking = true;
     emit({ state: 'start', text: String(text || '') });
     try {
+      var gateOn = false;
+      try { gateOn = !!(window.HPGate && HPGate.visible && HPGate.visible()); } catch (eG) {}
+      if (gateOn) beginPiSpeak();
       var clip = opt.clip || knownClip(text);
+      if (gateOn) clip = '';
       if (clip) {
         emit({ state: 'chunk', text: String(text || ''), clip: clip });
         await speakClipOrText(clip, text, token);
@@ -1231,6 +1308,16 @@
     VOICE_IDS: VOICE_IDS,
     persona: persona,
     setPersona: setPersona,
+    piStyle: piStyle,
+    setPiStyle: setPiStyle,
+    piSoft: piSoft,
+    setPiSoft: setPiSoft,
+    piSlow: piSlow,
+    setPiSlow: setPiSlow,
+    piParams: piParams,
+    beginPiSpeak: beginPiSpeak,
+    endPiSpeak: endPiSpeak,
+    volume: volume,
     clipPersona: clipPersona,
     voiceInfo: voiceInfo,
     rate: rate,

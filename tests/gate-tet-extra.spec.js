@@ -233,6 +233,7 @@ test.describe('gate night, triple tap, petals, music', () => {
 
     await page.locator('header.top').click({ position: { x: 20, y: 20 } });
     await page.waitForFunction(() => window.HPTetMusic && HPTetMusic.playing() && HPTetMusic.ctxState() === 'running', null, { timeout: 5000 });
+    await page.waitForFunction(() => window.HPTetMusic && HPTetMusic.volume() > 0.15, null, { timeout: 3000 });
     const vol = await page.evaluate(() => window.HPTetMusic.volume());
     expect(vol).toBeGreaterThan(0.15);
 
