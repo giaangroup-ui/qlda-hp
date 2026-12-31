@@ -16,11 +16,24 @@
     raf: 0,
     petals: [],
     front: [],
+    resting: [],
+    motes: [],
+    bokeh: [],
+    sprites: null,
+    spritesReady: false,
+    preloadPromise: null,
     wind: 0.18,
     windTarget: 0.22,
     last: 0,
     running: false,
-    staticDrawn: false
+    staticDrawn: false,
+    sceneKey: '',
+    density: 1,
+    slowFrames: 0,
+    frameMs: 16.7,
+    glintLive: 0,
+    t0: 0,
+    warm: 0
   };
 
   function pref(k, d) {
@@ -64,7 +77,15 @@
     return !!(ov && !ov.hidden);
   }
 
-  function petalCount() {
+  function sleeping() {
+    return document.documentElement.classList.contains('hp-sleeping');
+  }
+
+  function cinematicScene() {
+    return gateOpen() || sleeping();
+  }
+
+  function basePetalCount() {
     var w = innerWidth;
     var phone = w < 800;
     var n;
@@ -72,7 +93,15 @@
     else if (w >= 1400) n = 148;
     else if (w >= 960) n = 118;
     else n = phone ? 54 : 96;
-    if (overlayLow()) n = Math.max(16, Math.round(n * 0.32));
+    return n;
+  }
+
+  function petalCount() {
+    var n = basePetalCount();
+    var dense = cinematicScene() ? 3.15 : 2.7;
+    n = Math.round(n * dense);
+    if (overlayLow()) n = Math.max(28, Math.round(n * 0.38));
+    if (state.density < 1) n = Math.max(36, Math.round(n * state.density));
     return n;
   }
 
@@ -176,7 +205,12 @@
       cv.id = id;
       cv.setAttribute('aria-hidden', 'true');
       if (front) document.body.appendChild(cv);
-      else document.body.prepend(cv);
+      else {
+        var bg = document.getElementById('tet-bg');
+        if (bg && bg.nextSibling) document.body.insertBefore(cv, bg.nextSibling);
+        else if (bg) document.body.appendChild(cv);
+        else document.body.prepend(cv);
+      }
     }
     cv.style.pointerEvents = 'none';
     return cv;
@@ -269,75 +303,372 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  var PETAL_SRC = [
+    'assets/tet/petal-1.webp',
+    'assets/tet/petal-2.webp',
+    'assets/tet/petal-3.webp',
+    'assets/tet/petal-4.webp',
+    'assets/tet/petal-5.webp',
+    'assets/tet/petal-6.webp',
+    'assets/tet/petal-7.webp',
+    'assets/tet/petal-8.webp'
+  ];
+  var BG_SRC = ['assets/tet/bg-portrait.webp', 'assets/tet/bg-landscape.webp'];
+
+  function loadImg(src) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.decoding = 'async';
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = src;
+    });
+  }
+
+  function canvasFromImage(img) {
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width || 160;
+    c.height = img.naturalHeight || img.height || 160;
+    c.getContext('2d').drawImage(img, 0, 0);
+    return c;
+  }
+
+  function makeGlintCanvas() {
+    var glint = document.createElement('canvas');
+    glint.width = 96;
+    glint.height = 96;
+    var gctx = glint.getContext('2d');
+    var gg = gctx.createRadialGradient(48, 48, 1, 48, 48, 44);
+    gg.addColorStop(0, 'rgba(255,255,248,1)');
+    gg.addColorStop(0.22, 'rgba(255,232,170,0.9)');
+    gg.addColorStop(0.58, 'rgba(255,206,130,0.34)');
+    gg.addColorStop(1, 'rgba(255,196,120,0)');
+    gctx.fillStyle = gg;
+    gctx.beginPath();
+    gctx.ellipse(48, 48, 22, 40, -0.4, 0, Math.PI * 2);
+    gctx.fill();
+    return glint;
+  }
+
+  function preloadAssets() {
+    if (state.preloadPromise) return state.preloadPromise;
+    state.preloadPromise = Promise.all(PETAL_SRC.map(loadImg).concat(BG_SRC.map(loadImg))).then(function (imgs) {
+      var sharp = [];
+      var near = [];
+      var far = [];
+      for (var i = 0; i < PETAL_SRC.length; i++) {
+        if (!imgs[i]) continue;
+        var s = canvasFromImage(imgs[i]);
+        sharp.push(s);
+        near.push(blurSprite(s, 1.15));
+        far.push(blurSprite(s, 3.4));
+      }
+      if (!sharp.length) return;
+      state.sprites = { sharp: sharp, near: near, far: far, n: sharp.length, glint: makeGlintCanvas() };
+      state.spritesReady = true;
+    });
+    return state.preloadPromise;
+  }
+
+  function blurSprite(src, radius) {
+    var pad = Math.ceil(radius * 3) + 2;
+    var c = document.createElement('canvas');
+    c.width = src.width + pad * 2;
+    c.height = src.height + pad * 2;
+    var ctx = c.getContext('2d');
+    try { ctx.filter = 'blur(' + radius + 'px)'; } catch (e) {}
+    ctx.drawImage(src, pad, pad);
+    try { ctx.filter = 'none'; } catch (e2) {}
+    c._pad = pad;
+    return c;
+  }
+
+  function ensureSprites() {
+    if (state.sprites) return state.sprites;
+    preloadAssets();
+    return null;
+  }
+
+  function spriteFor(p) {
+    var pack = ensureSprites();
+    if (!pack || !pack.n) return null;
+    var i = p.variant % pack.n;
+    if (p.depth === 0) return pack.far[i];
+    if (p.depth === 2) return pack.near[i];
+    return pack.sharp[i];
+  }
+
+  function spawnMotes(W, H) {
+    var n = cinematicScene() ? 36 : 22;
+    if (lowPower()) n = Math.round(n * 0.6);
+    var list = [];
+    for (var i = 0; i < n; i++) {
+      list.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 0.8 + Math.random() * 1.8,
+        a: 0.18 + Math.random() * 0.42,
+        tw: Math.random() * Math.PI * 2,
+        vt: 0.03 + Math.random() * 0.05,
+        vx: (Math.random() - 0.35) * 0.18,
+        vy: -0.04 - Math.random() * 0.12
+      });
+    }
+    state.motes = list;
+    var bokeh = [];
+    var bn = cinematicScene() ? 12 : 7;
+    for (var j = 0; j < bn; j++) {
+      bokeh.push({
+        x: Math.random() * W,
+        y: Math.random() * H * 0.85,
+        r: 10 + Math.random() * 28,
+        a: 0.05 + Math.random() * 0.08,
+        tw: Math.random() * Math.PI * 2
+      });
+    }
+    state.bokeh = bokeh;
+  }
+
   function spawnPetal(W, H, scatter, front) {
-    var blossom = Math.random() < 0.42;
+    var cinematic = cinematicScene();
+    var depth;
+    if (front) depth = 2;
+    else depth = Math.random() < 0.48 ? 0 : 1;
+    var r;
+    if (depth === 0) r = (cinematic ? 6 : 5) + Math.random() * 5;
+    else if (depth === 1) r = (cinematic ? 11 : 9) + Math.random() * 7;
+    else r = (cinematic ? 20 : 16) + Math.random() * 14;
+    var a;
+    if (depth === 0) a = cinematic ? 0.42 + Math.random() * 0.18 : 0.34 + Math.random() * 0.16;
+    else if (depth === 1) a = cinematic ? 0.78 + Math.random() * 0.16 : 0.48 + Math.random() * 0.14;
+    else a = cinematic ? 0.88 + Math.random() * 0.12 : 0.42 + Math.random() * 0.14;
     return {
       x: Math.random() * W,
-      y: scatter ? Math.random() * H : -18 - Math.random() * H * 0.25,
-      r: blossom ? 9 + Math.random() * 9 : 7 + Math.random() * 8,
-      s: 0.4 + Math.random() * 0.9,
+      y: scatter ? Math.random() * H : -24 - Math.random() * H * 0.28,
+      r: r,
+      s: (depth === 0 ? 0.28 : depth === 1 ? 0.48 : 0.72) + Math.random() * (depth === 2 ? 0.7 : 0.45),
       drift: (Math.random() - 0.5) * 0.7,
       rot: Math.random() * Math.PI * 2,
-      vr: (Math.random() - 0.5) * 0.045,
+      vr: (Math.random() - 0.5) * 0.038,
       flutter: Math.random() * Math.PI * 2,
-      vf: 0.04 + Math.random() * 0.06,
-      blossom: blossom,
-      hue: Math.random(),
-      a: front ? 0.88 + Math.random() * 0.12 : 0.7 + Math.random() * 0.22,
-      front: !!front
+      vf: 0.035 + Math.random() * 0.055,
+      flip: Math.random() * Math.PI * 2,
+      vflip: 0.045 + Math.random() * 0.07,
+      variant: (Math.random() * PETAL_SRC.length) | 0,
+      depth: depth,
+      a: a,
+      front: !!front,
+      glint: 0,
+      glintDur: 220,
+      lastGlint: 0,
+      rest: false
     };
   }
 
-  function petalFill(p) {
-    if (p.hue < 0.34) return 'rgba(244, 164, 184, ' + p.a + ')';
-    if (p.hue < 0.67) return 'rgba(232, 120, 150, ' + p.a + ')';
-    return 'rgba(255, 176, 196, ' + p.a + ')';
+  function inSunBeam(p, W, H) {
+    var x0 = W * 1.02, y0 = -H * 0.04;
+    var x1 = W * 0.08, y1 = H * 0.92;
+    var dx = x1 - x0, dy = y1 - y0;
+    var len2 = dx * dx + dy * dy;
+    var t = ((p.x - x0) * dx + (p.y - y0) * dy) / len2;
+    if (t < -0.05 || t > 1.05) return false;
+    var px = x0 + t * dx, py = y0 + t * dy;
+    var dist = Math.hypot(p.x - px, p.y - py);
+    return dist < Math.max(W, H) * 0.22;
+  }
+
+  function maybeGlint(p, W, H, now, dt) {
+    if (p.glint > 0) return;
+    if (state.glintLive >= (cinematicScene() ? 7 : 4)) return;
+    if (now - (p.lastGlint || 0) < 1600) return;
+    var beam = inSunBeam(p, W, H);
+    var face = Math.abs(Math.cos(p.flip));
+    var catchLight = face > 0.62;
+    var chance = (beam ? 0.022 : 0.0045) * dt * (catchLight ? 1.7 : 0.45);
+    if (p.depth === 0) return;
+    if (Math.random() < chance) {
+      p.glint = 1;
+      p.glintDur = 150 + Math.random() * 150;
+      p.glintAge = 0;
+      p.lastGlint = now;
+      state.glintLive++;
+    }
+  }
+
+  function drawGlint(ctx, p, spr) {
+    if (!(p.glint > 0) || p.depth === 0) return;
+    var u = Math.min(1, (p.glintAge || 0) / p.glintDur);
+    var fade = u < 0.22 ? u / 0.22 : u > 0.72 ? (1 - u) / 0.28 : 1;
+    if (fade <= 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.34 * fade;
+    ctx.drawImage(spr, -spr.width / 2, -spr.height / 2, spr.width, spr.height);
+    ctx.restore();
   }
 
   function drawPetal(ctx, p) {
+    var spr = spriteFor(p);
+    if (!spr) return;
+    var flip = Math.cos(p.flip);
+    var sx = flip;
+    if (Math.abs(sx) < 0.14) sx = sx < 0 ? -0.14 : 0.14;
+    var sy = 0.92 + 0.08 * Math.abs(flip);
+    var scale = p.r / (cinematicScene() ? 54 : 72);
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
-    var flap = 0.62 + 0.38 * Math.abs(Math.cos(p.flutter));
-    ctx.scale(1, flap);
-    ctx.shadowColor = 'rgba(136, 19, 55, 0.42)';
-    ctx.shadowBlur = p.front ? 5 : 3;
-    ctx.shadowOffsetY = 1.2;
-    ctx.fillStyle = petalFill(p);
-    ctx.strokeStyle = 'rgba(159, 18, 57, 0.92)';
-    ctx.lineWidth = 1.25;
-    if (p.blossom) {
-      for (var i = 0; i < 5; i++) {
-        ctx.rotate((Math.PI * 2) / 5);
-        ctx.beginPath();
-        ctx.ellipse(0, -p.r * 0.52, p.r * 0.36, p.r * 0.6, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.shadowBlur = 0;
+    ctx.scale(sx * scale, sy * scale);
+    ctx.globalAlpha = p.a;
+    ctx.drawImage(spr, -spr.width / 2, -spr.height / 2, spr.width, spr.height);
+    if (flip < 0) {
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = p.a * 0.42;
+      ctx.fillStyle = 'rgba(72, 16, 38, 0.85)';
+      ctx.fillRect(-spr.width / 2, -spr.height / 2, spr.width, spr.height);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    drawGlint(ctx, p, spr);
+    ctx.restore();
+  }
+
+  function ensureGlow() {
+    if (state.glow) return state.glow;
+    function blob(size, color) {
+      var c = document.createElement('canvas');
+      c.width = c.height = size;
+      var gctx = c.getContext('2d');
+      var g = gctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0, color);
+      g.addColorStop(1, 'rgba(255,220,170,0)');
+      gctx.fillStyle = g;
+      gctx.fillRect(0, 0, size, size);
+      return c;
+    }
+    state.glow = {
+      mote: blob(32, 'rgba(255,236,190,1)'),
+      bokeh: blob(64, 'rgba(255,220,170,1)')
+    };
+    return state.glow;
+  }
+
+  function drawRays(ctx, W, H, ts, cinematic) {
+    var alpha = cinematic ? 0.16 : 0.13;
+    var breathe = 0.86 + 0.14 * Math.sin((ts || 0) * 0.00038);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    var ox = W * 1.02, oy = -H * 0.04;
+    var beams = cinematic ? 8 : 6;
+    for (var i = 0; i < beams; i++) {
+      var ang = 2.08 + i * 0.108 + Math.sin((ts || 0) * 0.00014 + i) * 0.028;
+      var spread = 0.038 + (i % 3) * 0.012;
       ctx.beginPath();
-      ctx.fillStyle = 'rgba(232, 184, 74, 0.95)';
-      ctx.arc(0, 0, p.r * 0.22, 0, Math.PI * 2);
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(ox + Math.cos(ang - spread) * H * 1.75, oy + Math.sin(ang - spread) * H * 1.75);
+      ctx.lineTo(ox + Math.cos(ang + spread) * H * 1.75, oy + Math.sin(ang + spread) * H * 1.75);
+      ctx.closePath();
+      var g = ctx.createLinearGradient(ox, oy, W * 0.18, H * 0.88);
+      var a0 = alpha * breathe * (0.72 + (i % 3) * 0.12);
+      g.addColorStop(0, 'rgba(255, 217, 138, ' + a0 + ')');
+      g.addColorStop(0.55, 'rgba(255, 217, 138, ' + (a0 * 0.28) + ')');
+      g.addColorStop(1, 'rgba(255, 217, 138, 0)');
+      ctx.fillStyle = g;
       ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(0, -p.r);
-      ctx.bezierCurveTo(p.r * 0.95, -p.r * 0.42, p.r * 0.72, p.r * 0.72, 0, p.r);
-      ctx.bezierCurveTo(-p.r * 0.72, p.r * 0.72, -p.r * 0.95, -p.r * 0.42, 0, -p.r);
-      ctx.fill();
-      ctx.stroke();
+    }
+    var glowA = cinematic ? 0.18 : 0.12;
+    var glow = ctx.createRadialGradient(W * 0.94, H * 0.01, 8, W * 0.90, 0, Math.max(W, H) * 0.74);
+    glow.addColorStop(0, 'rgba(255, 210, 140, ' + (glowA * breathe) + ')');
+    glow.addColorStop(1, 'rgba(255, 210, 140, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    var vig = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.2, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    vig.addColorStop(0, 'rgba(255, 210, 150, 0)');
+    vig.addColorStop(1, cinematic ? 'rgba(90, 28, 18, 0.22)' : 'rgba(180, 90, 70, 0.06)');
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  function paintRaysCache(W, H, ts, cinematic) {
+    var cache = state.rayCache;
+    if (!cache || cache.w !== W || cache.h !== H || cache.cinematic !== cinematic || (ts - cache.ts) > 90) {
+      var cv = (cache && cache.canvas) || document.createElement('canvas');
+      var dpr = 1;
+      cv.width = Math.max(1, Math.floor(W * dpr));
+      cv.height = Math.max(1, Math.floor(H * dpr));
+      var rctx = cv.getContext('2d');
+      rctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      rctx.clearRect(0, 0, W, H);
+      drawRays(rctx, W, H, ts, cinematic);
+      state.rayCache = { canvas: cv, w: W, h: H, cinematic: cinematic, ts: ts || 0 };
+    }
+    return state.rayCache.canvas;
+  }
+
+  function drawAtmosphere(ctx, W, H, ts, cinematic) {
+    var rays = paintRaysCache(W, H, ts, cinematic);
+    var breathe = 0.88 + 0.12 * Math.sin((ts || 0) * 0.00038);
+    ctx.save();
+    ctx.globalAlpha = breathe;
+    ctx.drawImage(rays, 0, 0, W, H);
+    ctx.restore();
+    var glow = ensureGlow();
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (var i = 0; i < state.bokeh.length; i++) {
+      var b = state.bokeh[i];
+      var tw = 0.7 + 0.3 * Math.sin((ts || 0) * 0.001 + b.tw);
+      ctx.globalAlpha = b.a * tw * (cinematic ? 1.3 : 0.7);
+      ctx.drawImage(glow.bokeh, b.x - b.r, b.y - b.r, b.r * 2, b.r * 2);
+    }
+    for (var j = 0; j < state.motes.length; j++) {
+      var m = state.motes[j];
+      var mt = 0.45 + 0.55 * Math.abs(Math.sin(m.tw));
+      var beamBoost = (m.x > W * 0.42 && m.y < H * 0.72) ? 1.35 : 0.75;
+      ctx.globalAlpha = m.a * mt * beamBoost * (cinematic ? 1 : 0.55);
+      var rr = m.r * 3.2;
+      ctx.drawImage(glow.mote, m.x - rr, m.y - rr, rr * 2, rr * 2);
     }
     ctx.restore();
   }
 
-  function drawStatic(ctx, W, H, front) {
-    ctx.clearRect(0, 0, W, H);
-    var n = Math.min(front ? 28 : 16, petalCount());
+  function drawStatic(W, H) {
+    ensureSprites();
+    var rays = document.getElementById('tet-rays');
+    var back = document.getElementById('tet-petals');
+    var front = document.getElementById('tet-petals-front');
+    var ctxR = rays && rays.getContext && rays.getContext('2d');
+    var ctxB = back && back.getContext && back.getContext('2d');
+    var ctxF = front && front.getContext && front.getContext('2d');
+    var cinematic = cinematicScene();
+    if (ctxR) {
+      ctxR.clearRect(0, 0, W, H);
+      if (!state.motes.length) spawnMotes(W, H);
+      drawAtmosphere(ctxR, W, H, 0, cinematic);
+    }
+    var n = Math.min(cinematic ? 90 : 54, petalCount());
+    if (ctxB) ctxB.clearRect(0, 0, W, H);
+    if (ctxF) ctxF.clearRect(0, 0, W, H);
     for (var i = 0; i < n; i++) {
-      var p = spawnPetal(W, H, true, front);
+      var frontish = cinematic || i % 3 === 0;
+      var p = spawnPetal(W, H, true, frontish);
       p.y = ((i + 0.35) / n) * H;
       p.x = ((i * 47) % 100) / 100 * W;
-      drawPetal(ctx, p);
+      if (i === 2) { p.glint = 1; p.glintAge = 90; p.glintDur = 240; }
+      if (cinematic && ctxF) drawPetal(ctxF, p);
+      else if (frontish && ctxF) drawPetal(ctxF, p);
+      else if (ctxB) drawPetal(ctxB, p);
+    }
+    if (cinematic && ctxF) {
+      for (var k = 0; k < 6; k++) {
+        var rp = spawnPetal(W, H, true, true);
+        rp.y = H - 18 - (k % 3) * 8;
+        rp.x = ((k * 37) % 90) / 100 * W + 20;
+        rp.rot = 1.1 + k * 0.2;
+        drawPetal(ctxF, rp);
+      }
     }
     state.staticDrawn = true;
   }
@@ -348,28 +679,119 @@
     state.raf = 0;
   }
 
-  function stepPetals(list, W, H, dt, front) {
-    for (var i = 0; i < list.length; i++) {
-      var p = list[i];
-      p.flutter += p.vf * dt;
-      p.rot += p.vr * dt;
-      p.y += p.s * dt;
-      p.x += (state.wind + p.drift + Math.sin(p.flutter) * 0.45) * dt;
-      if (p.y > H + 20) {
-        list[i] = spawnPetal(W, H, false, front);
-        continue;
-      }
-      if (p.x < -24) p.x = W + 18;
-      if (p.x > W + 24) p.x = -18;
+  function stepMotes(W, H, dt) {
+    for (var i = 0; i < state.motes.length; i++) {
+      var m = state.motes[i];
+      m.tw += m.vt * dt;
+      m.x += (m.vx + state.wind * 0.15) * dt;
+      m.y += m.vy * dt;
+      if (m.y < -8) m.y = H + 6;
+      if (m.x < -8) m.x = W + 6;
+      if (m.x > W + 8) m.x = -6;
     }
   }
 
-  function paintLayer(id, list, W, H) {
-    var cv = document.getElementById(id);
-    var ctx = cv && cv.getContext && cv.getContext('2d');
-    if (!ctx) return;
-    ctx.clearRect(0, 0, W, H);
-    for (var i = 0; i < list.length; i++) drawPetal(ctx, list[i]);
+  function stepPetals(list, W, H, dt, front, now) {
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      p.flutter += p.vf * dt;
+      p.flip += p.vflip * dt;
+      p.rot += p.vr * dt;
+      p.y += p.s * dt;
+      p.x += (state.wind + p.drift + Math.sin(p.flutter) * 0.45) * dt;
+      if (p.glint > 0) {
+        p.glintAge = (p.glintAge || 0) + dt * 16.67;
+        if (p.glintAge >= p.glintDur) {
+          p.glint = 0;
+          state.glintLive = Math.max(0, state.glintLive - 1);
+        }
+      } else {
+        maybeGlint(p, W, H, now, dt);
+      }
+      if (p.y > H + 22) {
+        if (cinematicScene() && front && state.resting.length < 10 && Math.random() < 0.16) {
+          p.y = H - 10 - Math.random() * 16;
+          p.s = 0;
+          p.vr *= 0.2;
+          p.rest = true;
+          p.restAge = 0;
+          p.a = Math.min(0.9, p.a);
+          state.resting.push(p);
+        }
+        list[i] = spawnPetal(W, H, false, front);
+        continue;
+      }
+      if (p.x < -28) p.x = W + 20;
+      if (p.x > W + 28) p.x = -20;
+    }
+  }
+
+  function stepResting(dt) {
+    for (var i = state.resting.length - 1; i >= 0; i--) {
+      var p = state.resting[i];
+      p.restAge = (p.restAge || 0) + dt * 16.67;
+      p.rot += p.vr * dt * 0.3;
+      if (p.restAge > 5200) p.a -= 0.012 * dt;
+      if (p.a <= 0.04 || p.restAge > 9000) state.resting.splice(i, 1);
+    }
+  }
+
+  function paintScene(W, H, ts) {
+    var cinematic = cinematicScene();
+    var rays = document.getElementById('tet-rays');
+    var back = document.getElementById('tet-petals');
+    var front = document.getElementById('tet-petals-front');
+    var ctxR = rays && rays.getContext && rays.getContext('2d');
+    var ctxB = back && back.getContext && back.getContext('2d');
+    var ctxF = front && front.getContext && front.getContext('2d');
+    if (ctxR) {
+      ctxR.clearRect(0, 0, W, H);
+      drawAtmosphere(ctxR, W, H, ts, cinematic);
+    }
+    if (ctxF) ctxF.clearRect(0, 0, W, H);
+    var i, p;
+    if (cinematic) {
+      if (ctxB) ctxB.clearRect(0, 0, W, H);
+      if (ctxF) {
+        for (i = 0; i < state.petals.length; i++) drawPetal(ctxF, state.petals[i]);
+        for (i = 0; i < state.front.length; i++) drawPetal(ctxF, state.front[i]);
+        for (i = 0; i < state.resting.length; i++) drawPetal(ctxF, state.resting[i]);
+      }
+    } else {
+      if (ctxB) ctxB.clearRect(0, 0, W, H);
+      if (ctxB) {
+        for (i = 0; i < state.petals.length; i++) drawPetal(ctxB, state.petals[i]);
+      }
+      if (ctxF) {
+        for (i = 0; i < state.front.length; i++) {
+          p = state.front[i];
+          drawPetal(ctxF, p);
+        }
+      }
+    }
+  }
+
+  function adaptFps(ms) {
+    state.frameMs = ms;
+    state.warm++;
+    if (ms > 20) state.slowFrames++;
+    else state.slowFrames = Math.max(0, state.slowFrames - 1);
+    if (state.warm < 55) return;
+    if (state.slowFrames > 10 && state.density > 0.5) {
+      state.density = Math.max(0.5, state.density * 0.86);
+      state.slowFrames = 0;
+      trimPetals();
+    } else if (ms < 14 && state.density < 1 && state.slowFrames === 0) {
+      state.density = Math.min(1, state.density + 0.02);
+    }
+  }
+
+  function trimPetals() {
+    var target = petalCount();
+    var nFront = Math.round(target * 0.24);
+    var nBack = Math.max(18, target - nFront);
+    if (state.petals.length > nBack) state.petals.length = nBack;
+    if (state.front.length > nFront) state.front.length = nFront;
   }
 
   function loop(ts) {
@@ -383,41 +805,84 @@
       stopLoop();
       return;
     }
-    var dt = Math.min(34, ts - (state.last || ts)) / 16.67;
+    var raw = ts - (state.last || ts);
+    var dt = Math.min(34, raw) / 16.67;
     state.last = ts;
+    if (!state.t0) state.t0 = ts;
     if (Math.random() < 0.012 * dt) state.windTarget = (Math.random() - 0.28) * 1.7;
     state.wind += (state.windTarget - state.wind) * 0.03 * dt;
-    stepPetals(state.petals, W, H, dt, false);
-    stepPetals(state.front, W, H, dt, true);
-    paintLayer('tet-petals', state.petals, W, H);
-    paintLayer('tet-petals-front', state.front, W, H);
+    var now = ts;
+    var p0 = performance.now();
+    stepPetals(state.petals, W, H, dt, false, now);
+    stepPetals(state.front, W, H, dt, true, now);
+    stepResting(dt);
+    stepMotes(W, H, dt);
+    paintScene(W, H, ts);
+    state.paintMs = performance.now() - p0;
+    adaptFps(state.paintMs > 0 ? state.paintMs : (raw || 16.7));
     state.raf = requestAnimationFrame(loop);
   }
 
+  function fillPetals(W, H) {
+    var n = petalCount();
+    var nFront = Math.round(n * 0.24);
+    var nBack = Math.max(18, n - nFront);
+    state.petals = [];
+    state.front = [];
+    state.resting = [];
+    state.glintLive = 0;
+    for (var i = 0; i < nBack; i++) {
+      var bp = spawnPetal(W, H, true, false);
+      if (i < Math.round(nBack * 0.62)) bp.depth = 0;
+      else bp.depth = 1;
+      if (bp.depth === 0) {
+        bp.r = (cinematicScene() ? 6 : 5) + Math.random() * 5;
+        bp.s = 0.26 + Math.random() * 0.32;
+        bp.a = cinematicScene() ? 0.40 + Math.random() * 0.18 : 0.32 + Math.random() * 0.16;
+      }
+      state.petals.push(bp);
+    }
+    for (var j = 0; j < nFront; j++) state.front.push(spawnPetal(W, H, true, true));
+    spawnMotes(W, H);
+  }
+
   function startPetals() {
+    if (!state.spritesReady) {
+      preloadAssets().then(function () {
+        if (state.spritesReady && (state.on || gateOpen())) startPetals();
+      });
+      return;
+    }
+    ensureSprites();
+    var rays = ensureCanvas('tet-rays', false);
     var back = ensureCanvas('tet-petals', false);
     var front = ensureCanvas('tet-petals-front', true);
+    var ctxR = rays.getContext && rays.getContext('2d');
     var ctxB = back.getContext && back.getContext('2d');
     var ctxF = front.getContext && front.getContext('2d');
     if (!ctxB || !ctxF) return;
+    if (ctxR) fitCanvas(rays, ctxR);
     fitCanvas(back, ctxB);
     fitCanvas(front, ctxF);
     var W = innerWidth, H = innerHeight;
+    var sceneKey = (cinematicScene() ? 'cine' : 'page') + (overlayLow() ? ':ov' : '') + ':' + W + 'x' + H;
     if (reducedMotion()) {
       stopLoop();
-      drawStatic(ctxB, W, H, false);
-      drawStatic(ctxF, W, H, true);
+      if (!state.motes.length) spawnMotes(W, H);
+      drawStatic(W, H);
+      state.sceneKey = sceneKey;
       return;
     }
-    var n = petalCount();
-    var nFront = Math.round(n * 0.62);
-    var nBack = Math.max(12, n - nFront);
-    state.petals = [];
-    state.front = [];
-    for (var i = 0; i < nBack; i++) state.petals.push(spawnPetal(W, H, true, false));
-    for (var j = 0; j < nFront; j++) state.front.push(spawnPetal(W, H, true, true));
+    if (state.running && state.sceneKey === sceneKey && state.petals.length) {
+      return;
+    }
+    fillPetals(W, H);
     state.last = 0;
+    state.warm = 0;
+    state.density = 1;
+    state.slowFrames = 0;
     state.staticDrawn = false;
+    state.sceneKey = sceneKey;
     if (!state.running) {
       state.running = true;
       state.raf = requestAnimationFrame(loop);
@@ -426,7 +891,7 @@
 
   function teardown() {
     stopLoop();
-    ['tet-bg', 'tet-petals', 'tet-petals-front', 'tet-ribbon', 'tet-greet'].forEach(function (id) {
+    ['tet-bg', 'tet-rays', 'tet-petals', 'tet-petals-front', 'tet-ribbon', 'tet-greet'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.remove();
     });
@@ -520,30 +985,32 @@
     if (!g) return;
     var mo = new MutationObserver(function () {
       if (g.hidden) setTimeout(maybeShowGreeting, 80);
+      if (state.on || !g.hidden) startPetals();
     });
     mo.observe(g, { attributes: true, attributeFilter: ['hidden'] });
   }
 
   function onResize() {
-    if (!state.on) return;
+    if (!state.on && !gateOpen()) return;
+    var rays = document.getElementById('tet-rays');
     var back = document.getElementById('tet-petals');
     var front = document.getElementById('tet-petals-front');
+    var ctxR = rays && rays.getContext && rays.getContext('2d');
     var ctxB = back && back.getContext && back.getContext('2d');
     var ctxF = front && front.getContext && front.getContext('2d');
+    if (rays && ctxR) fitCanvas(rays, ctxR);
     if (back && ctxB) fitCanvas(back, ctxB);
     if (front && ctxF) fitCanvas(front, ctxF);
-    if (reducedMotion()) {
-      if (ctxB) drawStatic(ctxB, innerWidth, innerHeight, false);
-      if (ctxF) drawStatic(ctxF, innerWidth, innerHeight, true);
-    }
+    if (reducedMotion()) drawStatic(innerWidth, innerHeight);
   }
 
   function boot() {
+    preloadAssets();
     apply();
     watchGate();
     watchOrb();
     document.addEventListener('visibilitychange', function () {
-      if (!state.on) return;
+      if (!state.on && !gateOpen()) return;
       if (document.hidden) { stopLoop(); return; }
       if (!reducedMotion() && !state.running) startPetals();
     });
@@ -557,7 +1024,7 @@
       if (window.matchMedia) {
         matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyMeta);
         matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', function () {
-          if (state.on) startPetals();
+          if (state.on || gateOpen()) startPetals();
         });
       }
     } catch (e) {}
@@ -579,6 +1046,38 @@
     setTimeout(function () { refreshGreetingText(); }, 2800);
   }
 
+  function forceGlints(n) {
+    n = n || 3;
+    var lists = [state.front, state.petals];
+    var made = 0;
+    var W = innerWidth, H = innerHeight;
+    state.glintLive = 0;
+    var cand = [];
+    for (var L = 0; L < lists.length; L++) {
+      for (var i = 0; i < lists[L].length; i++) {
+        var p = lists[L][i];
+        if (p.depth === 0) continue;
+        cand.push(p);
+      }
+    }
+    cand.sort(function (a, b) {
+      var ab = inSunBeam(a, W, H) ? 1 : 0;
+      var bb = inSunBeam(b, W, H) ? 1 : 0;
+      if (bb !== ab) return bb - ab;
+      return b.r - a.r;
+    });
+    for (var c = 0; c < cand.length && made < n; c++) {
+      cand[c].glint = 1;
+      cand[c].glintDur = 280;
+      cand[c].glintAge = 110;
+      cand[c].lastGlint = performance.now();
+      made++;
+      state.glintLive++;
+    }
+    paintScene(W, H, performance.now());
+    return made;
+  }
+
   window.HPTet = {
     THEME: THEME,
     on: tetOn,
@@ -588,7 +1087,13 @@
     showGreeting: showGreeting,
     onIdentity: onIdentity,
     petalsRunning: function () { return !!state.running; },
-    petalCount: petalCount
+    petalCount: petalCount,
+    livePetalCount: function () { return state.petals.length + state.front.length + state.resting.length; },
+    lastFrameMs: function () { return state.paintMs || state.frameMs; },
+    density: function () { return state.density; },
+    adaptFps: adaptFps,
+    forceGlints: forceGlints,
+    glintLive: function () { return state.glintLive; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

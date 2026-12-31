@@ -106,6 +106,7 @@ async function gateNight(page) {
 }
 
 async function petalsAlive(page) {
+  await page.waitForFunction(() => window.HPTet && HPTet.petalsRunning && HPTet.petalsRunning(), null, { timeout: 8000 });
   await expect(page.locator('#tet-petals')).toHaveCount(1);
   await expect(page.locator('#tet-petals-front')).toHaveCount(1);
   await expect(page.locator('#tet-petals-front')).toHaveCSS('pointer-events', 'none');

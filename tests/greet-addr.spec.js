@@ -6,7 +6,7 @@ const ART = '/opt/cursor/artifacts';
 const BASE = process.env.HP_BASE || 'http://127.0.0.1:8765';
 
 function wavBytes() {
-  const sampleRate = 8000, seconds = 0.25, n = Math.floor(sampleRate * seconds);
+  const sampleRate = 8000, seconds = 1.6, n = Math.floor(sampleRate * seconds);
   const dataSize = n * 2;
   const buf = Buffer.alloc(44 + dataSize);
   buf.write('RIFF', 0);
