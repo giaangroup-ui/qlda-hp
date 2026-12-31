@@ -69,10 +69,10 @@ async function canvasAlive(page, id) {
     const cv = document.getElementById(cid);
     if (!cv) return '';
     const ctx = cv.getContext('2d');
-    const w = Math.min(120, cv.width), h = Math.min(120, cv.height);
+    const w = cv.width, h = cv.height;
     const d = ctx.getImageData(0, 0, w, h).data;
     let s = 0, a = 0;
-    for (let i = 0; i < d.length; i += 16) { s += d[i] + d[i + 1] + d[i + 3]; a += d[i + 3]; }
+    for (let i = 0; i < d.length; i += 32) { s += d[i] + d[i + 1] + d[i + 3]; a += d[i + 3]; }
     return String(s) + ':' + a + ':' + cv.width + 'x' + cv.height;
   }, id);
   const a = await sample();
