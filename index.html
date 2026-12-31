@@ -2,11 +2,20 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-30.3';</script>
+<script>window.__HP_APP_VER='2026-12-31.1';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
-<meta name="theme-color" content="#00463c">
-<link rel="manifest" href="manifest.webmanifest?v=2026-12-30.3">
+<meta name="theme-color" content="#9f1239">
+<script>
+window.HP_THEME='tet2027';
+(function(){try{
+ var off=localStorage.getItem('hp-tet2027')==='0';
+ var on=localStorage.getItem('hp-tet2027')==='1';
+ var t=Date.now(), season=t>=Date.parse('2026-12-31T00:00:00')&&t<Date.parse('2027-03-01T00:00:00');
+ if(!off&&(on||season)) document.documentElement.classList.add('tet2027');
+}catch(e){}})();
+</script>
+<link rel="manifest" href="manifest.webmanifest?v=2026-12-31.1">
 <link rel="icon" href="app-icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="app-icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,10 +26,10 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-30.3"></script>
-<script src="app-shim.js?v=2026-12-30.3"></script>
-<script src="hp-voice.js?v=2026-12-30.3"></script>
-<script src="kv-jarvis.js?v=2026-12-30.3"></script>
+<script src="firebase-config.js?v=2026-12-31.1"></script>
+<script src="app-shim.js?v=2026-12-31.1"></script>
+<script src="hp-voice.js?v=2026-12-31.1"></script>
+<script src="kv-jarvis.js?v=2026-12-31.1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -853,6 +862,133 @@ html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.
 .tvh .mcb{padding:0 8px!important;gap:3px}
 }
 .kho button{min-width:0;overflow-wrap:anywhere}
+/* Tết 2027: nền hồng, hoa đào, lời chúc */
+#tet-bg,#tet-petals{display:none}
+html.tet2027 #tet-bg,html.tet2027 #tet-petals{display:block}
+#tet-bg{position:fixed;inset:0;z-index:-2;pointer-events:none;background:
+ radial-gradient(120% 80% at 12% -10%,#ffd6e4 0%,transparent 52%),
+ radial-gradient(90% 70% at 100% 0%,#ffe8c8 0%,transparent 46%),
+ linear-gradient(180deg,#fff5f8 0%,#ffe4ee 48%,#ffd6e6 100%)}
+#tet-petals{position:fixed;inset:0;z-index:-1;pointer-events:none;width:100%;height:100%}
+html.tet2027{color-scheme:light dark;
+ --bg:light-dark(#fff6f8,#1a0c14);--ink:light-dark(#3f1224,#fdeef4);--mut:light-dark(#7a4458,#e4b8c8);
+ --ln:light-dark(#f0c4d2,#5a2a40);--pan:light-dark(#ffe8ef,#2a1220);
+ --g:#9f1239;--g2:#be185d;--lime:#f6d98a;--neon:#f3c56b;
+ --cor:#e11d48;--corT:light-dark(#be123c,#fb7185);--corB:light-dark(#ffe4e8,#4a1524);
+ --amb:light-dark(#a16207,#f5d08a);--ambB:light-dark(#fff4d6,#3d2a10)}
+html.tet2027[data-theme=light]{color-scheme:light}
+html.tet2027[data-theme=dark]{color-scheme:dark}
+html.tet2027[data-theme=dark] #tet-bg{background:
+ radial-gradient(120% 80% at 18% -8%,rgba(244,114,182,.28) 0%,transparent 50%),
+ radial-gradient(80% 60% at 100% 10%,rgba(245,208,138,.16) 0%,transparent 42%),
+ linear-gradient(180deg,#2a1020 0%,#1a0c14 52%,#140910 100%)}
+@media(prefers-color-scheme:dark){
+ html.tet2027:not([data-theme=light]) #tet-bg{background:
+  radial-gradient(120% 80% at 18% -8%,rgba(244,114,182,.28) 0%,transparent 50%),
+  radial-gradient(80% 60% at 100% 10%,rgba(245,208,138,.16) 0%,transparent 42%),
+  linear-gradient(180deg,#2a1020 0%,#1a0c14 52%,#140910 100%)}
+}
+html.tet2027,html.tet2027 body{background:transparent}
+html.tet2027 body{color:var(--ink)}
+html.tet2027 header.top,html.tet2027 .hero{background:linear-gradient(135deg,#9f1239 0%,#be185d 58%,#9d174d 100%);color:#fff7ea}
+html.tet2027[data-theme=dark] header.top,html.tet2027[data-theme=dark] .hero{background:
+ radial-gradient(90% 70% at 80% 0%,rgba(244,114,182,.28),transparent 50%),
+ linear-gradient(160deg,#4a1530 0%,#2a1020 58%,#1a0c14 100%)}
+@media(prefers-color-scheme:dark){
+ html.tet2027:not([data-theme=light]) header.top,html.tet2027:not([data-theme=light]) .hero{background:
+  radial-gradient(90% 70% at 80% 0%,rgba(244,114,182,.28),transparent 50%),
+  linear-gradient(160deg,#4a1530 0%,#2a1020 58%,#1a0c14 100%)}
+}
+html.tet2027 .hero p.sub,html.tet2027 .kpi span,html.tet2027 .top span{color:#fde8b0}
+html.tet2027 .kpi small{color:rgba(253,232,176,.82)}
+html.tet2027 .kpis{border-top-color:rgba(253,232,176,.35)}
+html.tet2027 .brief{background:rgba(255,255,255,.1);border-color:rgba(253,232,176,.32)}
+html.tet2027 .brief .hd b{color:#f6d98a}
+html.tet2027 .btn.neon,html.tet2027 .mark{background:var(--neon);color:#5b1230}
+html.tet2027 .hero .btn.line{border-color:rgba(253,232,176,.5);color:#fff7ea}
+html.tet2027 nav.tabs{background:light-dark(rgba(255,246,248,.94),rgba(26,12,20,.94))}
+html.tet2027 nav.tabs a[aria-current]{color:var(--g2)}
+html.tet2027[data-theme=dark] nav.tabs a[aria-current]{color:var(--neon)}
+@media(prefers-color-scheme:dark){html.tet2027:not([data-theme=light]) nav.tabs a[aria-current]{color:var(--neon)}}
+html.tet2027 .chip[aria-pressed=true],html.tet2027 .pill.on{background:var(--g);border-color:var(--g);color:#fff}
+html.tet2027 .tag.ready{background:#f6d98a;color:#5b1230}
+html.tet2027 .dot.xong,html.tet2027 .gb{background:var(--g2)}
+html.tet2027 .fin .fb i+i,html.tet2027 .bar3 i+i{background:var(--g2)}
+html.tet2027 .fin .fb i,html.tet2027 .bar3 i{background:#f6d98a}
+html.tet2027 .stage{background:radial-gradient(120% 80% at 50% 0%,#be185d 0%,#9f1239 55%,#6b1234 100%)}
+html.tet2027 .gate{background:transparent;color:#fff7ea}
+html.tet2027 .gate .gbgx{background:
+ radial-gradient(80% 60% at 50% 20%,rgba(255,214,228,.35),transparent 60%),
+ linear-gradient(180deg,#9f1239 0%,#6b1234 55%,#4a1530 100%);filter:none;animation:none}
+html.tet2027 .gk{color:#f6d98a}
+html.tet2027 .gsay{background:rgba(255,255,255,.14);border-color:rgba(246,217,138,.38)}
+html.tet2027 .gnote{color:#fde8b0}
+html.tet2027 .gmute{border-color:rgba(246,217,138,.5);color:#fff7ea}
+html.tet2027 .gkv::before{background:radial-gradient(circle,rgba(246,217,138,.32),rgba(246,217,138,0) 70%)}
+html.tet2027 #hp-sleep-screen{background:radial-gradient(80% 60% at 50% 30%,#4a1530 0%,#1a0c14 70%,#12080e 100%);color:#fdeef4}
+html.tet2027 #hp-sleep-clock{color:#fff4e4}
+html.tet2027 #hp-sleep-line{color:#e4b8c8}
+html.tet2027 #hp-sleep-wake{border-color:rgba(246,217,138,.5);background:rgba(246,217,138,.14);color:#f6d98a}
+html.tet2027.hp-sleeping,html.tet2027.hp-sleeping body{background:#1a0c14}
+html.tet2027 .tv{background:#3a1526;box-shadow:0 18px 40px rgba(80,16,40,.35),inset 0 0 0 2px #5a2a40}
+html.tet2027 .tv::after{background:linear-gradient(#5a2a40,#3a1526)}
+html.tet2027 .scr{background:radial-gradient(120% 90% at 30% 0%,#6b2144 0%,#3a1526 55%,#1a0c14 100%);color:#fff4ea}
+html.tet2027 .tvh{border-bottom-color:rgba(246,217,138,.22)}
+html.tet2027 .tvh button{border-color:rgba(246,217,138,.35);color:#fff4ea}
+html.tet2027 .tvt time{color:#f6d98a}
+html.tet2027 .tick{background:#f6d98a;color:#5b1230}
+html.tet2027 .mcset,html.tet2027 .mcset .mcnote,html.tet2027 .lawbox .lsub,html.tet2027 .lawstat,html.tet2027 .lawl li small,html.tet2027 .lawbox .lempty{color:#fde8b0}
+html.tet2027 .mcset button[aria-pressed=true],html.tet2027 .tv.mc .mcb,html.tet2027 .tvmc .mcv,html.tet2027 .lawbox .lawgo,html.tet2027 .lawcats button[aria-pressed=true],html.tet2027 .vpills button[aria-pressed=true]{background:var(--neon);color:#5b1230;border-color:var(--neon)}
+html.tet2027 .tvh .mcb{color:#f6d98a;border-color:rgba(246,217,138,.55)}
+html.tet2027 .tvmc .mcwave i{background:#f6d98a}
+html.tet2027 .tvmc .mcaura{background:radial-gradient(circle,rgba(246,217,138,.22),rgba(246,217,138,0) 68%)}
+html.tet2027 .lawbox{border-color:rgba(246,217,138,.28)}
+html.tet2027 .lawq input{border-color:rgba(246,217,138,.4)}
+html.tet2027 .lawq input::placeholder{color:#fde8b0}
+html.tet2027 .lawl .ck.ok{background:rgba(246,217,138,.22);color:#f6d98a}
+html.tet2027 .kvc p.u{background:#f6d98a;color:#5b1230}
+html.tet2027 .ag.talk .nm{background:var(--neon);color:#5b1230}
+html.tet2027 .ag .say i{background:#be185d}
+html.tet2027 .gbub b{color:#9f1239}
+html.tet2027 .ag .nm{background:rgba(90,18,48,.82)}
+html.tet2027 .dlg{background:rgba(80,16,40,.5)}
+html.tet2027 .ring{background:rgba(80,16,40,.75)}
+html.tet2027 .lawd{background:rgba(80,16,40,.72)}
+html.tet2027[data-theme=light] .toast button{color:#9f1239}
+html.tet2027 .fab{border-color:#fff6f8;box-shadow:0 10px 26px rgba(120,20,50,.35)}
+html.tet2027 #tet-ribbon{flex:1 1 140px;min-width:0;margin:0 4px;padding:4px 10px;border-radius:999px;background:rgba(255,247,234,.16);border:1px solid rgba(246,217,138,.45);color:#fff4d6;font:600 12.5px/1.3 Inter,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+html.tet2027 header.top{flex-wrap:wrap}
+#tet-greet{position:fixed;inset:0;z-index:88;display:grid;place-items:center;padding:max(18px,env(safe-area-inset-top,0px)) 16px max(18px,env(safe-area-inset-bottom,0px));background:rgba(90,18,48,.38);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#tet-greet[hidden]{display:none!important}
+.tet-greet-card{position:relative;width:min(420px,100%);padding:26px 22px 22px;border-radius:24px;background:linear-gradient(165deg,#fff7ea 0%,#ffe4ee 55%,#ffd0e0 100%);color:#5b1230;box-shadow:0 22px 50px rgba(90,18,48,.28);border:1px solid rgba(246,217,138,.7);text-align:center}
+.tet-greet-card h2{font-family:"Inter Tight",Inter,sans-serif;font-size:clamp(24px,6vw,32px);margin:6px 0 10px;color:#9f1239}
+.tet-greet-kicker{margin:0;letter-spacing:.18em;font:700 11px Inter,sans-serif;color:#a16207;text-transform:uppercase}
+.tet-greet-line{margin:0 0 8px;font-size:17px;line-height:1.5;font-weight:600}
+.tet-greet-team{margin:0;font-size:14.5px;line-height:1.5;color:#7a4458}
+#tet-greet-x{position:absolute;right:10px;top:10px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(159,18,57,.1);color:#9f1239;font-size:22px;line-height:1}
+html.tet2027[data-theme=dark] .tet-greet-card{background:linear-gradient(165deg,#3a1526 0%,#2a1020 60%,#4a1530 100%);color:#fdeef4;border-color:rgba(246,217,138,.4)}
+html.tet2027[data-theme=dark] .tet-greet-card h2{color:#f6d98a}
+html.tet2027[data-theme=dark] .tet-greet-team{color:#e4b8c8}
+html.tet2027[data-theme=dark] #tet-greet-x{background:rgba(246,217,138,.14);color:#f6d98a}
+@media(prefers-color-scheme:dark){
+ html.tet2027:not([data-theme=light]) .tet-greet-card{background:linear-gradient(165deg,#3a1526 0%,#2a1020 60%,#4a1530 100%);color:#fdeef4;border-color:rgba(246,217,138,.4)}
+ html.tet2027:not([data-theme=light]) .tet-greet-card h2{color:#f6d98a}
+ html.tet2027:not([data-theme=light]) .tet-greet-team{color:#e4b8c8}
+ html.tet2027:not([data-theme=light]) #tet-greet-x{background:rgba(246,217,138,.14);color:#f6d98a}
+}
+html.tet2027 #kv-jarvis-overlay{background:radial-gradient(120% 80% at 50% 18%,#3a1528 0%,#1a0c14 58%,#12080e 100%);color:#fdeef4}
+html.tet2027 #kv-jarvis-overlay:before{background:radial-gradient(circle at 58% 36%,rgba(244,114,182,.22),transparent 38%),radial-gradient(circle at 62% 62%,rgba(246,217,138,.14),transparent 48%),radial-gradient(circle at 50% 50%,rgba(251,191,36,.08),transparent 62%)}
+html.tet2027 #kv-jarvis-who,html.tet2027 #kv-jarvis-settings-btn,html.tet2027 #kv-jarvis-sheet-card,html.tet2027 #kv-jarvis-dock{border-color:rgba(246,217,138,.32);background:rgba(42,16,28,.62)}
+html.tet2027 #kv-jarvis-name,html.tet2027 #kv-jarvis-sheet-head b,html.tet2027 #kv-jarvis-caption{color:#fff4e4}
+html.tet2027 #kv-jarvis-chathead,html.tet2027 #kv-jarvis-status,html.tet2027 #kv-jarvis-count{color:#f6d98a}
+html.tet2027 #kv-jarvis-ring .fg{stroke:#f6d98a;filter:drop-shadow(0 0 6px #f6d98a)}
+html.tet2027 #kv-jarvis-chat .jv-msg.kv{background:rgba(244,114,182,.16);border-color:rgba(244,114,182,.32);color:#fff4e4}
+html.tet2027 #kv-jarvis-chat .jv-msg.me{background:rgba(246,217,138,.18);border-color:rgba(246,217,138,.34);color:#fff4e4}
+html.tet2027 #kv-jarvis-quick-send,html.tet2027 #kv-jarvis-voices button[aria-pressed=true]{background:#f6d98a;color:#5b1230;border-color:#f6d98a}
+html.tet2027 #kv-mini-orb,html.tet2027 #kv-jarvis-mini{filter:drop-shadow(0 0 12px rgba(244,114,182,.7))}
+html.tet2027 #kv-goi-pi,html.tet2027 #kv-wake-btn{border-color:rgba(246,217,138,.5);color:#fff7ea}
+html.tet2027 #kv-goi-pi[aria-pressed=true],html.tet2027 #kv-wake-btn[aria-pressed=true]{background:#f6d98a;color:#5b1230;border-color:#f6d98a}
+@media(max-width:700px){html.tet2027 #tet-ribbon{order:5;flex:1 1 100%;margin:6px 0 0}}
 </style>
 </head>
 <body>
@@ -1924,7 +2060,7 @@ function incoming(d){if(!d||d.to!==myPid()||!S.pp.has(d.from))return;const ph=st
 /* ---------- Mùa lễ: Giáng sinh (1 đến 26/12), Tết Dương lịch (31/12 đến 2/1) ---------- */
 function season(d){d=d||new Date();const m=d.getMonth()+1,day=d.getDate();if((m===12&&day===31)||(m===1&&day<=2))return 'ny';if(m===12&&day<=26)return 'xmas';return ''}
 let SSN={k:null,raf:0,fl:[],fw:[],fwUntil:0};
-function seasonApply(){const on=PREF('mua','1')==='1';const k=on?season():'';const anim=!!k&&!document.documentElement.classList.contains('calm')&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);const key=k+(anim?'+':'');if(key===SSN.key)return;SSN.key=key;SSN.k=k;
+function seasonApply(){const on=PREF('mua','1')==='1';let k=on?season():'';if(k==='ny'&&(document.documentElement.classList.contains('tet2027')||(window.HPTet&&HPTet.on&&HPTet.on())))k='';const anim=!!k&&!document.documentElement.classList.contains('calm')&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);const key=k+(anim?'+':'');if(key===SSN.key)return;SSN.key=key;SSN.k=k;
  document.querySelectorAll('.xlights,.xwish,#ssn,.fab .xhat,#xbg,.xmus').forEach(e=>e.remove());cancelAnimationFrame(SSN.raf);SSN.fl=[];SSN.fw=[];
  // Đêm Noel: nền ảnh quảng trường tuyết, giao diện tối, linh vật đội mũ
  const night=!!k;document.documentElement.classList.toggle('xnight',night);const hat=k==='xmas';if(hat!==XHAT){XHAT=hat;try{render()}catch(e){}try{const g=$('#garden .gst');if(g)g.dataset.k='';rGarden()}catch(e){}try{const mb=$('#mybug');if(mb){mb.dataset.k='';mbInit()}}catch(e){}}
@@ -2374,7 +2510,7 @@ async function gateSpeak(L){const box=$('#gsay2'),g=$('#gate');g.classList.add('
   else{for(const t of L){box.textContent=t;await new Promise(r=>setTimeout(r,2600))}}}catch(e){}
  g.classList.remove('talk');box.textContent=L[L.length-1]}
 function gateShow(){const g=$('#gate');if(!g)return;if(PREF('gate','1')==='0')return;let seen=false;try{seen=sessionStorage.getItem('hp-gate')==='1'}catch(e){}if(seen)return;$('#gant').innerHTML=crit('kien','cr');g.hidden=false;$('#g-open').focus()}
-function gateIn(){const g=$('#gate');try{sessionStorage.setItem('hp-gate','1')}catch(e){}clearTimeout(GA.speakTimer);GA.speakTimer=null;natureStop();piStop();try{TTS?.stop?.()}catch(e){}try{HPVoice?.stop()}catch(e){}g.hidden=true;try{kvSyncHome()}catch(_){}}
+function gateIn(){const g=$('#gate');try{sessionStorage.setItem('hp-gate','1')}catch(e){}clearTimeout(GA.speakTimer);GA.speakTimer=null;natureStop();piStop();try{TTS?.stop?.()}catch(e){}try{HPVoice?.stop()}catch(e){}g.hidden=true;try{kvSyncHome()}catch(_){}try{if(window.HPTet)HPTet.apply()}catch(_){}}
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='g-open'){const g=$('#gate');t.hidden=true;$('#g-in').hidden=false;$('#g-mute').hidden=false;g.querySelector('.gnote').hidden=true;g.classList.add('on');try{HPVoice?.unlock()}catch(_){ }natureStart();clearTimeout(GA.speakTimer);GA.speakTimer=null;if(!GA.muted&&!(window.HPVoice&&HPVoice.muted()))gateSpeak(gateLines());$('#g-in').focus();return}
  if(t.id==='g-in'){gateIn();return}
@@ -2388,7 +2524,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#gate').hidden)
 /* ---------- Cài đặt ---------- */
 const PREF=(k,d)=>{try{const v=localStorage.getItem('hp-'+k);return v===null?d:v}catch(e){return d}};
 const PSET=(k,v)=>{try{localStorage.setItem('hp-'+k,v)}catch(e){}};
-function applyPrefs(){const fz=PREF('font','1');const m=document.querySelector('main');if(m)m.style.zoom=fz==='1'?'':fz;document.documentElement.classList.toggle('calm',PREF('calm','0')==='1');try{seasonApply()}catch(e){}}
+function applyPrefs(){const fz=PREF('font','1');const m=document.querySelector('main');if(m)m.style.zoom=fz==='1'?'':fz;document.documentElement.classList.toggle('calm',PREF('calm','0')==='1');try{if(window.HPTet)HPTet.apply()}catch(e){}try{seasonApply()}catch(e){}}
 function setSeg(name,opts,cur){return `<div class="seg" role="group">${opts.map(([v,l])=>`<button data-set="${name}" data-v="${v}" aria-pressed="${String(v===cur)}">${l}</button>`).join('')}</div>`}
 // ---------- Vai trò và quyền ----------
 // Nhân viên tự chọn chức danh (có hiệu lực ngay). Quyền Quản lý (sếp) phải được quản trị duyệt; luật Firestore chặn tự nâng quyền.
@@ -2464,6 +2600,7 @@ function rSet(){const el=$('#setd');if(!el||el.hidden)return;const me=myPid(),ca
  el.innerHTML=`<div class="box"><div class="sh-top"><h2 id="setd-t">Cài đặt</h2><span class="sp"></span><button class="btn line sm" data-setx>Đóng</button></div>
  <section><h3>Linh vật của ${esc(kvX())}</h3>${can?`<div class="who">${crit(cur,'cr')}<div><b>${esc(CR[cur][0])}</b><br><span class="mut sm">Chạm một con bên dưới để đổi, đổi lại lúc nào cũng được.</span></div></div><div class="crgrid">${CRK.filter(k=>k!=='kien').map(k=>`<button data-setcr="${k}" aria-pressed="${String(k===cur)}">${crit(k,'cr')}${esc(CR[k][0])}</button>`).join('')}</div>`:'<p class="mut sm">Bạn chọn đúng tên của mình ở trang Đội trước, rồi quay lại đây để chọn linh vật.</p>'}</section>
  <section><h3>MC Hợp Phát · Giọng đọc</h3>${voiceSeg()}<div style="height:8px"></div>${setSeg('vrate',[['0.88','Chậm'],['1','Vừa'],['1.1','Nhanh']],String(HPVoice?HPVoice.rate():1))}<p class="mut sm" style="margin:8px 0 0">Kiến Vàng giữ nguyên hình linh vật. Đổi giọng chỉ đổi cách nói. Có 6 giọng neural: Hoài My, Nam Minh, Trẻ con, Ông già, Nam lồng tiếng và Nữ kể chuyện. Mọi câu nói, kể cả tên việc, tên người và tin pháp luật, đều dùng giọng đang chọn.</p><div class="seg" style="margin-top:8px"><button data-mctest="1">Nghe thử</button></div></section>
+ <section><h3>Giao diện Tết hồng 2027</h3>${setSeg('tet2027',[['1','Bật nền hồng, hoa đào'],['0','Tắt']],(window.HPTet&&HPTet.on&&HPTet.on())?'1':'0')}<p class="mut sm" style="margin:8px 0 0">Nền hồng, hoa đào rơi và lời chúc năm mới cho cả đội. Mặc định bật đến hết Tết tháng 2/2027. Tắt lúc nào cũng được.</p></section>
  <section><h3>Trang trí theo mùa</h3>${setSeg('mua',[['1','Bật tuyết, đèn, pháo hoa'],['0','Tắt']],PREF('mua','1'))}<p class="mut sm" style="margin:8px 0 0">Giáng sinh từ 1 đến 26/12, Tết Dương lịch từ 31/12 đến 2/1. Máy đang bật Giảm chuyển động thì không có tuyết, pháo hoa.</p></section>
  <section><h3>Cổng chào khi mở app</h3>${setSeg('gate',[['1','Hiện cổng'],['0','Bỏ qua cổng']],PREF('gate','1'))}<div style="height:8px"></div>${setSeg('nature',[['1','Có tiếng thiên nhiên'],['0','Không nhạc nền']],PREF('nature','1'))}</section>
  <section><h3>Kiến Vàng</h3>${setSeg('kv',[['0','Đi tuần khắp app'],['1','Nghỉ ở góc phải']],kvRest()?'1':'0')}<div style="height:8px"></div>${setSeg('kvnhac',[['1','Nhắc việc vài lần mỗi ngày'],['0','Chỉ khi chạm vào']],PREF('kvnhac','1'))}<div style="height:8px"></div>${setSeg('kvvoice',[['1','Đọc thành tiếng'],['0','Chỉ hiện chữ']],PREF('kvvoice','1'))}
@@ -2737,6 +2874,7 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-extra.js?v=2026-12-30.3"></script>
+<script src="hp-tet.js?v=2026-12-31.1"></script>
+<script src="hp-extra.js?v=2026-12-31.1"></script>
 </body>
 </html>
