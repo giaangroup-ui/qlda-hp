@@ -34,7 +34,6 @@ async function boot(page, role, theme, browserName, extra) {
   await page.addInitScript((opt) => {
     const r = opt.role, th = opt.theme, bn = opt.browserName;
     window.__HP_TEST_ROLE = r;
-    window.__HP_TEST_FORCE_LEGACY = true;
     try { localStorage.setItem('hp-test-role', r); } catch (e) {}
     try { sessionStorage.setItem('hp-gate', '1'); } catch (e) {}
     try { localStorage.setItem('hp-gate', '0'); } catch (e) {}

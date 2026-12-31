@@ -32,8 +32,6 @@
     chat: [],
     chatAt: 0,
     greetWait: null,
-    engine: 'legacy',
-    liveWait: null,
     bargeRaf: 0,
     bargeStream: null,
     bargeCtx: null,
@@ -238,9 +236,7 @@
     var A = addr();
     var X = A.Xung || 'Bạn';
     var line = 'Alooo! PI đây! ' + X + ' vừa mở cửa là PI có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
-    var mem = '';
-    try { mem = (window.HPLive && HPLive.memory && HPLive.memory()) || ''; } catch (eM) {}
-    if (recentHistory() || mem) line += ' Mình nói tiếp chuyện lúc nãy nha?';
+    if (recentHistory()) line += ' Mình nói tiếp chuyện lúc nãy nha?';
     return line;
   }
 
@@ -282,43 +278,18 @@
   function voiceCommand(text) {
     var t = nrm(text);
     if (!t) return null;
-    try {
-      if (window.HPLive && typeof HPLive.parseVoiceCmd === 'function') {
-        var liveCmd = HPLive.parseVoiceCmd(text);
-        if (liveCmd) {
-          if (liveCmd.style === 'child') liveCmd.say = 'Hihi, PI đổi giọng cô bé rồi nè!';
-          else if (liveCmd.style === 'mature') liveCmd.say = 'PI nói giọng trưởng thành rồi nha.';
-          else if (liveCmd.style === 'expert') liveCmd.say = 'PI nói giọng chuyên gia, chậm và rõ hơn rồi ạ.';
-          else if (liveCmd.style === 'mc') liveCmd.say = 'PI lên giọng MC rồi đây!';
-          else if (liveCmd.style === 'male') liveCmd.say = 'PI nói giọng nam rồi nha.';
-          else if (liveCmd.style === 'maleDeep') liveCmd.say = 'PI nói giọng nam trầm rồi nha.';
-          else if (liveCmd.style === 'cute') liveCmd.say = 'PI về giọng mặc định rồi nè!';
-          else if (liveCmd.soft) liveCmd.say = 'PI nói nhỏ nhẹ hơn rồi nè.';
-          else if (liveCmd.slow) liveCmd.say = 'PI nói chậm lại rồi nha.';
-          return liveCmd;
-        }
-      }
-    } catch (eL) {}
-    if (/(giong mac dinh|giong cu|giong con gai)/.test(t)) {
-      return { style: 'cute', say: 'PI về giọng mặc định rồi nè!' };
-    }
-    if (/\b(giong nam tram|nam tram|nam truong thanh|giong nam so 3|nam so 3|nam am|giong anh)\b/.test(t)) {
-      return { style: 'maleDeep', male: true, say: 'PI nói giọng nam trầm rồi nha.' };
-    }
-    if (/(doi giong co be|giong co be|giong em be|giong tre con|em be)/.test(t) || t === 'pi doi giong co be') {
+    if (/\b(pi\s+)?(doi giong co be|giong co be|giong tre con)\b/.test(t) || t === 'pi doi giong co be') {
       return { style: 'child', say: 'Hihi, PI đổi giọng cô bé rồi nè!' };
     }
     if (/\b(pi\s+)?(noi giong truong thanh|giong truong thanh)\b/.test(t)) {
       return { style: 'mature', say: 'PI nói giọng trưởng thành rồi nha.' };
     }
     if (/\b(pi\s+)?(noi giong chuyen gia|giong chuyen gia)\b/.test(t)) {
-      return { style: 'expert', say: 'PI nói giọng chuyên gia, chậm và rõ hơn rồi ạ.' };
+      var male = /\b(nam|con trai|giong nam)\b/.test(t);
+      return { style: 'expert', male: male, say: male ? 'PI nói giọng chuyên gia nam rồi ạ.' : 'PI nói giọng chuyên gia, chậm và rõ hơn rồi ạ.' };
     }
     if (/\b(pi\s+)?(noi giong mc|giong mc)\b/.test(t)) {
       return { style: 'mc', say: 'PI lên giọng MC rồi đây!' };
-    }
-    if (/\b(pi\s+)?(noi giong nam|giong nam|giong con trai)\b/.test(t)) {
-      return { style: 'male', male: true, say: 'PI nói giọng nam rồi nha.' };
     }
     if (/\b(pi\s+)?(noi nho nhe hon|nho nhe hon|noi nho hon)\b/.test(t)) {
       return { soft: true, say: 'PI nói nhỏ nhẹ hơn rồi nè.' };
@@ -332,110 +303,10 @@
   function applyVoiceCommand(cmd) {
     try {
       if (!window.HPVoice) return;
-      if (cmd.style === 'child' || cmd.style === 'mature' || cmd.style === 'expert' || cmd.style === 'mc') {
-        HPVoice.setPiStyle(cmd.style, { male: false });
-      } else if (cmd.style === 'male' || cmd.style === 'maleDeep') {
-        HPVoice.setPiStyle('expert', { male: true });
-      } else if (cmd.style === 'cute') {
-        HPVoice.setPiStyle('cute', { male: false });
-      }
+      if (cmd.style) HPVoice.setPiStyle(cmd.style, { male: !!cmd.male });
       if (cmd.soft) HPVoice.setPiSoft(true);
       if (cmd.slow) HPVoice.setPiSlow(true);
     } catch (e) {}
-  }
-
-  function liveOn() {
-    try { return G.engine === 'live' && window.HPLive && HPLive.active && HPLive.active(); } catch (e) { return false; }
-  }
-
-  function liveHooks() {
-    return {
-      addr: addr,
-      history: function () { return G.chat.slice(); },
-      who: function () {
-        var A = addr();
-        var name = A.goi || A.xung || '';
-        var role = '';
-        try {
-          if (window.__HP && window.__HP.S && window.__HP.S.owner) role = 'chủ app / kiến trúc sư điều hành QLDA Hợp Phát';
-          else if (window.__HP && window.__HP.myPid && window.__HP.pname) role = 'thành viên đội';
-        } catch (e) {}
-        return { name: name, role: role };
-      },
-      appCtx: function () {
-        try {
-          var H = window.__HP;
-          if (!H || typeof H.tasks !== 'function') return '';
-          var S = H.S || {};
-          var pid = H.myPid && H.myPid();
-          var all = H.tasks() || [];
-          var mine = all.filter(function (t) { return t && !t.xong && (S.owner || t.nguoi === pid); });
-          var late = mine.filter(function (t) { return t.han && H.today && t.han < H.today(); });
-          var pj = (H.projects && H.projects()) || [];
-          return mine.length + ' việc chưa xong' + (late.length ? ', ' + late.length + ' việc trễ' : '') + ', ' + pj.length + ' dự án';
-        } catch (e) { return ''; }
-      },
-      greetLine: greetLine,
-      muted: muted,
-      micOff: function () { return !!G.micOff; },
-      needGesture: function () { return !!G.needGesture; },
-      unlock: unlock,
-      onPhase: function (p) { if (visible() && !G.entered) setPhase(p || 'idle'); },
-      onCaption: function (text) { if (text) { G.lastSay = text; cap(text, true); } },
-      onGreeting: function (line) {
-        G.greeted = true;
-        G.started = true;
-        G.lastSay = line;
-        pushTurn('assistant', line);
-      },
-      pushTurn: pushTurn,
-      onHeard: function (text) { if (text) cap(text, true); },
-      onEnter: function () { enter(); },
-      onEnterSpoken: function () { enterSpoken(); },
-      onMicDenied: function () {
-        G.micDenied = true;
-        hint(true, 'Chạm 3 lần để vào app');
-      },
-      onNeedTap: function () {
-        G.needGesture = true;
-        hint(true, 'Chạm để nói tiếp');
-        cap('Chạm để nói tiếp', true);
-      },
-      onResume: function () {
-        G.needGesture = false;
-        hint(false);
-      },
-      onVoice: function () {}
-    };
-  }
-
-  async function tryLive() {
-    if (!window.HPLive || typeof HPLive.start !== 'function') return false;
-    try {
-      if (window.__HP_TEST_FORCE_LEGACY) return false;
-    } catch (e) {}
-    var ok = false;
-    try { ok = await HPLive.start(liveHooks()); } catch (e2) { ok = false; }
-    if (ok) {
-      G.engine = 'live';
-      G.greeted = true;
-      G.started = true;
-      G.ended = false;
-      G.srMissing = false;
-      hint(false);
-      return true;
-    }
-    try {
-      var why = HPLive.fallbackReason && HPLive.fallbackReason();
-      if (why) console.warn('PI Live fallback', why);
-    } catch (e3) {}
-    G.engine = 'legacy';
-    return false;
-  }
-
-  function stopLive() {
-    try { if (window.HPLive && HPLive.stop) HPLive.stop(); } catch (e) {}
-    if (G.engine === 'live') G.engine = 'legacy';
   }
 
   function piSystem() {
@@ -630,12 +501,6 @@
     stopBargeWatch();
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
     clearPiVoice();
-    if (liveOn()) {
-      try { HPLive.interrupt(); } catch (eL) {}
-      if (G.ended || G.micOff || muted()) setPhase('idle');
-      else setPhase('listening');
-      return;
-    }
     if (G.ended || G.micOff || muted()) {
       setPhase('idle');
       return;
@@ -648,8 +513,6 @@
     G.entered = true;
     stopListen();
     stopBargeWatch();
-    stopLive();
-    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
     stopPaint();
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
     clearPiVoice();
@@ -685,10 +548,6 @@
       return;
     }
     cap(said, true);
-    if (liveOn()) {
-      await HPLive.handleHeard(said);
-      return;
-    }
     if (isEnter(said)) {
       await enterSpoken();
       return;
@@ -720,10 +579,6 @@
 
   function startListen() {
     if (!canListen()) return;
-    if (liveOn()) {
-      setPhase(G.micOff ? 'idle' : 'listening');
-      return;
-    }
     stopListen();
     stopBargeWatch();
     var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -846,7 +701,6 @@
   async function startConversation(fromGesture) {
     if (!visible() || G.entered) return;
     if (fromGesture) unlock();
-    try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eW) {}
     G.needGesture = false;
     if (muted()) {
       if (!G.greeted) {
@@ -861,24 +715,11 @@
       return;
     }
     if (!G.greeted) {
-      await waitIdentity(2500);
-      if (!identityReady()) await waitIdentity(1500);
-      if (!visible() || G.entered) return;
-      var pack = loadChat();
-      G.chat = pack.turns.slice(-HIST_MAX);
-      G.chatAt = pack.t || 0;
-      var liveOk = await tryLive();
-      if (liveOk) return;
       await greet();
       return;
     }
     G.started = true;
     G.ended = false;
-    if (liveOn()) {
-      try { HPLive.setMicOff(!!G.micOff); } catch (eL) {}
-      setPhase(G.micOff ? 'idle' : 'listening');
-      return;
-    }
     if (!G.micOff) startListen();
   }
 
@@ -935,10 +776,8 @@
     if (G.micOff) {
       stopListen();
       stopBargeWatch();
-      try { if (liveOn()) HPLive.setMicOff(true); } catch (eL) {}
       if (G.phase === 'listening') setPhase('idle');
     } else if (canListen() && G.phase !== 'speaking' && G.phase !== 'thinking') {
-      try { if (liveOn()) HPLive.setMicOff(false); } catch (eL2) {}
       startListen();
     }
     paintControls();
@@ -954,10 +793,7 @@
     if (on) {
       G.speakGen++;
       stopBargeWatch();
-      try { if (liveOn()) HPLive.setMuted(true); } catch (eL) {}
       setPhase(G.phase === 'listening' ? 'listening' : 'idle');
-    } else {
-      try { if (liveOn()) HPLive.setMuted(false); } catch (eL2) {}
     }
     paintControls();
   }
@@ -967,8 +803,6 @@
     G.speakGen++;
     stopListen();
     stopBargeWatch();
-    stopLive();
-    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
     clearPiVoice();
     setPhase('idle');
@@ -1137,7 +971,6 @@
     G.greeted = false;
     G.started = false;
     G.ended = false;
-    G.engine = 'legacy';
     G.needGesture = false;
     G.taps = [];
     G.lastSay = '';
@@ -1192,15 +1025,6 @@
     lastSay: function () { return G.lastSay; },
     needGesture: function () { return !!G.needGesture; },
     voiceCommand: voiceCommand,
-    piSystem: piSystem,
-    engine: function () { return G.engine; },
-    live: liveOn
+    piSystem: piSystem
   };
-
-  document.addEventListener('visibilitychange', function () {
-    if (!visible() || G.entered || G.ended) return;
-    if (!liveOn()) return;
-    if (document.hidden) return;
-    try { HPLive.resumeFromBackground(); } catch (e) {}
-  });
 })();
