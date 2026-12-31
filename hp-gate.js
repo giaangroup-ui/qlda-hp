@@ -1,0 +1,454 @@
+/* QLDA Hợp Phát – cổng chào chỉ còn quả cầu J.A.R.V.I.S. */
+(function () {
+  'use strict';
+
+  var G = {
+    phase: 'idle',
+    greeted: false,
+    entered: false,
+    lastTap: 0,
+    lastLine: -1,
+    rec: null,
+    recGen: 0,
+    raf: 0,
+    silence: 0,
+    heard: '',
+    micDenied: false,
+    srMissing: false,
+    holdTimer: 0,
+    held: false,
+    chat: []
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function gateEl() { return $('gate'); }
+  function visible() {
+    var g = gateEl();
+    return !!(g && !g.hidden);
+  }
+
+  function prefGateOn() {
+    try {
+      var v = localStorage.getItem('hp-gate');
+      return v !== '0';
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function seen() {
+    try { return sessionStorage.getItem('hp-gate') === '1'; } catch (e) { return false; }
+  }
+
+  function markSeen() {
+    try { sessionStorage.setItem('hp-gate', '1'); } catch (e) {}
+  }
+
+  function audioUnlocked() {
+    try { return sessionStorage.getItem('hp-audio-unlocked') === '1'; } catch (e) { return false; }
+  }
+
+  function markUnlocked() {
+    try { sessionStorage.setItem('hp-audio-unlocked', '1'); } catch (e) {}
+  }
+
+  function muted() {
+    try { return !!(window.HPVoice && HPVoice.muted && HPVoice.muted()); } catch (e) { return false; }
+  }
+
+  function nrm(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function addr() {
+    try {
+      if (window.__HP && window.__HP.S && window.__HP.S.owner) {
+        return { xung: 'anh', Xung: 'Anh', goi: 'anh Gia Ân' };
+      }
+      if (window.__HP && typeof window.__HP.getMemberAddressing === 'function') {
+        var pid = window.__HP.myPid && window.__HP.myPid();
+        if (pid) {
+          var A = window.__HP.getMemberAddressing(pid);
+          if (A && A.xung) return A;
+        }
+      }
+    } catch (e) {}
+    return { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
+  }
+
+  function cap(text, on) {
+    var el = $('gate-cap');
+    if (!el) return;
+    if (!on || !text) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.textContent = text;
+  }
+
+  function setPhase(p) {
+    G.phase = p;
+    var g = gateEl();
+    if (g) g.classList.toggle('talk', p === 'speaking' || p === 'listening');
+  }
+
+  function paint() {
+    var cv = $('gate-orb');
+    if (!cv || !visible()) return;
+    try {
+      if (window.KV_VOICE_SESSION && KV_VOICE_SESSION.paintOrb) KV_VOICE_SESSION.paintOrb(cv, G.phase === 'idle' ? 'idle' : G.phase);
+    } catch (e) {}
+  }
+
+  function loop() {
+    G.raf = 0;
+    if (!visible()) return;
+    paint();
+    G.raf = requestAnimationFrame(loop);
+  }
+
+  function startPaint() {
+    if (!G.raf) G.raf = requestAnimationFrame(loop);
+  }
+
+  function stopPaint() {
+    if (G.raf) cancelAnimationFrame(G.raf);
+    G.raf = 0;
+  }
+
+  function squish() {
+    var cv = $('gate-orb');
+    if (!cv) return;
+    cv.classList.add('squish');
+    setTimeout(function () { cv.classList.remove('squish'); }, 140);
+  }
+
+  function pickLine() {
+    var A = addr();
+    var X = A.Xung || 'Bạn';
+    var x = A.xung || 'bạn';
+    var lines = [
+      'Á! ' + X + ' làm em đau đó nha!',
+      X + ' sao chọc em vậy nè!',
+      'Ui da, nhẹ tay thôi ạ!',
+      'Ơ, ' + x + ' chạm em rồi kìa!',
+      'Hihi, em đây, quả cầu của Hợp Phát nè!'
+    ];
+    var i = Math.floor(Math.random() * lines.length);
+    if (i === G.lastLine) i = (i + 1) % lines.length;
+    G.lastLine = i;
+    var tet = document.documentElement.classList.contains('tet2027');
+    var invite = tet
+      ? ' Chúc mừng năm mới! ' + X + ' nói OK là em mở cửa vào app, hoặc cứ nói chuyện với em luôn nha.'
+      : ' ' + X + ' nói OK là em mở cửa vào app, hoặc cứ nói chuyện với em luôn nha.';
+    return lines[i] + invite;
+  }
+
+  function stopListen() {
+    G.recGen++;
+    clearTimeout(G.silence);
+    G.silence = 0;
+    var rec = G.rec;
+    G.rec = null;
+    if (rec) {
+      try { rec.onresult = rec.onerror = rec.onend = rec.onstart = null; } catch (e) {}
+      try { rec.stop(); } catch (e2) {}
+      try { rec.abort(); } catch (e3) {}
+    }
+  }
+
+  function armMic() {
+    try { window.HPVoice && HPVoice.listenMic && HPVoice.listenMic(); } catch (e) {}
+    try {
+      if (navigator.audioSession) {
+        try { navigator.audioSession.type = 'play-and-record'; } catch (e2) {
+          try { navigator.audioSession.type = 'auto'; } catch (e3) {}
+        }
+      }
+    } catch (e4) {}
+  }
+
+  function isEnter(text) {
+    var t = nrm(text);
+    if (!t) return false;
+    var words = t.split(' ');
+    if (words.length > 6) return false;
+    if (/^(ok|oke|okay|o ke|ok e|ok em|ok nhe|ok nha)$/.test(t)) return true;
+    if (/^(vao|vao app|vao di|mo cua|dong y|duoc|duoc roi|vao luon)$/.test(t)) return true;
+    if (/^(ok|oke|o ke)\b/.test(t) && t.length <= 16) return true;
+    return false;
+  }
+
+  async function speak(text) {
+    cap(text, true);
+    setPhase('speaking');
+    if (muted() || !window.HPVoice || typeof HPVoice.speak !== 'function') {
+      await new Promise(function (r) { setTimeout(r, Math.min(2200, 700 + String(text).length * 18)); });
+      return;
+    }
+    try {
+      HPVoice.unlock && HPVoice.unlock();
+      await HPVoice.speak(text);
+    } catch (e) {}
+  }
+
+  async function askAi(text) {
+    var A = addr();
+    var prompt = 'Bạn là quả cầu J.A.R.V.I.S. đứng ở cổng app QLDA Hợp Phát. Người dùng chưa vào app. Gọi họ là "' + (A.goi || A.xung) + '". Trả lời ngắn, vui, tiếng Việt, dưới 40 chữ. Nếu họ muốn vào app thì nhắc nói OK. Họ nói: ' + text;
+    try {
+      if (window.__HP && typeof window.__HP.kvAskAi === 'function') {
+        var r = await window.__HP.kvAskAi([{ role: 'user', content: prompt }], { cache: false, max_tokens: 220 });
+        var out = r && (r.text || (r.content && r.content[0] && r.content[0].text) || '');
+        if (out) return String(out).trim();
+      }
+    } catch (e) {}
+    try {
+      if (window.__HP && window.__HP.S && typeof window.__HP.S.ai === 'function') {
+        var r2 = await window.__HP.S.ai(prompt, { cache: false });
+        if (r2 && r2.text) return String(r2.text).trim();
+      }
+    } catch (e2) {}
+    return 'Em nghe rồi nè. ' + (A.Xung || 'Bạn') + ' nói OK là em mở cửa vào app nha.';
+  }
+
+  function enter() {
+    if (G.entered) return;
+    G.entered = true;
+    stopListen();
+    stopPaint();
+    try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
+    markSeen();
+    var g = gateEl();
+    if (g) g.hidden = true;
+    document.documentElement.classList.remove('gate-open');
+    cap('', false);
+    try { window.__HP && window.__HP.kvSyncHome && window.__HP.kvSyncHome(); } catch (e2) {}
+    try { window.HPTet && HPTet.apply && HPTet.apply(); } catch (e3) {}
+    try { if (window.HPX && HPX._upd && HPX._upd.tryApply) setTimeout(function () { HPX._upd.tryApply(); }, 0); } catch (e4) {}
+  }
+
+  async function enterSpoken() {
+    var A = addr();
+    await speak('Mời ' + (A.xung || 'bạn') + ' vào!');
+    enter();
+  }
+
+  async function afterHeard(text) {
+    if (!visible() || G.entered) return;
+    var said = String(text || '').trim();
+    if (!said) {
+      startListen();
+      return;
+    }
+    cap(said, true);
+    if (isEnter(said)) {
+      await enterSpoken();
+      return;
+    }
+    setPhase('thinking');
+    cap('Em đang nghĩ…', true);
+    var reply = await askAi(said);
+    if (!visible() || G.entered) return;
+    await speak(reply);
+    if (!visible() || G.entered) return;
+    startListen();
+  }
+
+  function startListen() {
+    if (!visible() || G.entered) return;
+    stopListen();
+    var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Ctor) {
+      G.srMissing = true;
+      setPhase('idle');
+      cap('Chạm quả cầu lần nữa để vào app.', true);
+      return;
+    }
+    armMic();
+    var gen = ++G.recGen;
+    var rec;
+    try { rec = new Ctor(); } catch (e) {
+      G.srMissing = true;
+      cap('Chạm quả cầu lần nữa để vào app.', true);
+      return;
+    }
+    G.rec = rec;
+    window.__HP_GATE_SR = rec;
+    rec.lang = 'vi-VN';
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    G.heard = '';
+    rec.onstart = function () {
+      if (gen !== G.recGen) return;
+      setPhase('listening');
+      cap('Em đang nghe…', true);
+    };
+    rec.onresult = function (ev) {
+      if (gen !== G.recGen) return;
+      var said = '';
+      var fin = false;
+      for (var i = 0; i < ev.results.length; i++) {
+        var r = ev.results[i];
+        var bit = (r[0] && r[0].transcript) || '';
+        if (bit) said += (said ? ' ' : '') + bit;
+        if (r.isFinal) fin = true;
+      }
+      if (said) {
+        G.heard = said.trim();
+        cap(G.heard, true);
+      }
+      clearTimeout(G.silence);
+      G.silence = setTimeout(function () {
+        if (gen !== G.recGen) return;
+        var t = G.heard;
+        stopListen();
+        afterHeard(t);
+      }, fin ? 900 : 1000);
+    };
+    rec.onerror = function (ev) {
+      if (gen !== G.recGen) return;
+      var err = ev && ev.error;
+      if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
+        G.micDenied = true;
+        setPhase('idle');
+        cap('Chạm quả cầu lần nữa để vào app.', true);
+      }
+    };
+    rec.onend = function () {
+      if (gen !== G.recGen) return;
+      if (G.heard) {
+        var t = G.heard;
+        G.heard = '';
+        afterHeard(t);
+      } else if (visible() && !G.entered && G.phase === 'listening') {
+        setTimeout(function () { if (visible() && !G.entered && !G.rec) startListen(); }, 240);
+      }
+    };
+    try { rec.start(); } catch (e) {
+      G.srMissing = true;
+      cap('Chạm quả cầu lần nữa để vào app.', true);
+    }
+  }
+
+  async function greet() {
+    if (!visible() || G.entered) return;
+    G.greeted = true;
+    var line = pickLine();
+    await speak(line);
+    if (!visible() || G.entered) return;
+    if (muted()) {
+      setPhase('idle');
+      cap(line, true);
+      return;
+    }
+    startListen();
+  }
+
+  function unlock() {
+    try { window.HPVoice && HPVoice.unlock && HPVoice.unlock(); } catch (e) {}
+    markUnlocked();
+  }
+
+  async function onTap() {
+    if (!visible() || G.entered || G.held) return;
+    squish();
+    unlock();
+    var now = Date.now();
+    if (now - G.lastTap < 480) {
+      G.lastTap = 0;
+      enter();
+      return;
+    }
+    G.lastTap = now;
+
+    if (muted()) {
+      if (!G.greeted) {
+        G.greeted = true;
+        cap(pickLine(), true);
+        return;
+      }
+      enter();
+      return;
+    }
+
+    if (G.micDenied || G.srMissing) {
+      if (G.greeted) { enter(); return; }
+    }
+
+    if (G.phase === 'speaking') {
+      try { HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
+      startListen();
+      return;
+    }
+
+    if (!G.greeted) {
+      await greet();
+      return;
+    }
+
+    if (G.micDenied || G.srMissing) {
+      enter();
+      return;
+    }
+
+    startListen();
+  }
+
+  function bindOrb() {
+    var cv = $('gate-orb');
+    if (!cv || cv.dataset.bound) return;
+    cv.dataset.bound = '1';
+    cv.addEventListener('pointerdown', function () {
+      G.held = false;
+      clearTimeout(G.holdTimer);
+      G.holdTimer = setTimeout(function () {
+        G.held = true;
+        enter();
+      }, 650);
+    });
+    cv.addEventListener('pointerup', function () { clearTimeout(G.holdTimer); });
+    cv.addEventListener('pointercancel', function () { clearTimeout(G.holdTimer); });
+    cv.addEventListener('click', function (e) {
+      e.preventDefault();
+      onTap();
+    });
+  }
+
+  function show() {
+    var g = gateEl();
+    if (!g) return;
+    if (!prefGateOn()) return;
+    if (seen()) return;
+    G.entered = false;
+    G.greeted = false;
+    G.micDenied = false;
+    G.srMissing = !(window.SpeechRecognition || window.webkitSpeechRecognition);
+    g.hidden = false;
+    document.documentElement.classList.add('gate-open');
+    bindOrb();
+    cap('', false);
+    setPhase('idle');
+    startPaint();
+    try { var cv = $('gate-orb'); if (cv) cv.setAttribute('tabindex', '0'); } catch (e) {}
+    if (audioUnlocked() && !muted()) setTimeout(function () { if (visible() && !G.greeted) greet(); }, 280);
+  }
+
+  function cvFocus() {
+    var cv = $('gate-orb');
+    if (cv) cv.focus && cv.setAttribute('tabindex', '0');
+    if (cv) cv.focus();
+  }
+
+  window.HPGate = {
+    show: show,
+    enter: enter,
+    tap: onTap,
+    hear: function (text) { return afterHeard(text); },
+    phase: function () { return G.phase; },
+    greeted: function () { return G.greeted; },
+    visible: visible
+  };
+})();

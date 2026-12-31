@@ -2081,7 +2081,22 @@
     setWakeEnabled: function (on) { setWakeEnabled(!!on, true); },
     launch: launchFromHome,
     syncHome: refreshHomeUi,
-    refreshHome: refreshHomeUi
+    refreshHome: refreshHomeUi,
+    paintOrb: function (canvas, phase) {
+      if (!canvas) return;
+      var css = canvas.clientWidth || canvas.width || 280;
+      var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      var bw = Math.max(2, Math.round(css * dpr));
+      var bh = Math.max(2, Math.round(css * dpr));
+      if (canvas.width !== bw || canvas.height !== bh) {
+        canvas.width = bw;
+        canvas.height = bh;
+      }
+      var ctx = canvas.getContext('2d', { alpha: true });
+      if (!S.t0) S.t0 = now();
+      var t = (now() - S.t0) / 1000;
+      paintOrb(ctx, canvas, css, dpr, phase || 'idle', t, 0.016);
+    }
   };
   window.openKV = function () { launchFromHome(); };
 

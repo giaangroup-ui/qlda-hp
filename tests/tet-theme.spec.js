@@ -50,6 +50,7 @@ async function boot(page, role, theme, browserName, extra) {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, items: [] }) });
   });
 
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: theme === 'dark' ? 'dark' : 'light' });
   await page.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__HP && window.__HP.S && window.__HP.S.uidReady, null, { timeout: 20000 });
   await page.evaluate((th) => {
@@ -58,7 +59,7 @@ async function boot(page, role, theme, browserName, extra) {
     if (th) document.documentElement.setAttribute('data-theme', th);
     try { window.HPTet && window.HPTet.apply(); } catch (e) {}
   }, theme || '');
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(900);
 }
 
 async function shot(page, name) {
@@ -73,14 +74,18 @@ test.describe('tet2027 pink theme', () => {
     await boot(page, 'owner', 'light', browserName);
     await expect(page.locator('html')).toHaveClass(/tet2027/);
     const canvas = page.locator('#tet-petals');
+    const front = page.locator('#tet-petals-front');
     await expect(canvas).toHaveCount(1);
+    await expect(front).toHaveCount(1);
     await expect(canvas).toHaveCSS('pointer-events', 'none');
+    await expect(front).toHaveCSS('pointer-events', 'none');
     await expect(page.locator('#tet-greet')).toBeVisible();
     await expect(page.locator('#tet-greet-t')).toContainText('Chúc Mừng Năm Mới 2027');
     await expect(page.locator('#tet-ribbon')).toBeVisible();
     await shot(page, 'greeting-card');
     await page.locator('#tet-greet-x').click();
     await expect(page.locator('#tet-greet')).toBeHidden();
+    await page.waitForTimeout(700);
     await shot(page, 'desktop-home');
   });
 
@@ -89,8 +94,10 @@ test.describe('tet2027 pink theme', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page, 'owner', 'light', browserName);
     await expect(page.locator('#tet-petals')).toHaveCSS('pointer-events', 'none');
+    await expect(page.locator('#tet-petals-front')).toHaveCSS('pointer-events', 'none');
     await page.locator('#tet-greet-x').click();
     await expect(page.locator('#tet-greet')).toBeHidden();
+    await page.waitForTimeout(700);
     await shot(page, 'iphone-home-light');
   });
 
@@ -100,6 +107,7 @@ test.describe('tet2027 pink theme', () => {
     await boot(page, 'owner', 'dark', browserName);
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.locator('#tet-greet-x').click();
+    await page.waitForTimeout(700);
     await shot(page, 'iphone-home-dark');
   });
 
@@ -123,6 +131,7 @@ test.describe('tet2027 pink theme', () => {
     await page.locator('[data-set="tet2027"][data-v="0"]').click();
     await expect(page.locator('html')).not.toHaveClass(/tet2027/);
     await expect(page.locator('#tet-petals')).toHaveCount(0);
+    await expect(page.locator('#tet-petals-front')).toHaveCount(0);
     await expect(page.locator('#tet-ribbon')).toHaveCount(0);
     await expect(page.locator('#tet-greet')).toHaveCount(0);
   });
@@ -143,6 +152,7 @@ test.describe('tet2027 pink theme', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await boot(page, 'thi', 'light', browserName);
     await expect(page.locator('#tet-petals')).toHaveCSS('pointer-events', 'none');
+    await expect(page.locator('#tet-petals-front')).toHaveCSS('pointer-events', 'none');
     await expect(page.locator('#tet-greet .tet-greet-line')).toContainText('chị Thi');
     await page.locator('#tet-greet-x').click();
     await expect(page.locator('#tet-greet')).toBeHidden();
