@@ -1,7 +1,7 @@
 /* QLDA Hợp Phát – service worker: cài như ứng dụng, mở nhanh, đọc tệp /_blob/<id> từ Firestore qua trang đang mở. */
 const VER = 'qlda-hp-v60';   // tăng số này (và số trong version.json) mỗi lần đẩy bản mới
 const BASE = new URL(self.registration.scope).pathname;           // ví dụ /qlda-hp/
-const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-live.js', 'kv-jarvis.js', 'hp-gate.js', 'hp-extra.js', 'hp-tet.js', 'hp-tet-music.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/icon-192.png', 'app-icons/icon-512.png', 'assets/tet/petal-1.webp', 'assets/tet/petal-2.webp', 'assets/tet/petal-3.webp', 'assets/tet/petal-4.webp', 'assets/tet/petal-5.webp', 'assets/tet/petal-6.webp', 'assets/tet/petal-7.webp', 'assets/tet/petal-8.webp', 'assets/tet/bg-portrait.webp', 'assets/tet/bg-landscape.webp'].map(p => BASE + p);
+const SHELL = ['', 'index.html', 'app-shim.js', 'hp-voice.js', 'hp-live.js', 'kv-jarvis.js', 'hp-gate.js', 'hp-extra.js', 'hp-tet.js', 'hp-tet-music.js', 'firebase-config.js', 'manifest.webmanifest', 'vuon.webp', 'icons/b07.webp', 'app-icons/pi-icon-192.png', 'app-icons/pi-icon-512.png', 'assets/tet/petal-1.webp', 'assets/tet/petal-2.webp', 'assets/tet/petal-3.webp', 'assets/tet/petal-4.webp', 'assets/tet/petal-5.webp', 'assets/tet/petal-6.webp', 'assets/tet/petal-7.webp', 'assets/tet/petal-8.webp', 'assets/tet/bg-portrait.webp', 'assets/tet/bg-landscape.webp'].map(p => BASE + p);
 const APP_JS = ['firebase-config.js', 'app-shim.js', 'hp-voice.js', 'hp-live.js', 'kv-jarvis.js', 'hp-gate.js', 'hp-extra.js', 'hp-tet.js', 'hp-tet-music.js'];
 
 function relPath(u) { return u.pathname.slice(BASE.length); }
@@ -94,8 +94,8 @@ self.addEventListener('push', e => {
   const url = d.url || x.url || (isTask && (d.taskId || x.taskId) ? ('./#viec=' + (d.taskId || x.taskId)) : './');
   const opt = {
     body,
-    icon: BASE + 'app-icons/icon-192.png',
-    badge: BASE + 'app-icons/icon-192.png',
+    icon: BASE + 'app-icons/pi-icon-192.png',
+    badge: BASE + 'app-icons/pi-icon-192.png',
     tag,
     data: { url, type: isTask ? 'new_task' : type, taskId: d.taskId || x.taskId || '' }
   };
