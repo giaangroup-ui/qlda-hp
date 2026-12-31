@@ -60,7 +60,7 @@
       };
       fb.auth.getRedirectResult().catch(function () {});
       fb.auth.onAuthStateChanged(async function (u) {
-        if (!u) { showLogin(); return; }
+        if (!u) { try { localStorage.removeItem('hp-kvxung'); localStorage.removeItem('hp-kvxung-manual'); } catch (eClr) {} showLogin(); return; }
         var email = String(u.email || '').toLowerCase(), admin = email === ADMIN && u.emailVerified;
         var ok = admin, boss = admin, lv = admin ? 4 : 1;
         var why = '';

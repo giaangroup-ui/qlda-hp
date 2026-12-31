@@ -283,16 +283,19 @@
   function textOf(j) { return (j.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('').trim(); }
   function checkStop(j) { if (j.stop_reason === 'refusal') throw err('Trợ lý không thực hiện yêu cầu này. Anh thử diễn đạt lại.'); }
 
-  function sysText() {
-    if (!A || A.admin) return SYS;
-    var me = null, h = hp();
-    try { me = (h && h.people ? h.people() : []).find(function (u) { return u.uid === A.user.uid; }); } catch (e) {}
-    var ten = (me && me.ten) || A.email || 'thành viên';
-    var xung = 'bạn', goi = ten;
+  function addrNow() {
     try {
-      var addr = window.__HP && window.__HP.getMemberAddressing && window.__HP.getMemberAddressing(me || (window.__HP.myPid && window.__HP.myPid()));
-      if (addr && addr.xung) { xung = addr.xung; goi = addr.goi || ten; }
+      if (window.__HP && typeof window.__HP.myAddr === 'function') return window.__HP.myAddr();
     } catch (e) {}
+    return { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
+  }
+  function sysText() {
+    var addr = addrNow();
+    if (A && A.admin && window.__HP && window.__HP.S && window.__HP.S.owner) return SYS;
+    var me = null, h = hp();
+    try { me = (h && h.people ? h.people() : []).find(function (u) { return A && A.user && u.uid === A.user.uid; }); } catch (e) {}
+    var ten = (me && me.ten) || (A && A.email) || 'thành viên';
+    var xung = addr.xung || 'bạn', goi = addr.goi || 'bạn';
     return SYS.replace('Gọi quản trị là anh Gia Ân.', 'Gọi người đang dùng app là "' + goi + '", xưng hô "' + xung + '".') +
       ' Người đang dùng app lúc này là ' + ten + ', chủ trang app cá nhân của mình (thành viên đội, không phải quản trị). Xưng em. Gọi người này là "' + xung + '" hoặc "' + goi + '". Không gọi họ là "Anh" nếu xưng hô đúng là "' + xung + '". Chỉ dùng dữ liệu việc, hạn, dự án, gói và nhắc nhở của chính người này. Trong các chỉ dẫn bên dưới, chỗ nào nói "anh Gia Ân" thì hiểu là ' + goi + '.';
   }
@@ -1326,7 +1329,7 @@
   }
   function pushMsgOf(st) {
     return {
-      canthem: 'Trên iPhone, anh bấm Chia sẻ → Thêm vào Màn hình chính rồi mở từ biểu tượng app để bật thông báo.',
+      canthem: 'Trên iPhone, ' + ((typeof addrNow === 'function' ? addrNow().xung : 'bạn') || 'bạn') + ' bấm Chia sẻ → Thêm vào Màn hình chính rồi mở từ biểu tượng app để bật thông báo.',
       khonghotro: 'Trình duyệt này chưa nhận được thông báo. Trên iPhone cần iOS 16.4 trở lên và mở app từ màn hình chính.',
       tuchoi: 'Máy đang chặn thông báo của app. Vào Cài đặt điện thoại > Thông báo > QLDA Hợp Phát, bật Cho phép thông báo, rồi mở lại app.',
       bat: 'Đã bật: điện thoại sẽ nhắc chấm công lúc 07:45 và 16:45 (Thứ 2 – Thứ 7), kể cả khi không mở app.',
@@ -1335,7 +1338,7 @@
     }[st] || '';
   }
   function pushDeviceMsg(st) {
-    if (st === 'canthem') return 'Trên iPhone, anh bấm Chia sẻ → Thêm vào Màn hình chính rồi mở từ biểu tượng app để bật thông báo.';
+    if (st === 'canthem') return 'Trên iPhone, ' + ((addrNow().xung) || 'bạn') + ' bấm Chia sẻ → Thêm vào Màn hình chính rồi mở từ biểu tượng app để bật thông báo.';
     if (st === 'bat') return 'Thiết bị này đã bật nhận thông báo';
     if (st === 'tuchoi' || st === 'khonghotro' || st === 'loi') return pushMsgOf(st);
     return 'Bấm nút bên dưới để cho phép máy này nhận thông báo';
@@ -1413,7 +1416,8 @@
   async function pushLocalNote() {
     try {
       var reg = await navigator.serviceWorker.getRegistration() || await navigator.serviceWorker.ready;
-      if (reg) await reg.showNotification('QLDA Hợp Phát', { body: 'Đến giờ chấm công rồi nhé!', icon: 'app-icons/icon-192.png', badge: 'app-icons/icon-192.png', tag: 'qlda-cc' });
+      var Aaddr = addrNow();
+      if (reg) await reg.showNotification('QLDA Hợp Phát', { body: 'Đến giờ chấm công rồi nhé, ' + (Aaddr.goi || 'bạn') + '!', icon: 'app-icons/icon-192.png', badge: 'app-icons/icon-192.png', tag: 'qlda-cc' });
     } catch (e) {}
   }
   async function pushTest() {
@@ -1465,8 +1469,9 @@
       if (ccRemindMarked(today, 'sang')) { out.skipped = 'marked-sang'; return out; }
       if (await ccRemindHas('vao', today)) { out.skipped = 'vao'; return out; }
       ccRemindSetMark(today, 'sang');
-      toast('⏰ Đến giờ chấm công sáng (07:45) rồi ạ!');
-      ccRemindSpeak('Đã đến 7 giờ 45 phút, mời anh chị chấm công vào ca nhé.');
+      var sangA = addrNow();
+      toast('⏰ Đến giờ chấm công sáng (07:45) rồi ạ, ' + (sangA.goi || 'bạn') + '!');
+      ccRemindSpeak('Đã đến 7 giờ 45 phút, mời ' + (sangA.xung || 'bạn') + ' chấm công vào ca nhé.');
       out.fired = 'sang';
       return out;
     }
@@ -1474,8 +1479,9 @@
       if (ccRemindMarked(today, 'chieu')) { out.skipped = 'marked-chieu'; return out; }
       if (await ccRemindHas('ra', today)) { out.skipped = 'ra'; return out; }
       ccRemindSetMark(today, 'chieu');
-      toast('⏰ Đến giờ chấm công chiều (16:45) rồi ạ!');
-      ccRemindSpeak('Đã đến 16 giờ 45 phút, mời anh chị chấm công ra ca nhé.');
+      var chieuA = addrNow();
+      toast('⏰ Đến giờ chấm công chiều (16:45) rồi ạ, ' + (chieuA.goi || 'bạn') + '!');
+      ccRemindSpeak('Đã đến 16 giờ 45 phút, mời ' + (chieuA.xung || 'bạn') + ' chấm công ra ca nhé.');
       out.fired = 'chieu';
       return out;
     }

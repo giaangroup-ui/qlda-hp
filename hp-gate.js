@@ -60,8 +60,40 @@
     return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
+  function identityReady() {
+    try {
+      if (window.__HP && typeof window.__HP.identityReady === 'function') return !!window.__HP.identityReady();
+      var S = window.__HP && window.__HP.S;
+      if (!S) return false;
+      if (S.mode === 'local') return true;
+      if (!S.db || !S.uidReady) return false;
+      return !!(S.okN || S.srvP || (S.pp && S.pp.size));
+    } catch (e) { return false; }
+  }
+
+  function waitIdentity(ms) {
+    ms = ms == null ? 2500 : ms;
+    try {
+      if (window.__HP && typeof window.__HP.waitIdentity === 'function') return window.__HP.waitIdentity(ms);
+    } catch (e) {}
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      (function tick() {
+        if (identityReady() || Date.now() - t0 >= ms) { resolve(identityReady()); return; }
+        setTimeout(tick, 40);
+      })();
+    });
+  }
+
   function addr() {
     try {
+      if (window.__HP && typeof window.__HP.myAddr === 'function') {
+        var M = window.__HP.myAddr();
+        if (M && M.xung) return M;
+      }
+    } catch (e) {}
+    try {
+      if (!identityReady()) return { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
       if (window.__HP && window.__HP.S && window.__HP.S.owner) {
         return { xung: 'anh', Xung: 'Anh', goi: 'anh Gia Ân' };
       }
@@ -72,7 +104,7 @@
           if (A && A.xung) return A;
         }
       }
-    } catch (e) {}
+    } catch (e2) {}
     return { xung: 'bạn', Xung: 'Bạn', goi: 'bạn' };
   }
 
@@ -230,6 +262,8 @@
   }
 
   async function enterSpoken() {
+    await waitIdentity(2500);
+    if (!identityReady()) await waitIdentity(1500);
     var A = addr();
     await speak('Mời ' + (A.xung || 'bạn') + ' vào!');
     enter();
@@ -335,16 +369,23 @@
 
   async function greet() {
     if (!visible() || G.entered) return;
-    G.greeted = true;
-    var line = pickLine();
-    await speak(line);
-    if (!visible() || G.entered) return;
-    if (muted()) {
-      setPhase('idle');
-      cap(line, true);
-      return;
-    }
-    startListen();
+    if (G.greetWait) return G.greetWait;
+    G.greetWait = (async function () {
+      await waitIdentity(2500);
+      if (!identityReady()) await waitIdentity(1500);
+      if (!visible() || G.entered) return;
+      G.greeted = true;
+      var line = pickLine();
+      await speak(line);
+      if (!visible() || G.entered) return;
+      if (muted()) {
+        setPhase('idle');
+        cap(line, true);
+        return;
+      }
+      startListen();
+    })();
+    try { await G.greetWait; } finally { G.greetWait = null; }
   }
 
   function unlock() {
@@ -366,6 +407,9 @@
 
     if (muted()) {
       if (!G.greeted) {
+        await waitIdentity(2500);
+        if (!identityReady()) await waitIdentity(1500);
+        if (!visible() || G.entered) return;
         G.greeted = true;
         cap(pickLine(), true);
         return;
@@ -433,7 +477,18 @@
     setPhase('idle');
     startPaint();
     try { var cv = $('gate-orb'); if (cv) cv.setAttribute('tabindex', '0'); } catch (e) {}
-    if (audioUnlocked() && !muted()) setTimeout(function () { if (visible() && !G.greeted) greet(); }, 280);
+    if (audioUnlocked() && !muted()) {
+      waitIdentity(2500).then(function () {
+        if (!identityReady()) return waitIdentity(1500);
+      }).then(function () {
+        if (visible() && !G.greeted && !G.entered) greet();
+      });
+    }
+  }
+
+  function onIdentity() {
+    if (!visible() || G.entered || G.greeted) return;
+    if (audioUnlocked() && !muted()) greet();
   }
 
   function cvFocus() {
@@ -449,6 +504,8 @@
     hear: function (text) { return afterHeard(text); },
     phase: function () { return G.phase; },
     greeted: function () { return G.greeted; },
-    visible: visible
+    visible: visible,
+    onIdentity: onIdentity,
+    addr: addr
   };
 })();

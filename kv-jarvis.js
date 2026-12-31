@@ -127,6 +127,13 @@
   }
   function addressing() {
     try {
+      var HP = window.__HP;
+      if (HP && typeof HP.myAddr === 'function') {
+        var m = HP.myAddr();
+        if (m && m.xung) return m;
+      }
+    } catch (e0) {}
+    try {
       var H = host();
       if (H && typeof H.addressing === 'function') {
         var a = H.addressing();
@@ -134,8 +141,10 @@
       }
     } catch (e) {}
     try {
-      var x = localStorage.getItem('hp-kvxung') || '';
-      if (x === 'anh' || x === 'chị' || x === 'bạn') return { xung: x, Xung: x.charAt(0).toUpperCase() + x.slice(1) };
+      var uid = '';
+      try { uid = (window.__HP && window.__HP.S && window.__HP.S.me) || ''; } catch (e3) {}
+      var x = uid ? (localStorage.getItem('hp-kvxung-' + uid) || '') : '';
+      if (x === 'anh' || x === 'chị' || x === 'bạn' || x === 'em') return { xung: x, Xung: x.charAt(0).toUpperCase() + x.slice(1) };
     } catch (e2) {}
     return { xung: 'bạn', Xung: 'Bạn' };
   }

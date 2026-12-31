@@ -70,13 +70,43 @@
     return d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear();
   }
 
+  function identityReady() {
+    try {
+      if (window.__HP && typeof window.__HP.identityReady === 'function') return !!window.__HP.identityReady();
+      var S = window.__HP && window.__HP.S;
+      if (!S) return false;
+      if (S.mode === 'local') return true;
+      if (!S.db || !S.uidReady) return false;
+      return !!(S.okN || S.srvP || (S.pp && S.pp.size));
+    } catch (e) { return false; }
+  }
+
+  function waitIdentity(ms) {
+    ms = ms == null ? 2500 : ms;
+    try {
+      if (window.__HP && typeof window.__HP.waitIdentity === 'function') return window.__HP.waitIdentity(ms);
+    } catch (e) {}
+    return new Promise(function (resolve) {
+      var t0 = Date.now();
+      (function tick() {
+        if (identityReady() || Date.now() - t0 >= ms) { resolve(identityReady()); return; }
+        setTimeout(tick, 40);
+      })();
+    });
+  }
+
   function addressing() {
     try {
-      if (window.__HP && window.__HP.S && window.__HP.S.owner) {
-        return { goi: 'anh Gia Ân', xung: 'anh', Xung: 'Anh', Goi: 'Anh Gia Ân' };
+      if (window.__HP && typeof window.__HP.myAddr === 'function') {
+        var M = window.__HP.myAddr();
+        if (M && M.goi) return M;
       }
     } catch (e) {}
     try {
+      if (!identityReady()) return { goi: 'bạn', xung: 'bạn', Xung: 'Bạn', Goi: 'Bạn' };
+      if (window.__HP && window.__HP.S && window.__HP.S.owner) {
+        return { goi: 'anh Gia Ân', xung: 'anh', Xung: 'Anh', Goi: 'Anh Gia Ân' };
+      }
       if (window.__HP && typeof window.__HP.getMemberAddressing === 'function') {
         var pid = window.__HP.myPid && window.__HP.myPid();
         if (pid) return window.__HP.getMemberAddressing(pid);
@@ -175,6 +205,12 @@
     if (!tetOn()) { hideGreeting(); return; }
     if (!force && sessionGreeted()) return;
     if (gateOpen()) return;
+    if (!identityReady()) {
+      waitIdentity(2500).then(function () {
+        if (!identityReady()) return waitIdentity(1500);
+      }).then(function () { showGreeting(force); refreshGreetingText(); });
+      return;
+    }
     var copy = greetCopy();
     var el = document.getElementById('tet-greet');
     if (!el) {
@@ -409,6 +445,11 @@
     showGreeting(false);
   }
 
+  function onIdentity() {
+    refreshGreetingText();
+    maybeShowGreeting();
+  }
+
   function orbWish() {
     if (!tetOn()) return;
     if (window.__HP_TEST_ROLE) return;
@@ -502,9 +543,11 @@
       var want = tetOn();
       if (want !== state.on) apply();
     }, 20000);
-    setTimeout(maybeShowGreeting, 400);
-    setTimeout(refreshGreetingText, 1200);
-    setTimeout(refreshGreetingText, 2800);
+    waitIdentity(2500).then(function () {
+      if (!identityReady()) return waitIdentity(1500);
+    }).then(function () { maybeShowGreeting(); refreshGreetingText(); });
+    setTimeout(function () { refreshGreetingText(); }, 1200);
+    setTimeout(function () { refreshGreetingText(); }, 2800);
   }
 
   window.HPTet = {
@@ -513,7 +556,8 @@
     apply: apply,
     seasonOpen: seasonOpen,
     greetCopy: greetCopy,
-    showGreeting: showGreeting
+    showGreeting: showGreeting,
+    onIdentity: onIdentity
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
