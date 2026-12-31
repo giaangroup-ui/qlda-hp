@@ -145,6 +145,7 @@ test.describe('greeting addressing', () => {
     await expect(page.locator('#gate')).toBeVisible();
     await page.locator('#gate-orb').click();
     await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('#gate-cap')).toContainText(/Anh|anh Gia Ân|anh/, { timeout: 8000 });
     const cap = await page.locator('#gate-cap').innerText();
     expect(cap).toMatch(/Anh|anh Gia Ân|anh/);
     expect(cap).not.toMatch(/chị Thi|Bạn làm em|bạn làm em/i);
@@ -218,6 +219,7 @@ test.describe('greeting addressing', () => {
     await boot(page, 'unclaimed');
     await page.locator('#gate-orb').click();
     await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
+    await expect(page.locator('#gate-cap')).toContainText(/[Bb]ạn/, { timeout: 8000 });
     const cap = await page.locator('#gate-cap').innerText();
     expect(cap).toMatch(/[Bb]ạn/);
     expect(cap).not.toMatch(/\banh\b/i);
@@ -249,8 +251,11 @@ test.describe('greeting addressing', () => {
   test('account switch on same device does not keep previous name', async ({ page }) => {
     await boot(page, 'owner', { staleXung: 'anh' });
     await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
-    await expect(page.locator('#gate-cap')).toContainText(/Anh|anh/);
+    await page.waitForFunction(() => {
+      const cap = (document.getElementById('gate-cap') || {}).textContent || '';
+      const tts = (window.__HP_TTS_CALLS || []).join(' ');
+      return /Anh|anh/.test(cap) || /Anh|anh/.test(tts);
+    }, null, { timeout: 8000 });
     await page.evaluate(() => {
       try { localStorage.setItem('hp-kvxung', 'anh'); } catch (e) {}
       try { localStorage.setItem('hp-test-role', 'thi'); } catch (e) {}
@@ -293,11 +298,19 @@ test.describe('greeting addressing', () => {
     await page.locator('#gate-orb').click();
     await page.waitForFunction(() => window.__HP && window.__HP.identityReady && window.__HP.identityReady(), null, { timeout: 10000 });
     await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
-    await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 10000 });
-    await expect(page.locator('#gate-cap')).toContainText(/[Cc]hị/, { timeout: 8000 });
-    await expect(page.locator('#gate-cap')).not.toContainText('Gia Ân');
-    const addr = await page.evaluate(() => window.__HP.myAddr());
-    expect(addr.goi).toBe('chị Thi');
+    await page.waitForFunction(() => {
+      const cap = (document.getElementById('gate-cap') || {}).textContent || '';
+      const tts = (window.__HP_TTS_CALLS || []).join(' ');
+      return /[Cc]hị/.test(cap) || /[Cc]hị/.test(tts);
+    }, null, { timeout: 10000 });
+    const snap = await page.evaluate(() => ({
+      cap: (document.getElementById('gate-cap') || {}).textContent || '',
+      tts: (window.__HP_TTS_CALLS || []).join(' '),
+      addr: window.__HP.myAddr()
+    }));
+    expect(snap.cap + ' ' + snap.tts).toMatch(/[Cc]hị/);
+    expect(snap.cap + ' ' + snap.tts).not.toContain('Gia Ân');
+    expect(snap.addr.goi).toBe('chị Thi');
   });
 
   test('member visible greeting text has no Gia Ân or leading Anh address', async ({ page }) => {

@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2026-12-31.4';</script>
+<script>window.__HP_APP_VER='2026-12-31.5';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#fff7fa">
@@ -15,7 +15,7 @@ window.HP_THEME='tet2027';
  if(!off&&(on||season)) document.documentElement.classList.add('tet2027');
 }catch(e){}})();
 </script>
-<link rel="manifest" href="manifest.webmanifest?v=2026-12-31.4">
+<link rel="manifest" href="manifest.webmanifest?v=2026-12-31.5">
 <link rel="icon" href="app-icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="app-icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -26,11 +26,11 @@ window.HP_THEME='tet2027';
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2026-12-31.4"></script>
-<script src="app-shim.js?v=2026-12-31.4"></script>
-<script src="hp-voice.js?v=2026-12-31.4"></script>
-<script src="kv-jarvis.js?v=2026-12-31.4"></script>
-<script src="hp-gate.js?v=2026-12-31.4"></script>
+<script src="firebase-config.js?v=2026-12-31.5"></script>
+<script src="app-shim.js?v=2026-12-31.5"></script>
+<script src="hp-voice.js?v=2026-12-31.5"></script>
+<script src="kv-jarvis.js?v=2026-12-31.5"></script>
+<script src="hp-gate.js?v=2026-12-31.5"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -865,7 +865,7 @@ html.calm .tvmc .mcf img.cr,html.calm .gant img.cr,html.calm .tvmc .mcaura,html.
 .kho button{min-width:0;overflow-wrap:anywhere}
 /* Tết 2027: nền hồng, hoa đào, lời chúc */
 #tet-bg,#tet-petals,#tet-petals-front{display:none}
-html.tet2027 #tet-bg,html.tet2027 #tet-petals,html.tet2027 #tet-petals-front{display:block}
+html.tet2027 #tet-bg,html.tet2027 #tet-petals,html.tet2027 #tet-petals-front,html.gate-open #tet-bg,html.gate-open #tet-petals,html.gate-open #tet-petals-front{display:block}
 #tet-bg{position:fixed;inset:0;z-index:-2;pointer-events:none;background:
  radial-gradient(120% 80% at 12% -10%,#fffafc 0%,transparent 52%),
  radial-gradient(90% 70% at 100% 0%,#fff8ee 0%,transparent 46%),
@@ -941,13 +941,26 @@ html.tet2027 .dot.xong,html.tet2027 .gb{background:var(--g2)}
 html.tet2027 .fin .fb i+i,html.tet2027 .bar3 i+i{background:var(--g2)}
 html.tet2027 .fin .fb i,html.tet2027 .bar3 i{background:#f6d98a}
 html.tet2027 .stage{background:radial-gradient(120% 80% at 50% 0%,#be185d 0%,#9f1239 55%,#6b1234 100%)}
-.gate-orb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:70vh}
-#gate-orb{width:min(72vw,320px);height:min(72vw,320px);display:block;background:transparent;border:0;box-shadow:none;outline:none;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gate-orb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;min-height:100dvh}
+#gate-orb{width:min(56vmin,380px);height:min(56vmin,380px);display:block;background:transparent;border:0;box-shadow:none;outline:none;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #gate-orb.squish{transform:scale(.92);transition:transform .12s ease}
-.gate-cap{margin:0;max-width:min(86vw,420px);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.28);color:rgba(63,18,36,.72);font:500 13px/1.35 Inter,sans-serif;text-align:center;opacity:.78}
+.gate-cap{margin:0;max-width:min(86vw,420px);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);color:rgba(255,244,234,.82);font:500 13px/1.35 Inter,sans-serif;text-align:center;opacity:.86}
 .gate-cap[hidden]{display:none!important}
-html.tet2027[data-theme=dark] .gate-cap,html[data-theme=dark] .gate-cap{background:rgba(255,255,255,.08);color:rgba(255,244,234,.78)}
-html.gate-open #tet-petals-front{z-index:91}
+.gate-hint{margin:0;font:500 12px/1.3 Inter,sans-serif;color:rgba(255,244,234,.42);letter-spacing:.01em}
+.gate-hint[hidden]{display:none!important}
+#tet-music-btn{flex:none;display:none;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0 10px;border-radius:999px;border:1.5px solid rgba(159,18,57,.28);background:rgba(255,255,255,.82);color:#5b1230;font-size:16px;position:relative;z-index:3}
+html.tet2027 #tet-music-btn{display:inline-flex}
+html.tet2027[data-theme=dark] #tet-music-btn{border-color:rgba(246,217,138,.4);background:rgba(255,255,255,.08);color:#fff7ea}
+@media(prefers-color-scheme:dark){html.tet2027:not([data-theme=light]) #tet-music-btn{border-color:rgba(246,217,138,.4);background:rgba(255,255,255,.08);color:#fff7ea}}
+#tet-music-btn[aria-pressed=false]{opacity:.55}
+html.gate-open #tet-petals-front,#tet-petals-front{z-index:250}
+html.gate-open #tet-bg,html.gate-open.tet2027 #tet-bg,html.gate-open.tet2027[data-theme=light] #tet-bg,html.gate-open.tet2027[data-theme=dark] #tet-bg{
+ background:linear-gradient(180deg,#5a1f3d 0%,#1f0d18 100%)!important}
+html.gate-open,html.gate-open body{background:#1f0d18!important}
+html.gate-open .gate,html.tet2027.gate-open .gate,html.tet2027[data-theme=light].gate-open .gate,html.tet2027[data-theme=dark].gate-open .gate{
+ background:linear-gradient(180deg,#5a1f3d 0%,#1f0d18 100%)!important;color:#fff7ea!important}
+html.gate-open .gate .gbgx{background:transparent!important;filter:none!important;animation:none!important}
+html.gate-open .gate-cap{background:rgba(255,255,255,.08)!important;color:rgba(255,244,234,.82)!important}
 html.tet2027 .gate{background:transparent;color:#3f1224}
 html.tet2027 .gate .gbgx{background:
  radial-gradient(80% 60% at 50% 20%,rgba(255,255,255,.7),transparent 60%),
@@ -1082,7 +1095,7 @@ html.tet2027[data-theme=dark] .btn.line{border-color:rgba(246,217,138,.4);color:
 </style>
 </head>
 <body>
-<header class="top band" style="padding-block:0"><div class="hlane" id="hlane"><h1 class="vh">QLDA Hợp Phát</h1><div id="mybug" hidden><div class="bd"></div></div></div><button class="gear" id="set-open" aria-label="Cài đặt"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Cài đặt</span></button><span id="today" hidden></span></header>
+<header class="top band" style="padding-block:0"><div class="hlane" id="hlane"><h1 class="vh">QLDA Hợp Phát</h1><div id="mybug" hidden><div class="bd"></div></div></div><button type="button" id="tet-music-btn" aria-label="Nhạc Tết" aria-pressed="true" title="Nhạc Tết">🎵</button><button class="gear" id="set-open" aria-label="Cài đặt"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Cài đặt</span></button><span id="today" hidden></span></header>
 <nav class="tabs" aria-label="Chuyển trang">
 <a href="#dieu-hanh" data-v="dieu-hanh"><svg class="i" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Điều hành</a>
 <a href="#du-an" data-v="du-an"><svg class="i" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>Dự án</a>
@@ -1231,6 +1244,7 @@ html.tet2027[data-theme=dark] .btn.line{border-color:rgba(246,217,138,.4);color:
  <div class="gin gate-orb-wrap">
   <canvas id="gate-orb" width="320" height="320" aria-label="Quả cầu chào mừng"></canvas>
   <p class="gate-cap" id="gate-cap" aria-live="polite" hidden></p>
+  <p class="gate-hint" id="gate-hint" hidden>Chạm 3 lần để vào app</p>
  </div>
 </div>
 <div class="lawd setd" id="setd" hidden role="dialog" aria-modal="true" aria-labelledby="setd-t"></div>
@@ -2619,7 +2633,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#gate').hidden)
 /* ---------- Cài đặt ---------- */
 const PREF=(k,d)=>{try{const v=localStorage.getItem('hp-'+k);return v===null?d:v}catch(e){return d}};
 const PSET=(k,v)=>{try{localStorage.setItem('hp-'+k,v)}catch(e){}};
-function applyPrefs(){const fz=PREF('font','1');const m=document.querySelector('main');if(m)m.style.zoom=fz==='1'?'':fz;document.documentElement.classList.toggle('calm',PREF('calm','0')==='1');try{if(window.HPTet)HPTet.apply()}catch(e){}try{seasonApply()}catch(e){}}
+function applyPrefs(){const fz=PREF('font','1');const m=document.querySelector('main');if(m)m.style.zoom=fz==='1'?'':fz;document.documentElement.classList.toggle('calm',PREF('calm','0')==='1');try{if(window.HPTet)HPTet.apply()}catch(e){}try{seasonApply()}catch(e){}try{window.HPTetMusic&&HPTetMusic.sync&&HPTetMusic.sync()}catch(e){}}
 function setSeg(name,opts,cur){return `<div class="seg" role="group">${opts.map(([v,l])=>`<button data-set="${name}" data-v="${v}" aria-pressed="${String(v===cur)}">${l}</button>`).join('')}</div>`}
 // ---------- Vai trò và quyền ----------
 // Nhân viên tự chọn chức danh (có hiệu lực ngay). Quyền Quản lý (sếp) phải được quản trị duyệt; luật Firestore chặn tự nâng quyền.
@@ -2696,6 +2710,7 @@ function rSet(){const el=$('#setd');if(!el||el.hidden)return;const me=myPid(),ca
  <section><h3>Linh vật của ${esc(kvX())}</h3>${can?`<div class="who">${crit(cur,'cr')}<div><b>${esc(CR[cur][0])}</b><br><span class="mut sm">Chạm một con bên dưới để đổi, đổi lại lúc nào cũng được.</span></div></div><div class="crgrid">${CRK.filter(k=>k!=='kien').map(k=>`<button data-setcr="${k}" aria-pressed="${String(k===cur)}">${crit(k,'cr')}${esc(CR[k][0])}</button>`).join('')}</div>`:'<p class="mut sm">Bạn chọn đúng tên của mình ở trang Đội trước, rồi quay lại đây để chọn linh vật.</p>'}</section>
  <section><h3>MC Hợp Phát · Giọng đọc</h3>${voiceSeg()}<div style="height:8px"></div>${setSeg('vrate',[['0.88','Chậm'],['1','Vừa'],['1.1','Nhanh']],String(HPVoice?HPVoice.rate():1))}<p class="mut sm" style="margin:8px 0 0">Kiến Vàng giữ nguyên hình linh vật. Đổi giọng chỉ đổi cách nói. Có 6 giọng neural: Hoài My, Nam Minh, Trẻ con, Ông già, Nam lồng tiếng và Nữ kể chuyện. Mọi câu nói, kể cả tên việc, tên người và tin pháp luật, đều dùng giọng đang chọn.</p><div class="seg" style="margin-top:8px"><button data-mctest="1">Nghe thử</button></div></section>
  <section><h3>Giao diện Tết hồng 2027</h3>${setSeg('tet2027',[['1','Bật nền hồng, hoa đào'],['0','Tắt']],(window.HPTet&&HPTet.on&&HPTet.on())?'1':'0')}<p class="mut sm" style="margin:8px 0 0">Nền hồng, hoa đào rơi và lời chúc năm mới cho cả đội. Mặc định bật đến hết Tết tháng 2/2027. Tắt lúc nào cũng được.</p></section>
+ <section><h3>Nhạc Tết</h3>${setSeg('tetnhac',[['1','Bật nhạc nền'],['0','Tắt nhạc']],(window.HPTetMusic&&HPTetMusic.prefOn&&HPTetMusic.prefOn())?'1':'0')}<p class="mut sm" style="margin:8px 0 0">Nhạc xuân tự soạn trên máy, không dùng bài hát có bản quyền. Mặc định bật trong mùa Tết, nhỏ lại khi quả cầu đang nghe hoặc đang nói.</p></section>
  <section><h3>Trang trí theo mùa</h3>${setSeg('mua',[['1','Bật tuyết, đèn, pháo hoa'],['0','Tắt']],PREF('mua','1'))}<p class="mut sm" style="margin:8px 0 0">Giáng sinh từ 1 đến 26/12, Tết Dương lịch từ 31/12 đến 2/1. Máy đang bật Giảm chuyển động thì không có tuyết, pháo hoa.</p></section>
  <section><h3>Cổng chào khi mở app</h3>${setSeg('gate',[['1','Hiện cổng'],['0','Bỏ qua cổng']],PREF('gate','1'))}<div style="height:8px"></div>${setSeg('nature',[['1','Có tiếng thiên nhiên'],['0','Không nhạc nền']],PREF('nature','1'))}</section>
  <section><h3>Kiến Vàng</h3>${setSeg('kv',[['0','Đi tuần khắp app'],['1','Nghỉ ở góc phải']],kvRest()?'1':'0')}<div style="height:8px"></div>${setSeg('kvnhac',[['1','Nhắc việc vài lần mỗi ngày'],['0','Chỉ khi chạm vào']],PREF('kvnhac','1'))}<div style="height:8px"></div>${setSeg('kvvoice',[['1','Đọc thành tiếng'],['0','Chỉ hiện chữ']],PREF('kvvoice','1'))}
@@ -2717,7 +2732,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
   if(k==='mcgioi'||k==='kvgiong'||k==='mcv'){mcApplyPersona(v)}
   else if(k==='vrate'){HPVoice?.setRate(+v)}
   else if(k==='kv'){PSET('kvrest',v);kvApplyRest()}
-  else{if(k==='kvxung'){const uid=addrUid();if(uid){try{localStorage.setItem('hp-kvxung-'+uid,v);localStorage.setItem('hp-kvxung-manual-'+uid,'1')}catch(_){}}clearStaleAddrCache()}else PSET(k,v);applyPrefs();if(k==='calm'){kvApplyRest()}if(k==='kvvoice'&&v==='0'){try{HPVoice?.stop()}catch(_){}}if(k==='kvvoice')try{kvVoiceUi()}catch(_){}}
+  else{if(k==='kvxung'){const uid=addrUid();if(uid){try{localStorage.setItem('hp-kvxung-'+uid,v);localStorage.setItem('hp-kvxung-manual-'+uid,'1')}catch(_){}}clearStaleAddrCache()}else PSET(k,v);applyPrefs();if(k==='calm'){kvApplyRest()}if(k==='kvvoice'&&v==='0'){try{HPVoice?.stop()}catch(_){}}if(k==='kvvoice')try{kvVoiceUi()}catch(_){}if(k==='tetnhac')try{window.HPTetMusic&&HPTetMusic.setPref(v==='1')}catch(_){}}
   rSet();return}});
 document.addEventListener('click',e=>{if(e.target.id==='setd'){$('#setd').hidden=true;try{HPVoice?.stop()}catch(_){}}if(e.target.closest&&e.target.closest('[data-kvtest]')){HPVoice?.unlock();HPVoice?HPVoice.speak(voicePreview(mcV()),{force:true}):kvSpeakChat(kvRnd(KV_GREET)(kvX()))}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#setd')&&!$('#setd').hidden)$('#setd').hidden=true});
@@ -2969,7 +2984,8 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-tet.js?v=2026-12-31.4"></script>
-<script src="hp-extra.js?v=2026-12-31.4"></script>
+<script src="hp-tet.js?v=2026-12-31.5"></script>
+<script src="hp-tet-music.js?v=2026-12-31.5"></script>
+<script src="hp-extra.js?v=2026-12-31.5"></script>
 </body>
 </html>

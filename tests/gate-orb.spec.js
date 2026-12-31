@@ -155,24 +155,34 @@ test.describe('gate orb', () => {
     await expect(page.locator('#gate')).toBeVisible();
   });
 
-  test('double tap enters the app', async ({ page, browserName }) => {
+  test('triple tap enters the app', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'chromium');
     await bootGate(page, 'owner', 'light');
     await page.evaluate(() => {
       const c = document.getElementById('gate-orb');
       c.click();
       c.click();
+      c.click();
     });
     await expect(page.locator('#gate')).toBeHidden({ timeout: 5000 });
   });
 
-  test('mic denied then tap enters', async ({ page, browserName }) => {
+  test('mic denied shows hint and triple tap enters', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'chromium');
     await bootGate(page, 'thi', 'light', { micDenied: true });
     await page.locator('#gate-orb').click();
     await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 10000 });
+    await expect(page.locator('#gate-hint')).toBeVisible();
+    await expect(page.locator('#gate-hint')).toContainText('Chạm 3 lần để vào app');
     await page.waitForTimeout(500);
     await page.locator('#gate-orb').click();
+    await expect(page.locator('#gate')).toBeVisible();
+    await page.evaluate(() => {
+      const c = document.getElementById('gate-orb');
+      c.click();
+      c.click();
+      c.click();
+    });
     await expect(page.locator('#gate')).toBeHidden({ timeout: 8000 });
   });
 

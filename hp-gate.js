@@ -7,6 +7,8 @@
     greeted: false,
     entered: false,
     lastTap: 0,
+    taps: [],
+    tapTimer: 0,
     lastLine: -1,
     rec: null,
     recGen: 0,
@@ -118,6 +120,16 @@
     }
     el.hidden = false;
     el.textContent = text;
+  }
+
+  function hint(on) {
+    var el = $('gate-hint');
+    if (!el) return;
+    el.hidden = !on;
+  }
+
+  function needHint() {
+    return !!(G.micDenied || G.srMissing);
   }
 
   function setPhase(p) {
@@ -258,6 +270,7 @@
     cap('', false);
     try { window.__HP && window.__HP.kvSyncHome && window.__HP.kvSyncHome(); } catch (e2) {}
     try { window.HPTet && HPTet.apply && HPTet.apply(); } catch (e3) {}
+    try { window.HPTetMusic && HPTetMusic.sync && HPTetMusic.sync(); } catch (e5) {}
     try { if (window.HPX && HPX._upd && HPX._upd.tryApply) setTimeout(function () { HPX._upd.tryApply(); }, 0); } catch (e4) {}
   }
 
@@ -297,7 +310,8 @@
     if (!Ctor) {
       G.srMissing = true;
       setPhase('idle');
-      cap('Chạm quả cầu lần nữa để vào app.', true);
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
       return;
     }
     armMic();
@@ -305,7 +319,8 @@
     var rec;
     try { rec = new Ctor(); } catch (e) {
       G.srMissing = true;
-      cap('Chạm quả cầu lần nữa để vào app.', true);
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
       return;
     }
     G.rec = rec;
@@ -348,7 +363,8 @@
       if (err === 'not-allowed' || err === 'service-not-allowed' || err === 'audio-capture') {
         G.micDenied = true;
         setPhase('idle');
-        cap('Chạm quả cầu lần nữa để vào app.', true);
+        hint(true);
+        cap('Chạm 3 lần để vào app', true);
       }
     };
     rec.onend = function () {
@@ -363,7 +379,8 @@
     };
     try { rec.start(); } catch (e) {
       G.srMissing = true;
-      cap('Chạm quả cầu lần nữa để vào app.', true);
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
     }
   }
 
@@ -384,6 +401,7 @@
         return;
       }
       startListen();
+      if (needHint()) hint(true);
     })();
     try { await G.greetWait; } finally { G.greetWait = null; }
   }
@@ -393,18 +411,8 @@
     markUnlocked();
   }
 
-  async function onTap() {
-    if (!visible() || G.entered || G.held) return;
-    squish();
-    unlock();
-    var now = Date.now();
-    if (now - G.lastTap < 480) {
-      G.lastTap = 0;
-      enter();
-      return;
-    }
-    G.lastTap = now;
-
+  async function afterTapWindow() {
+    if (!visible() || G.entered) return;
     if (muted()) {
       if (!G.greeted) {
         await waitIdentity(2500);
@@ -412,14 +420,11 @@
         if (!visible() || G.entered) return;
         G.greeted = true;
         cap(pickLine(), true);
+        if (needHint()) hint(true);
         return;
       }
-      enter();
+      if (needHint()) hint(true);
       return;
-    }
-
-    if (G.micDenied || G.srMissing) {
-      if (G.greeted) { enter(); return; }
     }
 
     if (G.phase === 'speaking') {
@@ -430,15 +435,41 @@
 
     if (!G.greeted) {
       await greet();
+      if (needHint()) hint(true);
       return;
     }
 
-    if (G.micDenied || G.srMissing) {
-      enter();
+    if (needHint()) {
+      hint(true);
+      cap('Chạm 3 lần để vào app', true);
       return;
     }
 
     startListen();
+  }
+
+  function onTap() {
+    if (!visible() || G.entered || G.held) return;
+    squish();
+    unlock();
+    try { window.HPTetMusic && HPTetMusic.unlock && HPTetMusic.unlock(); } catch (e) {}
+    var now = Date.now();
+    G.taps = (G.taps || []).filter(function (t) { return now - t <= 1200; });
+    G.taps.push(now);
+    G.lastTap = now;
+    if (G.taps.length >= 3) {
+      G.taps = [];
+      clearTimeout(G.tapTimer);
+      G.tapTimer = 0;
+      try { HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e2) {}
+      enter();
+      return;
+    }
+    clearTimeout(G.tapTimer);
+    G.tapTimer = setTimeout(function () {
+      G.tapTimer = 0;
+      afterTapWindow();
+    }, 400);
   }
 
   function bindOrb() {
@@ -451,7 +482,7 @@
       G.holdTimer = setTimeout(function () {
         G.held = true;
         enter();
-      }, 650);
+      }, 1100);
     });
     cv.addEventListener('pointerup', function () { clearTimeout(G.holdTimer); });
     cv.addEventListener('pointercancel', function () { clearTimeout(G.holdTimer); });
@@ -468,8 +499,12 @@
     if (seen()) return;
     G.entered = false;
     G.greeted = false;
+    G.taps = [];
+    clearTimeout(G.tapTimer);
+    G.tapTimer = 0;
     G.micDenied = false;
     G.srMissing = !(window.SpeechRecognition || window.webkitSpeechRecognition);
+    hint(G.srMissing);
     g.hidden = false;
     document.documentElement.classList.add('gate-open');
     bindOrb();
