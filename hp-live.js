@@ -262,7 +262,8 @@
 
   function routePlayback(ctx) {
     if (!L.playGain || !ctx) return;
-    var useEl = halfDuplex() && typeof ctx.createMediaStreamDestination === 'function';
+    // iOS: an <audio> element playing a MediaStream can flip the session to playback and mute the mic.
+    var useEl = false && halfDuplex() && typeof ctx.createMediaStreamDestination === 'function';
     if (useEl) {
       try {
         L.playDest = ctx.createMediaStreamDestination();
@@ -289,6 +290,15 @@
     }
     try { L.playGain.connect(ctx.destination); } catch (e2) {}
     logEvent('play-route', 'audiocontext');
+  }
+
+  function pcmBytes(buf) {
+    if (!buf) return new Uint8Array(0);
+    if (buf instanceof Uint8Array) return buf;
+    if (buf instanceof Int16Array) return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+    if (buf instanceof ArrayBuffer) return new Uint8Array(buf);
+    if (buf.buffer) return new Uint8Array(buf.buffer, buf.byteOffset || 0, buf.byteLength || buf.length || 0);
+    return new Uint8Array(buf);
   }
 
   function micBlocked() {
@@ -324,7 +334,22 @@
     return ctx.state === 'running';
   }
 
+  function primeMic() {
+    if (L.micPrime || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return L.micPrime;
+    try {
+      L.micPrime = navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false
+      });
+      logEvent('mic-prime', 'gesture');
+    } catch (e) {
+      logEvent('mic-prime-fail', String(e && e.name ? e.name : e));
+    }
+    return L.micPrime;
+  }
+
   function unlockAudio() {
+    primeMic();
     var ctx = ensureCtx();
     logEvent('ctx-unlock', ctx ? ctx.state : 'none');
     if (ctx && ctx.state !== 'running') {
@@ -417,13 +442,27 @@
       var s = view.getInt16(i * 2, true) / 32768;
       sum += s * s;
     }
-    L.micRms = n ? Math.sqrt(sum / n) : 0;
+    var rms = n ? Math.sqrt(sum / n) : 0;
+    if (rms > (L.micRmsWindow || 0)) L.micRmsWindow = rms;
+    L.micRms = rms;
+    if (rms > 0.01) L.lastVoiceAt = Date.now();
     L.micFramesWindow++;
     if (!L.micStatAt) L.micStatAt = Date.now();
     if (Date.now() - L.micStatAt >= 5000) {
-      logEvent('mic-5s', { frames: L.micFramesWindow, rms: Math.round(L.micRms * 1000) / 1000, silent: !!silent, hold: !!L.replyHold, playing: L.playing });
+      var winRms = Math.round((L.micRmsWindow || 0) * 1000) / 1000;
+      var anRms = Math.round((L.analyserRms || 0) * 1000) / 1000;
+      logEvent('mic-5s', { frames: L.micFramesWindow, rms: winRms, analyser: anRms, silent: !!silent, hold: !!L.replyHold, playing: L.playing });
+      if (!L.replyHold && !L.playing && winRms === 0 && anRms === 0) L.zeroWindows = (L.zeroWindows || 0) + 1;
+      else L.zeroWindows = 0;
+      L.micRmsWindow = 0;
       L.micFramesWindow = 0;
       L.micStatAt = Date.now();
+      if (L.zeroWindows >= 3 && !L.micRecovered) {
+        L.micRecovered = true;
+        L.zeroWindows = 0;
+        logEvent('mic-recover', 'rms0');
+        startMic();
+      }
     }
     if (L.replyHold && L.replyHoldAt && Date.now() - L.replyHoldAt > 8000 && !L.playing) {
       L.replyHold = false;
@@ -434,7 +473,7 @@
 
   function sendPcm(buf) {
     if (!L.active || L.micOff || !L.ready) return;
-    var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    var bytes = pcmBytes(buf);
     if (!bytes.length) return;
     noteMic(bytes, micBlocked());
     if (micBlocked()) {
@@ -477,12 +516,13 @@
     var stream;
     try {
       stream = await Promise.race([
-        navigator.mediaDevices.getUserMedia({
+        L.micPrime || navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
           video: false
         }),
         new Promise(function (_, rej) { setTimeout(function () { rej(new Error('mic-timeout')); }, 8000); })
       ]);
+      L.micPrime = null;
     } catch (e) {
       L.lastError = 'mic-denied';
       logEvent('mic-denied', String(e && e.name ? e.name : '') + ' ' + String(e && e.message ? e.message : e));
@@ -495,10 +535,19 @@
       return false;
     }
     L.micStream = stream;
+    logMicTracks(stream);
+    if (isIOSDevice() && L.ctx) {
+      try { L.ctx.close(); } catch (eClose) {}
+      L.ctx = null;
+      L.playGain = null;
+      L.playDest = null;
+      logEvent('ctx-recreate', 'after-mic');
+    }
     var ctx = ensureCtx();
     if (!ctx) return false;
     await resumeCtx();
-    try { L.micSrc = ctx.createMediaStreamSource(stream); } catch (e2) { return false; }
+    try { L.micSrc = ctx.createMediaStreamSource(stream); } catch (e2) { logEvent('mic-source-fail', String(e2 && e2.message ? e2.message : e2)); return false; }
+    startAnalyser(ctx);
     var usedWorklet = false;
     if (ctx.audioWorklet && typeof ctx.audioWorklet.addModule === 'function') {
       try {
@@ -552,9 +601,50 @@
     return true;
   }
 
+  function logMicTracks(stream) {
+    try {
+      var tracks = stream.getAudioTracks ? stream.getAudioTracks() : stream.getTracks();
+      for (var i = 0; i < tracks.length; i++) {
+        var tr = tracks[i];
+        logEvent('mic-track', { muted: !!tr.muted, enabled: !!tr.enabled, readyState: tr.readyState || '', label: tr.label || '' });
+        tr.onmute = function () { logEvent('mic-track', 'mute'); };
+        tr.onunmute = function () { logEvent('mic-track', 'unmute'); };
+        tr.onended = function () { logEvent('mic-track', 'ended'); };
+      }
+    } catch (e) {}
+  }
+
+  function startAnalyser(ctx) {
+    try {
+      if (!ctx.createAnalyser || !L.micSrc) return;
+      L.analyser = ctx.createAnalyser();
+      L.analyser.fftSize = 512;
+      L.micSrc.connect(L.analyser);
+      var buf = new Uint8Array(L.analyser.fftSize);
+      if (L.analyserTimer) clearInterval(L.analyserTimer);
+      L.analyserTimer = setInterval(function () {
+        if (!L.analyser) return;
+        try {
+          L.analyser.getByteTimeDomainData(buf);
+          var sum = 0;
+          for (var i = 0; i < buf.length; i++) {
+            var s = (buf[i] - 128) / 128;
+            sum += s * s;
+          }
+          L.analyserRms = Math.sqrt(sum / buf.length);
+        } catch (e) {}
+      }, 200);
+    } catch (e2) {
+      logEvent('analyser-fail', String(e2 && e2.message ? e2.message : e2));
+    }
+  }
+
   function stopMic() {
     L.micGen++;
     logEvent('mic-stop', L.mode);
+    if (L.analyserTimer) { clearInterval(L.analyserTimer); L.analyserTimer = 0; }
+    try { if (L.analyser) L.analyser.disconnect(); } catch (eA) {}
+    L.analyser = null;
     try { if (L.micSink) L.micSink.disconnect(); } catch (eS) {}
     L.micSink = null;
     try { if (L.worklet) { L.worklet.port.onmessage = null; L.worklet.disconnect(); } } catch (e) {}
@@ -573,7 +663,7 @@
   }
 
   function tinyMp4() {
-    return 'data:video/mp4;base64,AAAAHGZ0eXBpc29tAAAAAWlzb21pc28yYXZjMW1wNDEAAAAAOG1vb3YAAABsbXZoZAAAAAAAAAAAAAAAAAAAA+//AAADC2lvaGQAAAAQc21oZAAAAAAQZGF0YQAAAAA=';
+    return 'data:video/mp4;base64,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aHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz0xIGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MyBiX3B5cmFtaWQ9MiBiX2FkYXB0PTEgYl9iaWFzPTAgZGlyZWN0PTEgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAgd2VpZ2h0cD0yIGtleWludD0yNTAga2V5aW50X21pbj0yNSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAA9liIQAM//+9uy+BTYUyMEAAAAIQZokbEK//sAAAAAIQZ5CeIX/wYEBGCAHAAAACAGeYXRCv8SAAAAACAGeY2pCv8SB';
   }
 
   function isIOSDevice() {
@@ -590,19 +680,24 @@
   }
 
   async function requestWake() {
-    if (iosStandalone()) startNoSleep();
     try {
       if (navigator.wakeLock && navigator.wakeLock.request) {
         L.wake = await navigator.wakeLock.request('screen');
         window.__HP_WAKELOCK = true;
         window.__HP_AWAKE = true;
+        logEvent('wake', 'wakelock');
         try {
-          L.wake.addEventListener('release', function () { window.__HP_WAKELOCK = false; });
+          L.wake.addEventListener('release', function () {
+            window.__HP_WAKELOCK = false;
+            if (L.active && !document.hidden) requestWake();
+          });
         } catch (e) {}
         emit({ state: 'wakelock', on: true });
-        if (!iosStandalone()) return true;
+        return true;
       }
-    } catch (e2) {}
+    } catch (e2) {
+      logEvent('wake-fail', String(e2 && e2.name ? e2.name : e2));
+    }
     startNoSleep();
     return !!(L.wake || L.noSleep);
   }
@@ -635,7 +730,7 @@
       document.body.appendChild(v);
       L.noSleep = v;
       var p = v.play();
-      if (p && p.catch) p.catch(function (err) { logEvent('nosleep-reject', String(err && err.name ? err.name : err)); });
+      if (p && p.then) p.then(function () { logEvent('wake', 'nosleep'); }).catch(function (err) { logEvent('nosleep-reject', String(err && err.name ? err.name : err)); });
       window.__HP_NOSLEEP = true;
       window.__HP_AWAKE = true;
     } catch (e2) {}
@@ -881,6 +976,7 @@
   function sendGreeting() {
     if (L.greetSent) return;
     L.greetSent = true;
+    L.awaitReply = true;
     L.replyHold = true;
     L.replyHoldAt = Date.now();
     logEvent('half-duplex', 'greeting-hold');
@@ -900,6 +996,7 @@
     var t = String(text || '').trim();
     if (!t) return;
     L.replyHold = true;
+    L.awaitReply = true;
     sendJson({
       clientContent: {
         turns: [{ role: 'user', parts: [{ text: t }] }],
@@ -1081,15 +1178,22 @@
         L.replyHoldAt = Date.now();
         L.audioChunks++;
         if (L.audioChunks === 1 || L.audioChunks % 20 === 0) logEvent('audio-chunk', L.audioChunks);
-        try { playPcm(bytesFromB64(data.data)); } catch (e) { logEvent('play-fail', String(e && e.message ? e.message : e)); }
+        if (!L.dropTurn) {
+          try { playPcm(bytesFromB64(data.data)); } catch (e) { logEvent('play-fail', String(e && e.message ? e.message : e)); }
+        }
       }
     }
     if (sc.modelTurn && !L._turnOpen) {
       L._turnOpen = true;
-      logEvent('turn-start', L.mode);
+      var prompted = !!(L.awaitReply || (L.lastVoiceAt && Date.now() - L.lastVoiceAt < 4000));
+      logEvent('turn-start', prompted ? L.mode : 'unprompted');
+      if (!prompted && L.greetDone) L.dropTurn = true;
     }
     if (sc.turnComplete) {
       L._turnOpen = false;
+      L.awaitReply = false;
+      L.greetDone = true;
+      L.dropTurn = false;
       logEvent('turn-complete', { chunks: L.audioChunks, played: window.__HP_LIVE_PLAYED || 0 });
       if (L.inText) {
         hook('pushTurn', 'user', L.inText);
@@ -1501,6 +1605,7 @@
     enabled: liveEnabled,
     reason: liveReason,
     unlockAudio: unlockAudio,
+    primeMic: primeMic,
     logEngine: logEngine,
     setEnabled: function (on) {
       try { localStorage.setItem('hp-pi-live-beta', on ? '1' : '0'); } catch (e) {}

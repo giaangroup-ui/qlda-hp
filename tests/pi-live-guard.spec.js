@@ -46,6 +46,12 @@ async function boot(page, role, extra) {
           setTimeout(() => { try { this.onmessage && this.onmessage({ data: JSON.stringify({ setupComplete: {} }) }); } catch (e) {} }, 0);
         }
         const audio = msg.realtimeInput && msg.realtimeInput.audio && msg.realtimeInput.audio.data;
+        if (audio) {
+          try {
+            const bin = atob(audio);
+            for (let i = 0; i < bin.length; i++) if (bin.charCodeAt(i) !== 0) { window.__HP_MIC_NONEZERO = (window.__HP_MIC_NONEZERO || 0) + 1; break; }
+          } catch (e) {}
+        }
         if (audio && window.__HP_MODEL_SPEAKING) {
           let silent = true;
           try {
@@ -93,13 +99,14 @@ async function boot(page, role, extra) {
         return src;
       }
       createMediaStreamSource() { return { connect() { return this; }, disconnect() {} }; }
+      createAnalyser() { return { fftSize: 512, getByteTimeDomainData(a) { if (a) a.fill(140); }, connect() {}, disconnect() {} }; }
       createMediaStreamDestination() { return { stream: {}, connect() {} }; }
       createScriptProcessor() {
         const proc = { connect() {}, disconnect() {}, onaudioprocess: null };
         proc._timer = setInterval(() => {
           if (!proc.onaudioprocess) return;
           const data = new Float32Array(4096);
-          for (let i = 0; i < data.length; i++) data[i] = window.__HP_MODEL_SPEAKING ? 0.4 : 0.02;
+          for (let i = 0; i < data.length; i++) data[i] = 0.05;
           proc.onaudioprocess({ inputBuffer: { getChannelData() { return data; } } });
         }, 40);
         const origDisc = proc.disconnect;
@@ -110,7 +117,8 @@ async function boot(page, role, extra) {
     window.AudioContext = FakeAC;
     window.webkitAudioContext = FakeAC;
     if (navigator.mediaDevices) {
-      navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio' }], getAudioTracks: () => [{ stop() {} }] });
+      const gum = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', enabled: true, muted: false, readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', enabled: true, muted: false, readyState: 'live' }] });
+      try { Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: gum }); } catch (e) { navigator.mediaDevices.getUserMedia = gum; }
     }
   }, { role, pcm: PCM, half: extra.half !== false, gate: !!extra.gate });
 
@@ -199,12 +207,34 @@ test.describe('PI Live iPhone guards', () => {
     expect(end.micStarts).toBe(1);
   });
 
+  test('fake mic rms reaches the socket and silence does not create extra turns', async ({ page, browserName }) => {
+    test.skip(browserName !== 'webkit', 'webkit');
+    test.setTimeout(90000);
+    await boot(page, 'owner', { half: true });
+    await page.mouse.click(20, 20);
+    await page.evaluate(() => window.KV_VOICE_SESSION.open());
+    await page.waitForFunction(() => window.KV_VOICE_SESSION.live && KV_VOICE_SESSION.live(), null, { timeout: 10000 });
+    await page.waitForFunction(() => (window.__HP_MIC_NONEZERO || 0) > 0 || (window.__HP_LIVE_SILENT || 0) > 0, null, { timeout: 12000 });
+    const turns0 = await page.evaluate(() => (HPLive.log() || []).filter((x) => x.type === 'turn-start').length);
+    await page.waitForTimeout(60000);
+    const end = await page.evaluate(() => ({
+      nonzero: window.__HP_MIC_NONEZERO || 0,
+      turns: (HPLive.log() || []).filter((x) => x.type === 'turn-start').length,
+      unprompted: (HPLive.log() || []).filter((x) => x.type === 'turn-start' && x.detail === 'unprompted').length,
+      route: (HPLive.log() || []).filter((x) => x.type === 'play-route').map((x) => x.detail)
+    }));
+    expect(end.nonzero).toBeGreaterThan(0);
+    expect(end.turns).toBe(turns0);
+    expect(end.unprompted).toBe(0);
+    expect(end.route).toContain('audiocontext');
+  });
+
   test('owner gate waits for delayed identity then starts Live', async ({ page, browserName }) => {
     test.skip(browserName !== 'webkit', 'webkit');
     await page.addInitScript(() => { window.__HP_TEST_DELAY_MS = 1200; });
     await boot(page, 'owner', { half: true, gate: true });
-    await expect(page.locator('#gate-hint')).toContainText('Chạm để nói với PI');
-    await page.locator('#gate-hint').click();
+    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
+    await page.locator('#gate').click({ position: { x: 24, y: 24 } });
     await page.waitForFunction(() => window.HPLive && HPLive.active() && HPLive.mode() === 'gate', null, { timeout: 12000 });
     const log = await page.evaluate(() => (HPLive.log() || []).map((x) => x.type + ' ' + x.detail).join('\n'));
     expect(log).toMatch(/engine live/);
@@ -214,8 +244,10 @@ test.describe('PI Live iPhone guards', () => {
   test('half-duplex echo does not interrupt or switch voice from PI speech', async ({ page, browserName }) => {
     test.skip(browserName !== 'webkit', 'webkit');
     await boot(page, 'owner', { half: true });
+    await page.mouse.click(20, 20);
     await page.evaluate(() => window.KV_VOICE_SESSION.open());
     await page.waitForFunction(() => window.KV_VOICE_SESSION.live && KV_VOICE_SESSION.live(), null, { timeout: 10000 });
+    await page.waitForFunction(() => (window.__HP_MIC_NONEZERO || 0) > 0 || (window.__HP_LIVE_SILENT || 0) > 0, null, { timeout: 12000 });
     await page.evaluate(() => window.HPLive.sendText('Hôm nay việc thế nào?'));
     await page.waitForFunction(() => (window.__HP_LIVE_SILENT || 0) > 0, null, { timeout: 8000 });
     await page.waitForTimeout(900);
