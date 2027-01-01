@@ -109,7 +109,8 @@
     keepGain: null,
     captureStream: null,
     capturePromise: null,
-    micDenied: false
+    micDenied: false,
+    thinkOk: true
   };
 
   function stale(gen) {
@@ -864,6 +865,7 @@
   }
 
   async function requestWake() {
+    try { if (window.__HP_TEST_FORCE_NOSLEEP) { startNoSleep(); return !!L.noSleep; } } catch (eF) {}
     try {
       if (navigator.wakeLock && navigator.wakeLock.request) {
         L.wake = await navigator.wakeLock.request('screen');
@@ -902,7 +904,9 @@
 
   function startNoSleep() {
     try {
-      if (L.active || L.ctx) {
+      var forceNo = false;
+      try { forceNo = !!window.__HP_TEST_FORCE_NOSLEEP; } catch (eN) {}
+      if (!forceNo && (L.active || L.ctx)) {
         startKeepAlive();
         return;
       }
@@ -1061,13 +1065,14 @@
     var app = '';
     try { app = hook('appCtx') || ''; } catch (e3) { app = ''; }
     var bits = [
-      'Bạn tên là PI, bạn đồng hành giọng nói của app QLDA Hợp Phát.',
+      'Bạn là PI, bạn đồng hành giọng nói của app QLDA Hợp Phát.',
       'Bạn thông minh, hiểu lòng người, nói chuyện hay, ấm và tinh tế.',
-      'Xưng PI. Gọi người đang nói là "' + xung + '" hoặc "' + goi + '". Không gọi họ bằng xưng hô khác.',
+      'Xưng em, ngôi thứ nhất. Không gọi mình là PI khi đang nói. Không kể việc mình đang làm, không nói để em kiểm tra hay cần thêm thời gian.',
+      'Gọi người đang nói là "' + xung + '" hoặc "' + goi + '". Không gọi họ bằng xưng hô khác.',
       who.name ? ('Người đang nói: ' + who.name + (who.role ? ', vai trò ' + who.role : '') + '.') : '',
       'Bây giờ là ' + nowHCM() + ' (Asia/Ho_Chi_Minh).',
       app ? ('Bối cảnh app hôm nay: ' + app) : '',
-      L.mode === 'app' ? 'Bạn đang ở trong app. Dùng công cụ app khi cần giao việc, tra luật, thêm hoặc cập nhật việc. Không bịa số liệu.' : '',
+      L.mode === 'app' ? 'Bạn đang ở trong app. Khi hỏi tiến độ, việc trễ, việc hôm nay hay một dự án, gọi công cụ ngay. Trả lời thẳng bằng số liệu cụ thể trong 1 đến 3 câu ngắn, rồi gợi ý đúng một việc tiếp theo. Không có dữ liệu thì nói ngắn là chưa có. Không bịa số liệu.' : '',
       'Khi người kia mệt, căng, buồn hay vui: nhận ra cảm xúc trước, đồng cảm một câu, rồi mới vào nội dung.',
       'Lắng nghe chủ động: nhắc lại ngắn ý họ vừa nói, rồi hỏi đúng một câu follow-up hay.',
       'Nói tiếng Việt tự nhiên như người thật. Có thể dùng à, ừ, nè, hihi nhưng đừng lạm dụng.',
@@ -1145,6 +1150,7 @@
     if (withLang) speech.languageCode = 'vi-VN';
     var gen = { responseModalities: ['AUDIO'], speechConfig: speech };
     if (FEAT.affective) gen.enableAffectiveDialog = true;
+    if (L.thinkOk !== false) gen.thinkingConfig = { thinkingBudget: 0 };
     var setup = {
       model: model || L.model,
       generationConfig: gen,
@@ -1172,8 +1178,8 @@
     if (line) return line;
     var A = hook('addr') || {};
     var X = A.Xung || 'Bạn';
-    if (L.mode === 'app') return 'Alo, PI đây! ' + X + ' nói đi, PI đang nghe nè.';
-    return 'Alooo! PI đây! ' + X + ' vừa mở cửa là PI có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
+    if (L.mode === 'app') return 'Alo, em đây! ' + X + ' nói đi, em đang nghe nè.';
+    return 'Alooo! PI đây! ' + X + ' vừa mở cửa là em có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
   }
 
   function sendGreeting() {
@@ -1284,7 +1290,12 @@
         var tools = hook('appTools') || [];
         for (var ti = 0; ti < tools.length; ti++) {
           if (tools[ti] && tools[ti].name === name && typeof tools[ti].execute === 'function') {
-            result = await tools[ti].execute(args || {});
+            result = await Promise.race([
+              Promise.resolve(tools[ti].execute(args || {})),
+              new Promise(function (resolve) {
+                setTimeout(function () { resolve({ ok: false, error: 'timeout', text: 'Chưa lấy kịp dữ liệu.' }); }, 3000);
+              })
+            ]);
             ran = true;
             break;
           }
@@ -1300,10 +1311,13 @@
           if (name === 'tra_cuu_luat' && window.__HP && typeof window.__HP.lawLookup === 'function') {
             result = await window.__HP.lawLookup(q, args.linhVuc, !!args.timOnline);
             ran = true;
+          } else if (window.__HP && typeof window.__HP.kvVoiceLookup === 'function') {
+            result = window.__HP.kvVoiceLookup(q || name);
+            ran = true;
           } else if (window.__HP && typeof window.__HP.kvAskAi === 'function') {
             var r = await window.__HP.kvAskAi([{ role: 'user', content: q || name }], { cache: false, max_tokens: 280 });
             ans = r && (r.text || (r.content && r.content[0] && r.content[0].text) || '');
-            result = { ok: true, text: ans || 'Chưa lấy được dữ liệu, PI trả lời theo hiểu biết chung.' };
+            result = { ok: true, text: ans || 'Chưa lấy được dữ liệu.' };
           }
         } catch (e) {}
       }
@@ -1343,6 +1357,7 @@
     }
     if (msg.toolCall && msg.toolCall.functionCalls) {
       var fcs = msg.toolCall.functionCalls;
+      setPhase('thinking');
       for (var i = 0; i < fcs.length; i++) applyTool(fcs[i]);
     }
     var sc = msg.serverContent;
@@ -1375,6 +1390,10 @@
     var parts = (sc.modelTurn && sc.modelTurn.parts) || [];
     for (var p = 0; p < parts.length; p++) {
       var part = parts[p] || {};
+      if (part.thought === true || part.thought === 'true') {
+        logEvent('thought-skip', String(part.text || '').slice(0, 80));
+        continue;
+      }
       var data = part.inlineData || part.inline_data;
       if (data && data.data) {
         L.replyHold = true;
@@ -1532,6 +1551,17 @@
         lastErr = e;
         if (stale(gen)) throw e;
         closeWs();
+        if (L.thinkOk !== false) {
+          L.thinkOk = false;
+          try {
+            token = await fetchToken();
+            await connectWs(token, models[i], L.voice, L.langOk);
+            return true;
+          } catch (eThink) {
+            lastErr = eThink;
+            closeWs();
+          }
+        }
         if (L.langOk) {
           L.langOk = false;
           try {

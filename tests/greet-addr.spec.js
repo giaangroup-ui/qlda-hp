@@ -127,7 +127,7 @@ async function shot(page, name) {
 function greetingBlob(page) {
   return page.evaluate(() => {
     const bits = [];
-    const ids = ['tet-greet', 'tet-ribbon', 'kv-jarvis-caption', 'hp-sleep-line', 'toast-t'];
+    const ids = ['tet-greet', 'tet-ribbon', 'kv-jarvis-chat', 'hp-sleep-line', 'toast-t'];
     try { if (window.HPGate && HPGate.lastSay) bits.push(HPGate.lastSay() || ''); } catch (e) {}
     ids.forEach((id) => {
       const el = document.getElementById(id);
@@ -182,9 +182,9 @@ test.describe('greeting addressing', () => {
       if (n) n.click();
     });
     await expect(page.locator('#kv-jarvis-overlay')).toBeVisible({ timeout: 8000 });
-    await expect(page.locator('#kv-jarvis-caption')).toContainText(/[Cc]hị/);
-    await expect(page.locator('#kv-jarvis-caption')).not.toContainText('Gia Ân');
-    await expect(page.locator('#kv-jarvis-caption')).not.toContainText(/^Anh /);
+    await expect(page.locator('#kv-jarvis-chat')).toContainText(/[Cc]hị/);
+    await expect(page.locator('#kv-jarvis-chat')).not.toContainText('Gia Ân');
+    await expect(page.locator('#kv-jarvis-chat')).not.toContainText(/^Anh /);
 
     await page.evaluate(() => {
       try { window.KV_VOICE_SESSION && KV_VOICE_SESSION.finishClose && KV_VOICE_SESSION.finishClose(); } catch (e) {}
@@ -242,8 +242,8 @@ test.describe('greeting addressing', () => {
       const n = document.querySelector('#kv-mini-orb') || document.querySelector('#fab');
       if (n) n.click();
     });
-    await expect(page.locator('#kv-jarvis-caption')).toContainText(/[Bb]ạn/);
-    await expect(page.locator('#kv-jarvis-caption')).not.toContainText(/Anh nói đi/);
+    await expect(page.locator('#kv-jarvis-chat')).toContainText(/[Bb]ạn/);
+    await expect(page.locator('#kv-jarvis-chat')).not.toContainText(/Anh nói đi/);
 
     await page.evaluate(() => window.__HP.kvShowSleep());
     await expect(page.locator('#hp-sleep-line')).toContainText('bạn');

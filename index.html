@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2027-01-01.7';</script>
+<script>window.__HP_APP_VER='2027-01-01.8';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#fff7fa">
@@ -15,7 +15,7 @@ window.HP_THEME='tet2027';
  if(!off&&(on||season)) document.documentElement.classList.add('tet2027');
 }catch(e){}})();
 </script>
-<link rel="manifest" href="manifest.webmanifest?v=2027-01-01.7">
+<link rel="manifest" href="manifest.webmanifest?v=2027-01-01.8">
 <link rel="preload" as="image" href="assets/tet/petal-1.webp">
 <link rel="preload" as="image" href="assets/tet/petal-2.webp">
 <link rel="preload" as="image" href="assets/tet/petal-3.webp">
@@ -36,12 +36,12 @@ window.HP_THEME='tet2027';
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2027-01-01.7"></script>
-<script src="app-shim.js?v=2027-01-01.7"></script>
-<script src="hp-voice.js?v=2027-01-01.7"></script>
-<script src="kv-jarvis.js?v=2027-01-01.7"></script>
-<script src="hp-live.js?v=2027-01-01.7"></script>
-<script src="hp-gate.js?v=2027-01-01.7"></script>
+<script src="firebase-config.js?v=2027-01-01.8"></script>
+<script src="app-shim.js?v=2027-01-01.8"></script>
+<script src="hp-voice.js?v=2027-01-01.8"></script>
+<script src="kv-jarvis.js?v=2027-01-01.8"></script>
+<script src="hp-live.js?v=2027-01-01.8"></script>
+<script src="hp-gate.js?v=2027-01-01.8"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -2837,7 +2837,14 @@ setInterval(()=>{tvClock();if(!TVP&&(!$('#v-dieu-hanh').hidden||!$('#v-lich').hi
 /* ---------- Kiến Vàng: trợ lý AI Claude ---------- */
 const KV_CHAT_CHIPS=[['Hôm nay có việc gì?','Hôm nay em có việc gì cho mình?'],['Việc nào sắp trễ?','Việc nào sắp trễ hạn vậy em?'],['Kể chuyện vui','Kể chuyện vui đi em'],['Động viên mình','Mình hơi mệt, động viên mình chút']];
 const KV_CHIPS=[['Giao việc','Giao việc cho '],['Tình hình hôm nay','Tóm tắt tình hình hôm nay: việc trễ, việc sắp đến hạn, ai đang quá tải'],['Nhắc việc','Nhắc việc cho mọi người'],['Họp giao ban ở vườn hoa','vuon:Họp giao ban sáng nay: mỗi bạn báo việc đang làm và việc vướng'],['Ai đang quá tải?','vuon:Ai đang quá tải, ai còn trống, nên chia lại việc thế nào?'],['Kịp hạn tuần này?','vuon:Tuần này có gói nào có nguy cơ trễ hạn, làm sao kịp?'],['Cải tiến quy trình','vuon:Góp ý cải tiến quy trình làm hồ sơ xin phép cho nhanh hơn']];
+function kvNrm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'d').toLowerCase()}
+function kvFindProjects(q){const n=kvNrm(q).replace(/[^a-z0-9]+/g,' ').trim();const all=projects();if(!n)return all.slice(0,6);return all.filter(p=>{const t=kvNrm(p.ten);return t.includes(n)||n.split(' ').filter(Boolean).every(w=>t.includes(w))||n.split(' ').some(w=>w.length>=3&&t.includes(w))}).slice(0,6)}
+function kvVoiceLookup(q){const t0=Date.now();const query=String(q||'');const hits=kvFindProjects(query);const late=tasks().filter(t=>!t.xong&&t.han&&days(t.han)<0&&(S.owner||S.boss||t.nguoi===myPid())).slice(0,8).map(t=>({viec:str(t.noiDung).slice(0,80),nguoi:pname(t.nguoi)||t.nguoi,han:t.han,duAn:t.duAn&&S.pj.get(t.duAn)?str(S.pj.get(t.duAn).ten):''}));const todayList=tasks().filter(t=>!t.xong&&t.han===today()&&(S.owner||S.boss||t.nguoi===myPid())).slice(0,8).map(t=>({viec:str(t.noiDung).slice(0,80),nguoi:pname(t.nguoi)||t.nguoi,han:t.han}));const ds=(hits.length?hits:projects().slice(0,4)).map(p=>({ten:str(p.ten),tienDo:prog(p),tre:tasks().filter(t=>!t.xong&&t.duAn===p.id&&t.han&&days(t.han)<0).length}));return {ms:Date.now()-t0,duAn:ds,treHan:late,homNay:todayList,soTre:late.length}}
 function kvTools(){return [
+ {name:'tinh_hinh_du_an',description:'Xem tiến độ dự án, việc trễ hạn và việc hôm nay từ dữ liệu đã tải trên app. Gọi khi hỏi tình hình, tiến độ, dự án trễ, Hợp Phát, HADA, GIS hoặc tên dự án.',inputSchema:{type:'object',properties:{cau_hoi:{type:'string'},duAn:{type:'string'}}},
+  execute:a=>kvVoiceLookup((a&& (a.duAn||a.cau_hoi||a.tuKhoa))||'')},
+ {name:'viec_tre_han',description:'Liệt kê việc đang trễ hạn: tên việc, người làm, hạn.',inputSchema:{type:'object',properties:{cau_hoi:{type:'string'}}},
+  execute:a=>kvVoiceLookup((a&&a.cau_hoi)||'tre han')},
  {name:'giao_viec',description:'Giao việc thật ngay cho thành viên: ghi vào Firestore và gửi thông báo đẩy tức thì. Dùng khi người có quyền giao việc nói giao việc cho ai đó, ví dụ giao cho chị Thi vẽ mặt bằng. nguoi có thể là id hoặc tên hiển thị.',inputSchema:{type:'object',properties:{nhiemVu:{type:'array',items:{type:'object',properties:{nguoi:{type:'string',description:'id hoặc tên thành viên nhận việc'},noiDung:{type:'string'},duAn:{type:'string',description:'id dự án hoặc rỗng'},goi:{type:'string',description:'dh|dc|qh|kt|cs|mt|pc|gp|tc|dt|gs hoặc rỗng'},han:{type:'string',description:'YYYY-MM-DD hoặc rỗng'},bd:{type:'string',description:'giờ bắt đầu YYYY-MM-DDTHH:MM hoặc rỗng'},kt:{type:'string',description:'giờ kết thúc YYYY-MM-DDTHH:MM hoặc rỗng'},uuTien:{type:'string',enum:['cao','thuong']}},required:['nguoi','noiDung']}}},required:['nhiemVu']},
   execute:({nhiemVu})=>{if(!S.giao)return {loi:'không có quyền giao việc'};const L=(Array.isArray(nhiemVu)?nhiemVu:[]).map(t=>{const pid=resolvePid(t&&t.nguoi);return t&&pid&&str(t.noiDung)?{nguoi:pid,noiDung:str(t.noiDung).slice(0,300),duAn:S.pj.has(t.duAn)?t.duAn:'',goi:SVM[t.goi]?t.goi:'',han:isD(t.han)?t.han:(ST2.day||''),bd:isDT(t.bd)?t.bd:'',kt:isDT(t.kt)?t.kt:'',uuTien:t.uuTien==='cao'?'cao':'thuong',nguon:'kien-vang'}:null}).filter(Boolean);if(!L.length)return {loi:'không xác định được người nhận hoặc nội dung việc'};const done=giveList(L);ST2.acts=(ST2.acts||[]).concat(done.map(d=>'Đã giao '+pname(d.nguoi)+': “'+str(d.noiDung).slice(0,50)+'”'));return {daGiao:done.length,viec:done.map(d=>({nguoi:d.nguoi,ten:pname(d.nguoi),noiDung:d.noiDung,han:d.han||''}))}}},
  {name:'cap_nhat_goi',description:'Cập nhật một gói dịch vụ của dự án: trạng thái, phần trăm tiến độ, hạn nộp hoặc người phụ trách. Thực hiện ngay, anh có thể hoàn tác.',inputSchema:{type:'object',properties:{duAn:{type:'string'},goi:{type:'string'},trangThai:{type:'string',enum:['cho','lam','duyet','xong','na']},tienDo:{type:'number'},han:{type:'string'},nguoi:{type:'string'}},required:['duAn','goi']},
@@ -3025,7 +3032,7 @@ use('tts').then(t=>{TTS=t||null});
 use('assets').then(a=>{S.asset=a||null;if(!$('#v-chat').hidden)rChat()});
 use('room').then(r=>{if(!r)return;ROOM=r;try{r.on('goi',incoming);r.onPeers(ps=>{S.online=new Set((ps||[]).filter(p=>!p.you&&p.state&&typeof p.state.pid==='string').map(p=>p.state.pid));if(!$('#v-chat').hidden)rChatRooms();rTeam()});const tick=()=>{const m=myPid();if(m)try{r.presence({pid:m})}catch(e){}};tick();setInterval(tick,30000)}catch(e){}});
 window.__KVJarvisHost={send:async function(text){const el=$('#st-in');if(el)el.value=String(text||'');await agentGo()},isFarewell:kvIsFarewell,closeStage:stageClose,wantsNav:kvWantsNav,chatTools:kvChatTools,agentGo:agentGo,stageOpen:stageOpen,stageOpenAgent:stageOpenAgent,openAssistant:openAssistant,addressing:function(){return myAddr()},chatLog:function(){return (ST2.chat||agentChatOf(agentPid())||[]).map(m=>({who:m.who,t:str(m.t)}))},agentInfo:function(){const pid=agentPid();return {pid:pid,name:agentMascotName(pid),label:isPersonalAgent()?agentLabel(pid):'Kiến Vàng',img:agentImg(pid),role:isPersonalAgent()?'AI cá nhân':'Trợ lý'}}};
-window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw,lawList,lawSafeUrl,lawLookup,kvTools,kvChatTools,stageOpen,stageOpenAgent,openAssistant,kvPersonalCtx,kvPersonalTools,kvPersonalData,agentPid,applyRole,applyFabAgent,getMemberAddressing,myAddr,identityReady,waitIdentity,kvShowSleep,kvGoodbyeText,mbInit,persistAddrXung,putTask,notifyAssignedTask,resolvePid,openTaskHash,kvAdvisorCtx,kvSyncHome,kvWaitAi,kvAskAi};
+window.__HP={gv:()=>GV,S,syncSubs,rMe,renderPeople2:()=>{try{renderPeople()}catch(e){}},setTask,openSheet,closeSheet,render,giveList,tasks,renderPeople,tmTxt,showAi,rSet,rPP,toast,ask,myPid,pname,people,projects,SV,SVM,crit,crOf,firstName,today,lawFetch,rLaw,lawList,lawSafeUrl,lawLookup,kvTools,kvChatTools,kvVoiceLookup,prog,stageOpen,stageOpenAgent,openAssistant,kvPersonalCtx,kvPersonalTools,kvPersonalData,agentPid,applyRole,applyFabAgent,getMemberAddressing,myAddr,identityReady,waitIdentity,kvShowSleep,kvGoodbyeText,mbInit,persistAddrXung,putTask,notifyAssignedTask,resolvePid,openTaskHash,kvAdvisorCtx,kvSyncHome,kvWaitAi,kvAskAi};
 use('sample').then(s=>{S.ai=typeof s==='function'?s:null;S.aiTried=1;showAi()});
 const h=window.claude&&window.claude.hot;
 if(h&&h.snapshot)h.snapshot(()=>({open:S.open,opk:[...S.opk],stab:S.stab}));
@@ -3033,8 +3040,8 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-tet.js?v=2027-01-01.7"></script>
-<script src="hp-tet-music.js?v=2027-01-01.7"></script>
-<script src="hp-extra.js?v=2027-01-01.7"></script>
+<script src="hp-tet.js?v=2027-01-01.8"></script>
+<script src="hp-tet-music.js?v=2027-01-01.8"></script>
+<script src="hp-extra.js?v=2027-01-01.8"></script>
 </body>
 </html>
