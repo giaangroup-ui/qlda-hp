@@ -34,6 +34,8 @@
     greetWait: null,
     engine: 'legacy',
     liveWait: null,
+    gestureSeen: false,
+    upgradeWatch: 0,
     bargeRaf: 0,
     bargeStream: null,
     bargeCtx: null,
@@ -189,6 +191,15 @@
     if (!el) return;
     if (text) el.textContent = text;
     el.hidden = !on;
+    if (on && text && /Chạm để nói với PI|Chạm để trò chuyện/.test(text)) el.classList.add('gate-talk');
+    else el.classList.remove('gate-talk');
+  }
+
+  function showTalkButton() {
+    G.needGesture = true;
+    hint(true, 'Chạm để nói với PI');
+    cap('Chạm để nói với PI', true);
+    setPhase('idle');
   }
 
   function needHint() {
@@ -378,7 +389,7 @@
       greetLine: greetLine,
       muted: muted,
       micOff: function () { return !!G.micOff; },
-      needGesture: function () { return !!G.needGesture; },
+      needGesture: function () { return !G.gestureSeen; },
       unlock: unlock,
       onPhase: function (p) { if (visible() && !G.entered) setPhase(p || 'idle'); },
       onCaption: function (text) { if (text) { G.lastSay = text; cap(text, true); } },
@@ -397,9 +408,7 @@
         hint(true, 'Chạm 3 lần để vào app');
       },
       onNeedTap: function () {
-        G.needGesture = true;
-        hint(true, 'Chạm để nói tiếp');
-        cap('Chạm để nói tiếp', true);
+        showTalkButton();
       },
       onResume: function () {
         G.needGesture = false;
@@ -438,6 +447,32 @@
     } catch (e3) {}
     G.engine = 'legacy';
     return false;
+  }
+
+  function HPLiveFallbackNeedsTap() {
+    try { return !!(window.HPLive && HPLive.fallbackReason && HPLive.fallbackReason() === 'audio-locked'); } catch (e) { return false; }
+  }
+
+  function watchIdentityUpgrade() {
+    if (G.upgradeWatch) return;
+    var n = 0;
+    G.upgradeWatch = setInterval(function () {
+      n++;
+      if (!visible() || G.entered || G.engine === 'live' || n > 24) {
+        clearInterval(G.upgradeWatch);
+        G.upgradeWatch = 0;
+        return;
+      }
+      var on = false;
+      try { on = !!(window.HPLive && HPLive.enabled && HPLive.enabled()); } catch (e) {}
+      if (!on || !G.gestureSeen) return;
+      clearInterval(G.upgradeWatch);
+      G.upgradeWatch = 0;
+      stopListen();
+      G.greeted = false;
+      G.started = false;
+      startConversation(true);
+    }, 250);
   }
 
   function stopLive() {
@@ -841,16 +876,25 @@
 
   function unlock() {
     try { window.HPVoice && HPVoice.unlock && HPVoice.unlock(); } catch (e) {}
+    try { window.HPLive && HPLive.unlockAudio && HPLive.unlockAudio(); } catch (eL) {}
     markUnlocked();
   }
 
   function showGestureHint() {
-    G.needGesture = true;
-    hint(true, 'Chạm để trò chuyện với PI');
-    setPhase('idle');
+    showTalkButton();
   }
 
   async function startConversation(fromGesture) {
+    if (!visible() || G.entered) return;
+    if (G.convPromise) {
+      if (fromGesture) unlock();
+      return G.convPromise;
+    }
+    G.convPromise = startConversationInner(fromGesture).finally(function () { G.convPromise = null; });
+    return G.convPromise;
+  }
+
+  async function startConversationInner(fromGesture) {
     if (!visible() || G.entered) return;
     if (fromGesture) unlock();
     try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eW) {}
@@ -868,15 +912,28 @@
       return;
     }
     if (!G.greeted) {
-      await waitIdentity(2500);
-      if (!identityReady()) await waitIdentity(1500);
+      if (fromGesture) G.gestureSeen = true;
+      await waitIdentity(4000);
       if (!visible() || G.entered) return;
+      if (!fromGesture && isIOS && !audioUnlocked()) {
+        showTalkButton();
+        return;
+      }
       var pack = loadChat();
       G.chat = pack.turns.slice(-HIST_MAX);
       G.chatAt = pack.t || 0;
       var liveOk = await tryLive();
       if (liveOk) return;
+      try {
+        var why = (window.HPLive && HPLive.reason && HPLive.reason()) || 'old';
+        if (window.HPLive && HPLive.logEngine) HPLive.logEngine('old', why);
+      } catch (eLog) {}
+      if (HPLiveFallbackNeedsTap()) {
+        showTalkButton();
+        return;
+      }
       await greet();
+      watchIdentityUpgrade();
       return;
     }
     G.started = true;
@@ -1101,6 +1158,11 @@
     if (!visible() || G.entered) return;
     var t = e && e.target;
     if (t && t.closest && t.closest('#gate-ctl')) return;
+    if (t && t.id === 'gate-hint') {
+      unlock();
+      startConversation(true);
+      return;
+    }
     if (G.needGesture) {
       unlock();
       try { window.HPTetMusic && HPTetMusic.unlock && HPTetMusic.unlock(); } catch (e2) {}
