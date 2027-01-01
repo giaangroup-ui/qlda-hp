@@ -10,7 +10,7 @@
   var PI_LIVE_VOICE = 'Aoede';
   var IN_RATE = 16000;
   var OUT_RATE = 24000;
-  var SILENCE_MS = 1000;
+  var SILENCE_MS = 900;
   var PREFIX_MS = 300;
   var TOKEN_MS = 2800;
   var SETUP_MS = 6000;
@@ -303,20 +303,47 @@
   function workletSource() {
     return [
       'class HpLiveCap extends AudioWorkletProcessor {',
-      '  constructor() { super(); this._f = 0; this._r = sampleRate / 16000; }',
+      '  constructor() {',
+      '    super();',
+      '    this._ratio = sampleRate / 16000;',
+      '    this._frac = 0;',
+      '    this._lp = 0;',
+      '    this._dc = 0;',
+      '    this._acc = [];',
+      '    this._sum = 0;',
+      '    this._n = 0;',
+      '    this._bands = [0,0,0,0,0,0,0,0];',
+      '    this._tick = 0;',
+      '  }',
       '  process(inputs) {',
       '    var ch = inputs[0] && inputs[0][0];',
       '    if (!ch || !ch.length) return true;',
-      '    var out = []; var i = this._f;',
-      '    while (i < ch.length) {',
-      '      var s = Math.max(-1, Math.min(1, ch[i | 0]));',
-      '      out.push(s < 0 ? s * 0x8000 : s * 0x7fff);',
-      '      i += this._r;',
+      '    var a = Math.exp(-2 * Math.PI * 7000 / sampleRate);',
+      '    for (var i = 0; i < ch.length; i++) {',
+      '      var x = ch[i] || 0;',
+      '      this._dc += (x - this._dc) * 0.002;',
+      '      x -= this._dc;',
+      '      this._lp = (1 - a) * x + a * this._lp;',
+      '      this._sum += this._lp * this._lp;',
+      '      this._n++;',
+      '      var band = Math.min(7, (i * 8 / ch.length) | 0);',
+      '      this._bands[band] += this._lp * this._lp;',
+      '      this._frac += 1;',
+      '      if (this._frac >= this._ratio) {',
+      '        this._frac -= this._ratio;',
+      '        var s = Math.max(-1, Math.min(1, this._lp));',
+      '        this._acc.push(s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff));',
+      '      }',
       '    }',
-      '    this._f = i - ch.length;',
-      '    if (out.length) {',
-      '      var pcm = new Int16Array(out);',
-      '      this.port.postMessage(pcm.buffer, [pcm.buffer]);',
+      '    this._tick++;',
+      '    if (this._acc.length >= 320) {',
+      '      var pcm = new Int16Array(this._acc);',
+      '      this._acc = [];',
+      '      var rms = this._n ? Math.sqrt(this._sum / this._n) : 0;',
+      '      var bands = [];',
+      '      for (var b = 0; b < 8; b++) bands.push(Math.sqrt(this._bands[b] / Math.max(1, this._n / 8)));',
+      '      this._sum = 0; this._n = 0; this._bands = [0,0,0,0,0,0,0,0];',
+      '      this.port.postMessage({ pcm: pcm.buffer, rms: rms, bands: bands }, [pcm.buffer]);',
       '    }',
       '    return true;',
       '  }',
@@ -603,10 +630,14 @@
       try { window.__HP_CAPTURE_LIVE = true; } catch (eL) {}
     }
     var ctx = ensureCtx();
-    logEvent('ctx-unlock', ctx ? ctx.state : 'none');
     var running = await resumeCtx();
     if (ctx) preloadWorklet(ctx);
-    logEvent('autoplay-unlock', { capture: !!live, ctx: ctx ? ctx.state : 'none', denied: !!denied });
+    var unlockKey = (ctx ? ctx.state : 'none') + ':' + (live ? '1' : '0');
+    if (L.unlockLogKey !== unlockKey) {
+      L.unlockLogKey = unlockKey;
+      logEvent('ctx-unlock', ctx ? ctx.state : 'none');
+      logEvent('autoplay-unlock', { capture: !!live, ctx: ctx ? ctx.state : 'none', denied: !!denied });
+    }
     if (live) {
       try { requestWake(); } catch (eW) {}
     }
@@ -704,7 +735,8 @@
     if (Date.now() - L.micStatAt >= 5000) {
       var winRms = Math.round((L.micRmsWindow || 0) * 1000) / 1000;
       var anRms = Math.round((L.analyserRms || 0) * 1000) / 1000;
-      logEvent('mic-5s', { frames: L.micFramesWindow, rms: winRms, analyser: anRms, silent: !!silent, hold: !!L.replyHold, playing: L.playing });
+      logEvent('mic-5s', { frames: L.micFramesWindow, rms: winRms, analyser: anRms, worklet: Math.round((L.workletRms || 0) * 1000) / 1000, uplink: L.uplinkBytes || 0, silent: !!silent, hold: !!L.replyHold, playing: L.playing });
+      L.uplinkBytes = 0;
       L.micRmsWindow = 0;
       L.micFramesWindow = 0;
       L.micStatAt = Date.now();
@@ -727,10 +759,12 @@
           audio: { data: b64FromBytes(silent), mimeType: 'audio/pcm;rate=16000' }
         }
       });
+      L.uplinkBytes = (L.uplinkBytes || 0) + silent.length;
       return;
     }
     L.micFrames++;
     window.__HP_LIVE_MIC = L.micFrames;
+    L.uplinkBytes = (L.uplinkBytes || 0) + bytes.length;
     sendJson({
       realtimeInput: {
         audio: { data: b64FromBytes(bytes), mimeType: 'audio/pcm;rate=16000' }
@@ -747,13 +781,13 @@
   async function startMicInner() {
     if (L.micOff) return false;
     var session = L.sessionGen;
-    var reuse = streamLive(L.micStream) ? L.micStream : (streamLive(L.captureStream) ? L.captureStream : null);
+    var reuse = (streamLive(Mic.stream) && L.micStream === Mic.stream) ? Mic.stream : (streamLive(L.captureStream) && L.micStream === L.captureStream ? L.captureStream : null);
     if (!reuse) {
       L.micPrime = null;
       if (!streamLive(L.captureStream)) L.captureStream = null;
     }
     if (!reuse && (L.micStream || L.worklet || L.proc)) stopMic();
-    else if (reuse && (L.worklet || L.proc) && L.micSrc) {
+    else if (reuse && (L.worklet || L.proc) && L.micSrc && L.graphStream === reuse) {
       L.micStream = reuse;
       return true;
     }
@@ -788,6 +822,7 @@
     }
     L.micStream = stream;
     L.captureStream = stream;
+    L.graphStream = stream;
     logMicTracks(stream);
     var ctx = ensureCtx();
     if (!ctx) return false;
@@ -808,7 +843,15 @@
           return false;
         }
         var node = new AudioWorkletNode(ctx, 'hp-live-cap');
-        node.port.onmessage = function (ev) { if (gen === L.micGen) sendPcm(ev.data); };
+        node.port.onmessage = function (ev) {
+          if (gen !== L.micGen) return;
+          var d = ev.data;
+          if (d && d.pcm) {
+            L.workletRms = d.rms || 0;
+            L.workletBands = d.bands || null;
+            sendPcm(d.pcm);
+          } else sendPcm(d);
+        };
         L.micSrc.connect(node);
         try {
           L.micSink = ctx.createGain();
@@ -872,6 +915,12 @@
       L.analyser = ctx.createAnalyser();
       L.analyser.fftSize = 512;
       L.micSrc.connect(L.analyser);
+      try {
+        L.anSink = ctx.createGain();
+        L.anSink.gain.value = 0;
+        L.analyser.connect(L.anSink);
+        L.anSink.connect(ctx.destination);
+      } catch (eAn) {}
       var buf = new Uint8Array(L.analyser.fftSize);
       if (L.analyserTimer) clearInterval(L.analyserTimer);
       L.analyserTimer = setInterval(function () {
@@ -890,6 +939,7 @@
             Mic.floor += (raw - Mic.floor) / Mic.floorN;
           }
           var voiced = Math.max(0, raw - (Mic.floor || 0) * 1.15);
+          if ((L.workletRms || 0) > 0.0008) voiced = Math.max(voiced, L.workletRms);
           Mic.level = voiced;
           L.analyserRms = (L.analyserRms || 0) * 0.45 + voiced * 0.55;
           if (L.analyserRms > L.micPeak) L.micPeak = L.analyserRms;
@@ -1383,6 +1433,8 @@
       'Em nói tiếng Việt ấm, tự nhiên, như người thật đang ngồi cạnh.',
       'Em lắng nghe chủ động: đáp ngắn bằng dạ hoặc vâng, nhắc lại ý chính, nhận ra cảm xúc, rồi hỏi đúng một câu tiếp theo.',
       'Mặc định em nói ngắn, một đến ba câu. Khi anh bảo giải thích thêm, em nói kỹ hơn và nói hết ý, không tự cắt giữa chừng.',
+      'Nếu câu trả lời cần tra cứu hoặc sẽ mất hơn một giây, em đáp ngay một tiếng ngắn như Dạ hoặc Vâng anh, rồi mới trả lời. Không nói câu chờ khi trả lời được ngay.',
+      'Em trả lời gọn, rõ, rồi gợi ý một việc hữu ích. Hóm hỉnh vừa phải, tôn trọng, không độc thoại dài nếu không được hỏi.',
       'Em không dừng giữa câu như hết chuyện. Nếu chưa đủ dữ liệu, em nói ngắn là chưa có rồi hỏi một ý.',
       L.mode === 'app' ? 'Khi hỏi tiến độ, việc trễ hay một dự án, em dùng công cụ rồi trả lời bằng số liệu thật.' : '',
       'Hài hước nhẹ, đúng lúc. Không markdown, không gạch đầu dòng.',
@@ -1474,6 +1526,7 @@
       realtimeInputConfig: {
         automaticActivityDetection: {
           disabled: false,
+          startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH',
           endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
           silenceDurationMs: SILENCE_MS,
           prefixPaddingMs: L.vadPadOk === false ? undefined : PREFIX_MS
@@ -1690,6 +1743,7 @@
         logEvent('interrupted', { reason: 'ignored-echo', source: 'server', mode: L.mode });
       } else {
         logEvent('interrupted', { reason: localBarge ? 'local-barge' : 'server', source: localBarge ? 'mic' : 'server', mode: L.mode });
+        L.flashUntil = Date.now() + 280;
         flushPlayback();
         L.turnGate = false;
         L.turnDone = true;
@@ -1701,12 +1755,16 @@
     if (sc.generationComplete) {
       logEvent('generation-complete', L.mode);
     }
+    if (sc.voiceActivity || sc.voiceActivityDetectionSignal) {
+      logEvent('vad', sc.voiceActivity || sc.voiceActivityDetectionSignal);
+    }
     if (sc.inputTranscription && sc.inputTranscription.text) {
       if (halfDuplex() && micBlocked()) {
         logEvent('input-ignored-echo', String(sc.inputTranscription.text || '').slice(0, 80));
       } else {
       L.inText = String(sc.inputTranscription.text || '').trim();
       if (L.inText) {
+        logEvent('heard', L.inText.slice(0, 80));
         cap(L.inText);
         hook('onHeard', L.inText, false);
       }
@@ -2253,11 +2311,11 @@
     halfDuplex: halfDuplex,
     micBlocked: micBlocked,
     levels: function () {
-      var mic = Math.max(L.analyserRms || 0, Mic.level || 0, L.micRms || 0);
+      var mic = Math.max(L.workletRms || 0, L.analyserRms || 0, Mic.level || 0, L.micRms || 0);
       try { if (window.__HP_TEST_MIC_LEVEL != null) mic = +window.__HP_TEST_MIC_LEVEL || 0; } catch (eT) {}
       var out = 0;
       if (L.playing > 0) out = L.muted ? 0 : Math.max(0.12, Math.min(1, (L.outRms || 0.2) * 2.4));
-      return { mic: mic, out: out, blocked: micBlocked() };
+      return { mic: mic, out: out, bands: L.workletBands || null, blocked: micBlocked(), interrupted: Date.now() < (L.flashUntil || 0) };
     }
   };
 })();
