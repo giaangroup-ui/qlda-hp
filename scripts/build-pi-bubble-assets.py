@@ -70,15 +70,17 @@ def save_webp(rgba: np.ndarray, path: Path, quality: int = WEBP_QUALITY) -> None
 
 
 def estimate_sphere(rgb: np.ndarray) -> tuple[float, float, float]:
+    """Fit the glass sphere from its luminous silhouette, not the specular highlight."""
     lum = rgb.max(axis=2).astype(np.float32)
-    bright = lum > 80
-    ys, xs = np.where(bright)
-    cx = float(xs.mean())
-    cy = float(ys.mean())
+    mask = lum > 48
+    ys, xs = np.where(mask)
+    cx = float((xs.min() + xs.max()) / 2)
+    cy = float((ys.min() + ys.max()) / 2)
     h, w = lum.shape
     best_r, best_lum = 0.0, -1.0
-    # Outer glass rim is the brightest circle; the orbit is thinner and farther out.
-    for r in np.linspace(min(h, w) * 0.26, min(h, w) * 0.40, 48):
+    # Outer glass rim is the brightest circle around the silhouette centre.
+    span = min(xs.max() - xs.min(), ys.max() - ys.min()) / 2
+    for r in np.linspace(span * 0.86, span * 1.02, 40):
         ang = np.linspace(0, 2 * np.pi, 360, endpoint=False)
         sx = np.clip((cx + np.cos(ang) * r).astype(int), 0, w - 1)
         sy = np.clip((cy + np.sin(ang) * r).astype(int), 0, h - 1)
@@ -156,15 +158,16 @@ def key_glass(rgb: np.ndarray) -> np.ndarray:
     dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
     lum = rgb.max(axis=2).astype(np.float32)
     # Interior stays dark so the eyes read. The rim is keyed inside the glass
-    # edge; outside that, only luminous glass and the neon orbit survive.
+    # edge. The noring base has no orbit, so nothing luminous should survive
+    # past the glass rim.
     core = smoothstep(radius * 0.90, radius * 0.78, dist) * 0.94
-    rim_zone = dist <= radius * 1.045
+    rim_zone = dist <= radius * 1.02
     rim = smoothstep(18.0, 70.0, lum)
-    outer = smoothstep(42.0, 108.0, lum)
-    alpha = np.where(rim_zone, np.maximum(core, rim), outer)
-    edge = (dist > radius * 1.02) & (dist <= radius * 1.08)
-    alpha = np.where(edge, np.maximum(alpha * smoothstep(28.0, 80.0, lum), outer), alpha)
-    alpha = np.where((dist > radius * 1.08) & (lum < 48.0), 0.0, alpha)
+    outer = smoothstep(56.0, 130.0, lum)
+    alpha = np.where(rim_zone, np.maximum(core, rim), outer * smoothstep(radius * 1.06, radius * 1.01, dist))
+    alpha = np.where(dist > radius * 1.012, 0.0, alpha)
+    # Drop the dark fringe just outside the rim so petals stay visible.
+    alpha = np.where((dist > radius * 0.992) & (lum < 42.0), 0.0, alpha)
     # Contact shadow under the sphere is part of the black plate, not the glass.
     below = (yy > cy + radius * 0.78) & (dist > radius * 0.90)
     alpha = np.where(below, alpha * smoothstep(58.0, 128.0, lum), alpha)
@@ -184,12 +187,14 @@ def key_glass(rgb: np.ndarray) -> np.ndarray:
 def fit_glass(src: Path) -> dict:
     rgb = np.array(Image.open(src).convert("RGB"))
     cx, cy, radius = estimate_sphere(rgb)
-    rgb = erase_top_ring(rgb, cx, cy, radius)
+    # The noring base has no orbit and no top lip ellipse. Keep its specular intact.
+    if "noring" not in src.name:
+        rgb = erase_top_ring(rgb, cx, cy, radius)
     keyed = key_glass(rgb)
     x0, y0, x1, y1 = content_bbox(keyed[:, :, 3], thr=10, pad=8)
     crop = keyed[y0:y1, x0:x1]
     im = Image.fromarray(crop, "RGBA")
-    # Keep the long side at GLASS_SIZE so the orbit ring stays sharp.
+    # Keep the long side at GLASS_SIZE so the glass rim stays sharp.
     scale = GLASS_SIZE / max(im.size)
     nw, nh = max(1, round(im.size[0] * scale)), max(1, round(im.size[1] * scale))
     im = im.resize((nw, nh), Image.Resampling.LANCZOS)
@@ -198,53 +203,31 @@ def fit_glass(src: Path) -> dict:
     oy = (GLASS_SIZE - nh) // 2
     canvas.paste(im, (ox, oy), im)
     arr = np.array(canvas)
+
+    # Place the glass centre on the canvas centre so face placement stays stable.
+    alpha = arr[:, :, 3]
+    solid = alpha > 48
+    ys, xs = np.where(solid)
+    cx = float((xs.min() + xs.max()) / 2)
+    cy = float((ys.min() + ys.max()) / 2)
+    radius = float(min(xs.max() - xs.min(), ys.max() - ys.min()) / 2)
+    shift_x = int(round(GLASS_SIZE / 2 - cx))
+    shift_y = int(round(GLASS_SIZE / 2 - cy))
+    if shift_x or shift_y:
+        shifted = Image.new("RGBA", (GLASS_SIZE, GLASS_SIZE), (0, 0, 0, 0))
+        shifted.paste(canvas, (shift_x, shift_y), canvas)
+        canvas = shifted
+        arr = np.array(canvas)
+        cx += shift_x
+        cy += shift_y
     save_webp(arr, OUT / "glass.webp")
 
-    # Sphere and orbit live in the keyed crop. Estimate from bright rim pixels.
-    lum = arr[:, :, :3].max(axis=2)
-    alpha = arr[:, :, 3]
-    bright = (lum > 140) & (alpha > 80)
-    ys, xs = np.where(bright)
-    cx = float(xs.mean())
-    cy = float(ys.mean())
-    # Outer glass rim: brightest circle, ignoring the orbit that sticks farther out.
-    best_r, best_lum = 0.0, -1.0
-    for r in np.linspace(GLASS_SIZE * 0.28, GLASS_SIZE * 0.42, 36):
-        ang = np.linspace(0, 2 * np.pi, 240, endpoint=False)
-        sx = np.clip((cx + np.cos(ang) * r).astype(int), 0, GLASS_SIZE - 1)
-        sy = np.clip((cy + np.sin(ang) * r).astype(int), 0, GLASS_SIZE - 1)
-        mean_lum = float(lum[sy, sx].mean())
-        if mean_lum > best_lum:
-            best_lum = mean_lum
-            best_r = float(r)
-    radius = best_r
-
-    # Orbit ellipse: bright pixels outside the sphere.
-    ring = bright & (np.sqrt((np.arange(GLASS_SIZE)[None, :] - cx) ** 2 + (np.arange(GLASS_SIZE)[:, None] - cy) ** 2) > radius * 1.02)
-    rys, rxs = np.where(ring)
     meta = {
         "size": GLASS_SIZE,
         "cx": round(cx / GLASS_SIZE, 4),
         "cy": round(cy / GLASS_SIZE, 4),
         "radius": round(radius / GLASS_SIZE, 4),
     }
-    if len(rxs) > 20:
-        # Fit axis-aligned ellipse extents, then a rotation from covariance.
-        dx = rxs - cx
-        dy = rys - cy
-        cov = np.cov(np.vstack([dx, dy]))
-        vals, vecs = np.linalg.eigh(cov)
-        order = np.argsort(vals)[::-1]
-        vecs = vecs[:, order]
-        ang = float(np.arctan2(vecs[1, 0], vecs[0, 0]))
-        # Project onto principal axes for radii.
-        proj_x = dx * vecs[0, 0] + dy * vecs[1, 0]
-        proj_y = dx * vecs[0, 1] + dy * vecs[1, 1]
-        meta["orbit"] = {
-            "rx": round(float(np.percentile(np.abs(proj_x), 96)) / GLASS_SIZE, 4),
-            "ry": round(float(np.percentile(np.abs(proj_y), 96)) / GLASS_SIZE, 4),
-            "rot": round(ang, 4),
-        }
     (OUT / "glass-meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     print("glass meta", meta)
     return meta
@@ -343,7 +326,7 @@ def extract_props(src: Path) -> None:
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    glass = fetch_ref("bubble-base.jpg")
+    glass = fetch_ref("bubble-base-noring.jpg")
     props = fetch_ref("bubble-props.jpg")
     fit_glass(glass)
     extract_props(props)
