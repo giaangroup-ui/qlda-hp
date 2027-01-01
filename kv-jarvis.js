@@ -280,6 +280,7 @@
       '#kv-jarvis-chatwrap{grid-area:chat}',
       '#kv-jarvis-dock{grid-area:dock}',
       '#kv-jarvis-chat-toggle{display:inline-flex;align-items:center}',
+      'html[data-theme=light] #kv-jarvis-chat-toggle{color:#0f3340;border-color:rgba(15,51,64,.28);background:rgba(15,51,64,.06)}',
       '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-chat{display:none}',
       '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-stage{grid-template-rows:auto minmax(0,1.55fr) auto auto}',
       '}',
