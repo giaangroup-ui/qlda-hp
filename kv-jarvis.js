@@ -1986,7 +1986,7 @@
     ngac_nhien: '#c084fc', thac_mac: '#4db7ff', suy_nghi: '#62c8ff', tinh_nghich: '#5ad4ff',
     dong_y: '#3dff8a', cam_on: '#ff7ad9', buon_ngu: '#6aa8ff', chao_ban: '#4db7ff'
   };
-  var GLASS_META = { size: 768, cx: 0.5122, cy: 0.4753, radius: 0.384, orbit: { rx: 0.4816, ry: 0.4229, rot: 3.0278 } };
+  var GLASS_META = { size: 768, cx: 0.4993, cy: 0.4993, radius: 0.4863 };
   var EMO_TINT = {
     vui_ve: null, cuoi_lon: { h: 278, s: 1.14, l: 1.14 }, yeu_thuong: { h: 320, s: 1.16, l: 1.14 },
     hung_phan: { h: 46, s: 1.18, l: 1.16 }, buon: { h: 212, s: 0.62, l: 1.22 }, khoc: { h: 216, s: 1.12, l: 1.14 },
@@ -2866,6 +2866,100 @@
     ctx.restore();
   }
 
+  function drawHudRings(ctx, R, color, t, phase, listen, speak, expr, fx) {
+    var angry = expr === 'tuc_gian' || expr === 'phan_no';
+    var sleepy = expr === 'buon_ngu';
+    var tint = angry ? (expr === 'phan_no' ? '#ff5a22' : '#ff3b4a') : color;
+    var speed = sleepy ? 0.22 : (angry ? 2.4 : 1);
+    if (phase === 'listening') speed *= 1.15 + listen * 1.9;
+    if (phase === 'speaking') speed *= 1 + speak * 0.55;
+    var bright = sleepy ? 0.34 : 1;
+    if (phase === 'listening') bright *= 1.08 + listen * 0.7;
+    if (phase === 'speaking') bright *= 0.86 + speak * 0.42;
+    var beat = phase === 'speaking' ? 0.78 + 0.22 * Math.sin(t * (7 + speak * 8)) * (0.45 + speak) : 1;
+    var jitter = angry && fx ? Math.sin(t * 41) * 0.035 : 0;
+    var a = Math.max(0.12, Math.min(1, bright * beat));
+
+    ctx.save();
+    // Petal light washes out additive-only strokes, so the rings stay source-over.
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // 1.08R: thin solid ring with two light comets.
+    var r1 = R * 1.08;
+    ctx.strokeStyle = rgba(tint, 0.72 * a);
+    ctx.lineWidth = Math.max(1.2, R * 0.014);
+    ctx.beginPath();
+    ctx.arc(0, 0, r1, 0, Math.PI * 2);
+    ctx.stroke();
+    if (fx) {
+      for (var c = 0; c < 2; c++) {
+        var head = t * (0.85 * speed) + c * Math.PI + jitter;
+        for (var k = 0; k < 7; k++) {
+          var tail = head - k * 0.085;
+          ctx.strokeStyle = rgba(k === 0 ? '#f4fbff' : tint, (0.92 - k * 0.1) * a);
+          ctx.lineWidth = Math.max(1.35, R * (0.02 - k * 0.0012));
+          ctx.beginPath();
+          ctx.arc(0, 0, r1, tail - 0.07, tail);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 1.16R: fine tick marks, slow drift.
+    var r2 = R * 1.16;
+    ctx.save();
+    ctx.rotate(t * 0.18 * speed + jitter);
+    ctx.strokeStyle = rgba(tint, 0.7 * a);
+    ctx.lineWidth = Math.max(0.9, R * 0.009);
+    var ticks = 48;
+    for (var i = 0; i < ticks; i++) {
+      var ang = (i / ticks) * Math.PI * 2;
+      var inner = r2 - (i % 4 === 0 ? R * 0.028 : R * 0.014);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * inner, Math.sin(ang) * inner);
+      ctx.lineTo(Math.cos(ang) * (r2 + R * 0.006), Math.sin(ang) * (r2 + R * 0.006));
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 1.26R: dashed segments turning the other way.
+    var r3 = R * 1.26;
+    ctx.save();
+    ctx.rotate(-t * 0.32 * speed - jitter);
+    ctx.strokeStyle = rgba(tint, 0.68 * a);
+    ctx.lineWidth = Math.max(1.25, R * 0.016);
+    ctx.setLineDash([R * 0.16, R * 0.07, R * 0.05, R * 0.09]);
+    ctx.beginPath();
+    ctx.arc(0, 0, r3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // 1.36R: broken arcs and tiny nodes.
+    var r4 = R * 1.36;
+    ctx.save();
+    ctx.rotate(t * 0.24 * speed + jitter * 1.4);
+    ctx.strokeStyle = rgba(tint, 0.74 * a);
+    ctx.lineWidth = Math.max(1.3, R * 0.015);
+    var arcs = [[0.08, 0.62], [0.92, 1.48], [1.78, 2.22], [2.55, 3.18], [3.46, 4.05], [4.38, 5.22], [5.5, 6.12]];
+    for (var s = 0; s < arcs.length; s++) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r4, arcs[s][0], arcs[s][1]);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba(tint, 0.86 * a);
+    for (var n = 0; n < 8; n++) {
+      var na = (n / 8) * Math.PI * 2 + 0.2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(na) * r4, Math.sin(na) * r4, Math.max(1.15, R * 0.012), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
   function paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, expr, mixFrom, mix) {
     var pose = livePose(expr, mixFrom, mix);
     var color = pose.color;
@@ -2987,19 +3081,6 @@
       ctx.fill();
     }
 
-    if (pose.fire > 0.02 && fx) {
-      ctx.save();
-      ctx.globalAlpha *= pose.fire;
-      var flames = 11;
-      for (var f = 0; f < flames; f++) {
-        var fa = -Math.PI * 0.95 + (f / (flames - 1)) * Math.PI * 1.9;
-        var top = Math.max(0, -Math.sin(fa));
-        var tall = (0.16 + 0.28 * top + 0.04 * Math.sin(f * 2.1 + t * 1.4)) * pose.fire;
-        drawFlame(ctx, Math.cos(fa) * R * 1.04, Math.sin(fa) * R * 1.02, R * tall, fa + Math.PI / 2, t, f);
-      }
-      ctx.restore();
-    }
-
     ctx.save();
     ctx.beginPath();
     ctx.arc(0, 0, R * 0.97, 0, Math.PI * 2);
@@ -3042,7 +3123,33 @@
     }
     ctx.restore();
 
-    // Ears sit on the upper rim and lean toward the viewer, above the glass.
+    if (pose.fire > 0.02 && fx) {
+      ctx.save();
+      ctx.globalAlpha *= pose.fire;
+      var flames = 11;
+      for (var f = 0; f < flames; f++) {
+        var fa = -Math.PI * 0.95 + (f / (flames - 1)) * Math.PI * 1.9;
+        var top = Math.max(0, -Math.sin(fa));
+        var tall = (0.16 + 0.28 * top + 0.04 * Math.sin(f * 2.1 + t * 1.4)) * pose.fire;
+        drawFlame(ctx, Math.cos(fa) * R * 1.04, Math.sin(fa) * R * 1.02, R * tall, fa + Math.PI / 2, t, f);
+      }
+      ctx.restore();
+    }
+
+    // Rings stay circular, outside the glass and above the fire. They follow the bubble centre only.
+    ctx.restore();
+    ctx.save();
+    ctx.translate(css / 2 + jelly.x, css / 2 + bob + jelly.y);
+    drawHudRings(ctx, R, color, t, phase, listen, speak, expr, fx);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(css / 2 + jelly.x, css / 2 + bob + jelly.y);
+    ctx.rotate(jelly.rot);
+    ctx.transform(1, 0, jelly.skew, 1, 0, 0);
+    ctx.scale(jelly.sx, jelly.sy);
+
+    // Ears sit on the upper rim and lean toward the viewer, above the rings.
     drawListenEar(ctx, -1, R, color, listenK, earTwitch);
     drawListenEar(ctx, 1, R, color, listenK, -earTwitch);
 
