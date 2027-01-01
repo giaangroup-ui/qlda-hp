@@ -6,7 +6,7 @@ const BASE = process.env.HP_BASE || 'http://127.0.0.1:8765';
 const ART = '/opt/cursor/artifacts';
 test.use({ serviceWorkers: 'block' });
 
-const STATES = ['neutral', 'happy', 'angry', 'surprised', 'sad', 'thinking'];
+const STATES = ['vui_ve', 'cuoi_lon', 'tuc_gian', 'ngac_nhien', 'buon', 'suy_nghi'];
 
 async function boot(page, theme) {
   await page.addInitScript((th) => {
@@ -96,7 +96,7 @@ for (const theme of ['dark', 'light']) {
       const file = path.join(ART, browserName === 'webkit' && theme === 'dark' ? `orb-${state}.png` : `orb-${state}-${browserName}-${theme}.png`);
       await canvas.screenshot({ path: file });
       shots.push(file);
-      if (state === 'angry') {
+      if (state === 'tuc_gian') {
         const hue = await page.evaluate(() => {
           const c = document.getElementById('kv-jarvis-canvas');
           const ctx = c.getContext('2d');
@@ -110,7 +110,7 @@ for (const theme of ['dark', 'light']) {
           }
           return { red, lit, ratio: lit ? red / lit : 0, emotion: c.dataset.emotion };
         });
-        expect(hue.emotion).toBe('angry');
+        expect(hue.emotion).toBe('tuc_gian');
         expect(hue.ratio).toBeGreaterThan(0.45);
       }
     }
@@ -148,20 +148,20 @@ test('poke turns angry and Live emotion tool does not block speech', async ({ pa
     await page.waitForFunction(() => window.HPLive && HPLive.active && HPLive.active() && window.__HP_LIVE_WS, null, { timeout: 15000 });
   await page.evaluate(() => window.KV_VOICE_SESSION.pokeOrb());
   await page.evaluate(() => window.KV_VOICE_SESSION.pokeOrb());
-  expect(await page.evaluate(() => KV_VOICE_SESSION.emotion())).toBe('angry');
+  expect(await page.evaluate(() => KV_VOICE_SESSION.emotion())).toBe('tuc_gian');
 
   const setup = await page.evaluate(() => JSON.stringify((window.__HP_LIVE_SENT || []).find((m) => m.setup) || {}));
   expect(setup).toMatch(/bieu_cam/);
 
   await page.evaluate((pcm) => {
     const ws = window.__HP_LIVE_WS;
-    ws.onmessage({ data: JSON.stringify({ toolCall: { functionCalls: [{ id: 'emo1', name: 'bieu_cam', args: { cam_xuc: 'happy' } }] } }) });
+    ws.onmessage({ data: JSON.stringify({ toolCall: { functionCalls: [{ id: 'emo1', name: 'bieu_cam', args: { cam_xuc: 'cuoi_lon' } }] } }) });
     ws.onmessage({ data: JSON.stringify({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: pcm } }] }, outputTranscription: { text: 'Dạ em vui.' } } }) });
   }, pcmB64());
   await page.waitForFunction(() => (window.__HP_LIVE_SENT || []).some((m) => m.toolResponse && JSON.stringify(m.toolResponse).includes('emo1')), null, { timeout: 4000 });
   await page.waitForFunction(() => HPLive.playing() || (window.__HP_LIVE_PLAYED || 0) > 0, null, { timeout: 4000 });
-  expect(await page.evaluate(() => KV_VOICE_SESSION.emotion())).toBe('happy');
+  expect(await page.evaluate(() => KV_VOICE_SESSION.emotion())).toBe('cuoi_lon');
   const logs = await page.evaluate(() => (HPLive.log() || []).filter((e) => e.type === 'emotion').map((e) => e.detail));
-  expect(logs.join(' ')).toMatch(/angry poke/);
-  expect(logs.join(' ')).toMatch(/happy tool/);
+  expect(logs.join(' ')).toMatch(/tuc_gian poke/);
+  expect(logs.join(' ')).toMatch(/cuoi_lon tool/);
 });

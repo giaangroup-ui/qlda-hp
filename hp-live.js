@@ -1435,7 +1435,7 @@
       'Mặc định em nói ngắn, một đến ba câu. Khi anh bảo giải thích thêm, em nói kỹ hơn và nói hết ý, không tự cắt giữa chừng.',
       'Nếu câu trả lời cần tra cứu hoặc sẽ mất hơn một giây, em đáp ngay một tiếng ngắn như Dạ hoặc Vâng anh, rồi mới trả lời. Không nói câu chờ khi trả lời được ngay.',
       'Em trả lời gọn, rõ, rồi gợi ý một việc hữu ích. Hóm hỉnh vừa phải, tôn trọng, không độc thoại dài nếu không được hỏi.',
-      'Khi cảm xúc đổi, em gọi công cụ bieu_cam. Bị trêu hoặc ghẹo thì angry một cách vui. Được khen hoặc nghe chuyện vui thì happy. Bất ngờ thì surprised. Buồn thì sad. Đang chờ hoặc suy nghĩ thì thinking. Bình thường thì neutral.',
+      'Khi cảm xúc đổi, em gọi công cụ bieu_cam với một mã: vui_ve, cuoi_lon, yeu_thuong, hung_phan, buon, khoc, tuc_gian, phan_no, ngac_nhien, thac_mac, suy_nghi, tinh_nghich, dong_y, cam_on, buon_ngu, chao_ban. Bị trêu thì tuc_gian. Bị chọc nhiều thì phan_no. Được khen thì cuoi_lon hoặc hung_phan. Nghe yêu thì yeu_thuong. Cảm ơn thì cam_on. Đồng ý thì dong_y. Bất ngờ thì ngac_nhien. Hỏi lại thì thac_mac. Đang nghĩ thì suy_nghi. Buồn thì buon. Khóc thì khoc. Buồn ngủ thì buon_ngu. Chào thì chao_ban. Bình thường thì vui_ve.',
       'Em không dừng giữa câu như hết chuyện. Nếu chưa đủ dữ liệu, em nói ngắn là chưa có rồi hỏi một ý.',
       L.mode === 'app' ? 'Khi hỏi tiến độ, việc trễ hay một dự án, em dùng công cụ rồi trả lời bằng số liệu thật.' : '',
       'Hài hước nhẹ, đúng lúc. Không markdown, không gạch đầu dòng.',
@@ -1499,7 +1499,7 @@
     if (FEAT.search) tools.push({ googleSearch: {} });
     var decls = [
       { name: 'doi_giong', description: 'Đổi giọng nói của PI. kieu: cute, child, mature, expert, mc, male, maleDeep, em bé, nam, nam số 3, mặc định, con gái.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|maleDeep|default|soft|slow' } }, required: ['kieu'] } },
-      { name: 'bieu_cam', description: 'Đổi cảm xúc quả cầu khi cảm xúc của PI đổi.', parameters: { type: 'OBJECT', properties: { cam_xuc: { type: 'STRING', description: 'neutral|happy|angry|surprised|sad|thinking', enum: ['neutral', 'happy', 'angry', 'surprised', 'sad', 'thinking'] } }, required: ['cam_xuc'] } }
+      { name: 'bieu_cam', description: 'Đổi biểu cảm quả cầu khi cảm xúc của PI đổi.', parameters: { type: 'OBJECT', properties: { cam_xuc: { type: 'STRING', description: 'vui_ve|cuoi_lon|yeu_thuong|hung_phan|buon|khoc|tuc_gian|phan_no|ngac_nhien|thac_mac|suy_nghi|tinh_nghich|dong_y|cam_on|buon_ngu|chao_ban', enum: ['vui_ve', 'cuoi_lon', 'yeu_thuong', 'hung_phan', 'buon', 'khoc', 'tuc_gian', 'phan_no', 'ngac_nhien', 'thac_mac', 'suy_nghi', 'tinh_nghich', 'dong_y', 'cam_on', 'buon_ngu', 'chao_ban'] } }, required: ['cam_xuc'] } }
     ];
     if (L.mode !== 'app') {
       decls.unshift({ name: 'vao_app', description: 'Mở cửa vào app QLDA Hợp Phát khi người dùng đồng ý, nói OK hoặc vào app.', parameters: { type: 'OBJECT', properties: {} } });
@@ -1717,10 +1717,18 @@
       var t = nrm(text);
       if (!t) return;
       var emo = '';
-      if (/(^| )(gian|gheo|choc|hu|tuc)( |$)/.test(t) || /lam em dau/.test(t)) emo = 'angry';
-      else if (/(^| )(hihi|haha|vui|khen)( |$)/.test(t)) emo = 'happy';
-      else if (/troi oi|bat ngo/.test(t)) emo = 'surprised';
-      else if (/(^| )(buon|tiec)( |$)/.test(t)) emo = 'sad';
+      if (/cam on|thank/.test(t)) emo = 'cam_on';
+      else if (/(^| )(ok|oke|dong y|duoc)( |$)/.test(t)) emo = 'dong_y';
+      else if (/(^| )(yeu|thuong)( |$)/.test(t)) emo = 'yeu_thuong';
+      else if (/tuyet voi|hung phan/.test(t)) emo = 'hung_phan';
+      else if (/(^| )(khoc)( |$)/.test(t)) emo = 'khoc';
+      else if (/(^| )(ngu|buon ngu)( |$)/.test(t)) emo = 'buon_ngu';
+      else if (/(^| )(chao|hello)( |$)/.test(t)) emo = 'chao_ban';
+      else if (/tai sao|sao vay|thac mac/.test(t)) emo = 'thac_mac';
+      else if (/(^| )(gian|gheo|choc|hu|tuc)( |$)/.test(t) || /lam em dau/.test(t)) emo = 'tuc_gian';
+      else if (/(^| )(hihi|haha|vui|khen)( |$)/.test(t)) emo = 'cuoi_lon';
+      else if (/troi oi|bat ngo/.test(t)) emo = 'ngac_nhien';
+      else if (/(^| )(buon|tiec)( |$)/.test(t)) emo = 'buon';
       if (emo && window.KV_VOICE_SESSION && KV_VOICE_SESSION.setEmotion) KV_VOICE_SESSION.setEmotion(emo, source || 'text');
     } catch (eK) {}
   }
