@@ -589,12 +589,6 @@
       try { cancelAnimationFrame(G.bargeRaf); } catch (e) {}
       G.bargeRaf = 0;
     }
-    try {
-      if (G.bargeStream) {
-        var tr = G.bargeStream.getTracks();
-        for (var i = 0; i < tr.length; i++) try { tr[i].stop(); } catch (e2) {}
-      }
-    } catch (e3) {}
     G.bargeStream = null;
     G.bargeAn = null;
     G.bargeTime = null;
@@ -651,19 +645,13 @@
     stopBargeWatch();
     if (!bargeAllowed() || muted() || G.micOff) return;
     G.bargeOn = true;
-    navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      video: false
-    }).then(function (stream) {
-      if (!G.bargeOn || G.phase !== 'speaking') {
-        var tr = stream.getTracks();
-        for (var i = 0; i < tr.length; i++) try { tr[i].stop(); } catch (e) {}
-        return;
-      }
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+    var pending = (window.HPLive && HPLive.primeMic) ? HPLive.primeMic() : null;
+    if (!pending) return;
+    pending.then(function (stream) {
+      if (!G.bargeOn || G.phase !== 'speaking') return;
       try {
-        var ctx = new AC();
+        var ctx = (window.HPLive && HPLive.audioContext && HPLive.audioContext()) || null;
+        if (!ctx) return;
         var src = ctx.createMediaStreamSource(stream);
         var an = ctx.createAnalyser();
         an.fftSize = 512;
@@ -673,10 +661,7 @@
         G.bargeAn = an;
         G.bargeTime = new Uint8Array(an.fftSize);
         G.bargeRaf = requestAnimationFrame(bargeTick);
-      } catch (e2) {
-        var tracks = stream.getTracks();
-        for (var j = 0; j < tracks.length; j++) try { tracks[j].stop(); } catch (e3) {}
-      }
+      } catch (e2) {}
     }).catch(function () {});
   }
 
@@ -1296,16 +1281,10 @@
 
   document.addEventListener('visibilitychange', function () {
     if (!visible() || G.entered || G.ended) return;
-    if (document.hidden) {
-      try { if (window.HPLive && HPLive.pauseForBackground) HPLive.pauseForBackground(); } catch (eH) {}
-      return;
-    }
+    if (document.hidden) return;
     unlockCaptureFirst().then(function (cap) {
       if (!visible() || G.entered || G.ended) return;
-      if (liveOn()) {
-        try { HPLive.resumeFromBackground(); } catch (e) {}
-        return;
-      }
+      if (liveOn()) return;
       if (!G.greeted && (cap.capture || cap.running)) tryAutoStart();
       else if (G.started && !G.micOff) startConversation(true);
     });

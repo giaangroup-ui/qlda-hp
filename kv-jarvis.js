@@ -1060,36 +1060,26 @@
   }
 
   function stopAnalyser() {
-    try {
-      if (S.micStream) {
-        var tracks = S.micStream.getTracks();
-        for (var i = 0; i < tracks.length; i++) try { tracks[i].stop(); } catch (e) {}
-      }
-    } catch (e) {}
     S.micStream = null;
     S.analyser = null;
     S.freq = null;
     S.time = null;
-    try { if (S.audioCtx && S.audioCtx.state !== 'closed') S.audioCtx.close(); } catch (e) {}
     S.audioCtx = null;
   }
 
   function startAnalyser() {
     if (exclusiveMic()) return;
     try { if (window.HPLive && HPLive.active && HPLive.active()) return; } catch (eL) {}
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
     stopAnalyser();
     S.usedGum = true;
-    navigator.mediaDevices.getUserMedia({ audio: true, video: false }).then(function (stream) {
-      if (!S.active || S.phase !== 'listening') {
-        var tr = stream.getTracks();
-        for (var i = 0; i < tr.length; i++) try { tr[i].stop(); } catch (e) {}
-        return;
-      }
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
+    var pending = null;
+    try { if (window.HPLive && HPLive.primeMic) pending = HPLive.primeMic(); } catch (eP) {}
+    if (!pending) return;
+    pending.then(function (stream) {
+      if (!S.active || S.phase !== 'listening') return;
       try {
-        var ctx = new AC();
+        var ctx = (window.HPLive && HPLive.audioContext && HPLive.audioContext()) || null;
+        if (!ctx) return;
         var src = ctx.createMediaStreamSource(stream);
         var an = ctx.createAnalyser();
         an.fftSize = 256;
@@ -1099,10 +1089,7 @@
         S.analyser = an;
         S.freq = new Uint8Array(an.frequencyBinCount);
         S.time = new Uint8Array(an.fftSize);
-      } catch (e) {
-        var tracks = stream.getTracks();
-        for (var j = 0; j < tracks.length; j++) try { tracks[j].stop(); } catch (e2) {}
-      }
+      } catch (e) {}
     }).catch(function () {});
   }
 
@@ -1309,6 +1296,10 @@
     }
     stopRec();
     stopAnalyser();
+    try {
+      var ios = /iP(hone|ad|od)/i.test(navigator.userAgent || '');
+      if (ios && window.HPLive && HPLive.releaseMic) HPLive.releaseMic();
+    } catch (eIos) {}
     armMic();
     var gen = ++S.recGen;
     var rec;
@@ -2341,13 +2332,7 @@
         pauseForBackground();
       } else {
         refreshHomeUi();
-        try { if (window.HPLive && HPLive.captureThenUnlock) HPLive.captureThenUnlock(); } catch (eC) {}
-        if (S.active) {
-          try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eA) {}
-        }
-        if (liveOn()) {
-          try { HPLive.resumeFromBackground(); } catch (eR) {}
-        } else if (S.active && (S.phase === 'paused' || S.phase === 'listening')) {
+        if (!liveOn() && S.active && (S.phase === 'paused' || S.phase === 'listening')) {
           resumeListen(true);
         }
         if (S.wakeOn && !S.active) startWake();
