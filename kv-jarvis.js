@@ -432,6 +432,7 @@
       e.preventDefault();
       e.stopPropagation();
       flashRipple();
+      try { pokeOrb(); } catch (eP) {}
       onOrbTap();
     }
     S.canvas.addEventListener('click', tapOrb);
@@ -601,7 +602,7 @@
     S.cssSize = orbCssSize();
     if (measured >= 120) S.cssSize = Math.min(S.cssSize, measured);
     if (!S.cssSize || S.cssSize < 140) S.cssSize = Math.max(140, measured || 180);
-    S.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    S.dpr = Math.min(window.devicePixelRatio || 1, 2);
     S.canvas.style.width = S.cssSize + 'px';
     S.canvas.style.height = S.cssSize + 'px';
     var bw = Math.max(2, Math.round(S.cssSize * S.dpr));
@@ -620,7 +621,7 @@
   function resizeMini() {
     if (!S.mini) return;
     S.miniSize = 72;
-    var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
     S.mini.style.width = S.miniSize + 'px';
     S.mini.style.height = S.miniSize + 'px';
     var bw = Math.max(2, Math.round(S.miniSize * dpr));
@@ -1927,9 +1928,17 @@
     return a.smooth;
   }
 
+  function detailQ() {
+    var q = S.detailQ || 3;
+    if (q < 1) q = 1;
+    if (q > 3) q = 3;
+    return q;
+  }
+
   function fibNodes() {
-    if (S.nodes) return S.nodes;
-    var N = 168;
+    var N = 168 * detailQ();
+    if (S.nodes && S.nodeN === N) return S.nodes;
+    S.nodeN = N;
     var ga = Math.PI * (3 - Math.sqrt(5));
     var out = [];
     for (var i = 0; i < N; i++) {
@@ -1964,6 +1973,73 @@
     if (phase === 'speaking') return { h1: 48 + hue, h2: 186 + hue, h3: 312 + hue, sat: 90 };
     if (phase === 'listening') return { h1: 188 + hue, h2: 214 + hue, h3: 268 + hue, sat: 94 };
     return { h1: 190 + hue, h2: 250 + hue, h3: 42 + hue, sat: 80 };
+  }
+
+  var EMO_OK = { neutral: 1, happy: 1, angry: 1, surprised: 1, sad: 1, thinking: 1 };
+
+  function emotionPalette(name) {
+    if (name === 'happy') return { h1: 42, h2: 28, h3: 330, sat: 94 };
+    if (name === 'angry') return { h1: 0, h2: 4, h3: 356, sat: 96 };
+    if (name === 'surprised') return { h1: 188, h2: 196, h3: 0, sat: 40 };
+    if (name === 'sad') return { h1: 222, h2: 232, h3: 214, sat: 62 };
+    if (name === 'thinking') return { h1: 278, h2: 292, h3: 258, sat: 78 };
+    return null;
+  }
+
+  function mixPal(a, b, u) {
+    if (!b) return a;
+    if (!a) return b;
+    return {
+      h1: a.h1 + (b.h1 - a.h1) * u,
+      h2: a.h2 + (b.h2 - a.h2) * u,
+      h3: a.h3 + (b.h3 - a.h3) * u,
+      sat: a.sat + (b.sat - a.sat) * u
+    };
+  }
+
+  function logEmotion(state, source) {
+    try {
+      if (window.HPLive && HPLive.noteEmotion) HPLive.noteEmotion(state, source);
+    } catch (e) {}
+  }
+
+  function setEmotion(state, source) {
+    try {
+      state = String(state || 'neutral');
+      if (!EMO_OK[state]) state = 'neutral';
+      var cur = S.emo || { name: 'neutral', from: 'neutral', at: 0, until: 0, poke: 0 };
+      if (state === 'angry' && cur.name === 'angry') cur.poke = Math.min(4, (cur.poke || 1) + 1);
+      else cur.poke = state === 'angry' ? 1 : 0;
+      cur.from = cur.name || 'neutral';
+      cur.name = state;
+      cur.at = Date.now();
+      cur.until = state === 'neutral' ? 0 : Date.now() + 5000;
+      cur.source = source || 'local';
+      S.emo = cur;
+      logEmotion(state, cur.source);
+      return state;
+    } catch (e) {
+      S.emo = { name: 'neutral', from: 'neutral', at: Date.now(), until: 0, poke: 0 };
+      return 'neutral';
+    }
+  }
+
+  function pokeOrb() {
+    return setEmotion('angry', 'poke');
+  }
+
+  function currentEmotion() {
+    var e = S.emo;
+    if (!e) return 'neutral';
+    if (e.name !== 'neutral' && e.until && Date.now() > e.until) {
+      e.from = e.name;
+      e.name = 'neutral';
+      e.at = Date.now();
+      e.until = 0;
+      e.poke = 0;
+      logEmotion('neutral', 'decay');
+    }
+    return e.name || 'neutral';
   }
 
   function strokeClosed(ctx, pts) {
@@ -2067,21 +2143,46 @@
     vis.ringSpeed = spring(vis.ringSpeed, phase === 'thinking' ? 1.15 : phase === 'speaking' ? 0.72 : phase === 'listening' ? 0.58 : 0.34, 3.6, dt);
 
     var energy = vis.energy;
+    var emoName = currentEmotion();
+    var emo = S.emo || { name: 'neutral', from: 'neutral', at: 0 };
+    var emoMix = Math.max(0, Math.min(1, (Date.now() - (emo.at || 0)) / 300));
+    var pal = phasePalette(phase, vis.hueShift);
+    var fromPal = emotionPalette(emo.from) || pal;
+    var toPal = emotionPalette(emoName) || pal;
+    if (emoName !== 'neutral' || emo.from !== 'neutral') pal = mixPal(fromPal, toPal, emoMix);
+    if (emoName === 'angry' || (emo.from === 'angry' && emoMix < 1)) {
+      pal = mixPal(pal, { h1: 0, h2: 2, h3: 358, sat: 98 }, emoName === 'angry' ? emoMix : 1 - emoMix);
+    }
+    var pokeN = emo.poke || 0;
+    if (emoName === 'happy') energy = Math.min(1, energy + 0.12 + 0.08 * Math.abs(Math.sin(t * 7)));
+    if (emoName === 'sad') energy *= 0.62;
+    if (emoName === 'surprised') energy = Math.min(1, energy + 0.28 * (1 - emoMix));
+    if (emoName === 'angry') energy = Math.min(1, 0.55 + energy * 0.45 + pokeN * 0.06);
     var coreScale = 1 + Math.max(0, energy - 0.12) * 0.38;
     if (coreScale > 1.35) coreScale = 1.35;
     try {
       canvas.dataset.amp = String(Math.round(energy * 100));
       canvas.dataset.phase = phase;
       canvas.dataset.core = String(Math.round(coreScale * 100));
+      canvas.dataset.emotion = emoName;
+      canvas.dataset.detail = String(detailQ());
     } catch (eAmp) {}
-    var pal = phasePalette(phase, vis.hueShift);
     var maxR = css * 0.5 * 0.90;
     var R = Math.min(css * 0.205 * coreScale * (1 + vis.breath * 0.08), maxR * 0.48);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, css, css);
     ctx.save();
-    ctx.translate(css / 2, css / 2);
+    var shake = 0;
+    if (emoName === 'angry') shake = (2.2 + pokeN * 1.4) * (0.6 + energy);
+    var jx = shake ? Math.sin(t * 46) * shake : 0;
+    var jy = shake ? Math.cos(t * 39) * shake * 0.8 : 0;
+    if (emoName === 'happy') jy += Math.sin(t * 8) * 3.2;
+    ctx.translate(css / 2 + jx, css / 2 + jy);
+    if (emoName === 'surprised') {
+      var pop = 1 + 0.08 * (1 - emoMix);
+      ctx.scale(pop, pop);
+    }
     ctx.beginPath();
     ctx.arc(0, 0, maxR, 0, Math.PI * 2);
     ctx.clip();
@@ -2110,7 +2211,8 @@
     proj.sort(function (a, b) { return a.z - b.z; });
 
     ctx.lineWidth = 0.7;
-    for (var c = 0; c < proj.length; c += 3) {
+    var lineStep = detailQ() >= 3 ? 1 : detailQ() === 2 ? 2 : 3;
+    for (var c = 0; c < proj.length; c += lineStep) {
       var aN = proj[c];
       if (aN.z < -0.15) continue;
       var bN = proj[(c + 7) % proj.length];
@@ -2127,7 +2229,12 @@
       var p = proj[n];
       var depth = (p.z + 1) * 0.5;
       var spark = energy > 0.55 && (n % 11 === 0) ? energy * 2.4 : 0;
+      if (emoName === 'happy' && n % 7 === 0) spark += 1.6 + Math.abs(Math.sin(t * 9 + n));
       var rad = (0.85 + depth * 1.55 + energy * 0.7 + spark) * p.s;
+      if (emoName === 'happy') {
+        var out = 1 + 0.08 * Math.abs(Math.sin(t * 6 + n));
+        p = { x: p.x * out, y: p.y * out, s: p.s, z: p.z };
+      }
       var alpha = 0.18 + depth * 0.62 + energy * 0.2;
       ctx.beginPath();
       ctx.fillStyle = hsla(n % 5 === 0 ? pal.h3 : pal.h1, 96, 68 + depth * 18, alpha);
@@ -2135,23 +2242,41 @@
       ctx.fill();
     }
 
-    var shells = phase === 'thinking' ? 4 : 3;
-    var samples = 112;
+    var q = detailQ();
+    var shells = (phase === 'thinking' || emoName === 'thinking' ? 4 : 3) * q;
+    var samples = 112 * q;
     for (var sh = 0; sh < shells; sh++) {
       var cad = phase === 'speaking' ? 0.8 : phase === 'listening' ? 0.55 : 0.2;
-      var pts = plasmaPts(samples, R * (1.08 + sh * 0.11), t, energy, sh + 1, cad);
+      var pts = plasmaPts(samples, R * (1.08 + sh * (0.22 / Math.max(1, shells - 1))), t, energy, sh + 1, cad);
       strokeClosed(ctx, pts);
       ctx.strokeStyle = hsla(sh % 2 ? pal.h2 : pal.h1, pal.sat, 64, 0.22 + energy * 0.38);
       ctx.lineWidth = 1.15 + energy * 1.15;
       ctx.stroke();
     }
 
-    var ringTight = phase === 'thinking' ? 0.92 : 1;
-    drawHudRing(ctx, Math.min(R * 1.42 * ringTight, maxR * 0.78), t, vis.ringSpeed, 1, energy, pal, 7, 48);
-    drawHudRing(ctx, Math.min(R * 1.62 * ringTight, maxR * 0.86), t, vis.ringSpeed * 0.72, -1, energy, pal, 5, 36);
-    drawHudRing(ctx, Math.min(R * 1.84 * ringTight, maxR * 0.92), t, vis.ringSpeed * 0.48, 1, energy, pal, 9, 60);
+    var ringTight = phase === 'thinking' || emoName === 'thinking' ? 0.92 : emoName === 'angry' ? 0.86 : 1;
+    var ringSpin = emoName === 'angry' ? 1.8 + pokeN * 0.25 : emoName === 'sad' ? 0.45 : emoName === 'thinking' ? 0.7 : 1;
+    var ringCount = 3 * q;
+    for (var rg = 0; rg < ringCount; rg++) {
+      var ru = ringCount === 1 ? 0 : rg / (ringCount - 1);
+      var rr = Math.min(R * (1.42 + ru * 0.42) * ringTight, maxR * (0.78 + ru * 0.14));
+      drawHudRing(ctx, rr, t, vis.ringSpeed * ringSpin * (1 - ru * 0.4), rg % 2 ? -1 : 1, energy, pal, 5 + (rg % 4) * 2, Math.round((36 + ru * 24) * q));
+    }
+    if (emoName === 'angry') {
+      ctx.strokeStyle = 'rgba(255,42,42,0.85)';
+      ctx.lineWidth = 1.4;
+      for (var sp = 0; sp < 16 * q; sp++) {
+        var sa = (sp / (16 * q)) * Math.PI * 2 + t * 3;
+        var s0 = R * 1.05;
+        var s1 = R * (1.28 + 0.12 * Math.abs(Math.sin(t * 14 + sp)));
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(sa) * s0, Math.sin(sa) * s0);
+        ctx.lineTo(Math.cos(sa) * s1, Math.sin(sa) * s1);
+        ctx.stroke();
+      }
+    }
     var bands = (levels && levels.bands) || null;
-    var specN = 48;
+    var specN = 48 * q;
     var specR = Math.min(R * 1.22, maxR * 0.72);
     ctx.lineWidth = 2.2;
     for (var sb = 0; sb < specN; sb++) {
@@ -2159,7 +2284,8 @@
       var bh = 4 + Math.min(1, bands && bands.length ? bv : bv * 3.2) * (phase === 'speaking' || phase === 'listening' ? 22 : 8) * (0.45 + energy);
       var ang = (sb / specN) * Math.PI * 2 + t * (phase === 'thinking' ? 1.4 : 0.15);
       var warm = phase === 'speaking';
-      ctx.strokeStyle = warm ? hsla(38, 96, 64, 0.35 + energy * 0.55) : hsla(186, 92, 62, 0.28 + energy * 0.6);
+      var specHue = emoName === 'angry' ? 0 : emoName === 'happy' ? 36 : emoName === 'sad' ? 222 : emoName === 'thinking' ? 280 : emoName === 'surprised' ? 190 : (warm ? 38 : 186);
+      ctx.strokeStyle = hsla(specHue, emoName === 'surprised' ? 40 : 94, emoName === 'angry' ? 58 : 64, 0.32 + energy * 0.55);
       ctx.beginPath();
       ctx.moveTo(Math.cos(ang) * specR, Math.sin(ang) * specR);
       ctx.lineTo(Math.cos(ang) * (specR + bh), Math.sin(ang) * (specR + bh));
@@ -2178,7 +2304,7 @@
       ctx.arc(0, 0, maxR, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = hsla(phase === 'speaking' ? 36 : 188, 90, 70, 0.55);
+    ctx.fillStyle = hsla(emoName === 'angry' ? 0 : phase === 'speaking' ? 36 : 188, 90, 70, 0.55);
     ctx.font = '600 9px Inter, sans-serif';
     ctx.fillText('PI', -7, Math.min(R * 1.95, maxR * 0.96));
 
@@ -2196,8 +2322,21 @@
     ctx.restore();
   }
 
+  function noteFrame(ms) {
+    S.frameMs = S.frameMs ? S.frameMs * 0.85 + ms * 0.15 : ms;
+    S.frameN = (S.frameN || 0) + 1;
+    if (S.frameN > 24 && S.frameMs > 20 && detailQ() > 1) {
+      S.detailQ = detailQ() - 1;
+      S.nodes = null;
+      S.frameN = 0;
+      S.frameMs = 16;
+    }
+  }
+
   function paintAll(ts) {
-    var stamp = (typeof ts === 'number' && ts) ? ts : ((typeof performance !== 'undefined' && performance.now) ? performance.now() : now());
+    if (document.hidden) return;
+    var tPaint = (typeof performance !== 'undefined' && performance.now) ? performance.now() : now();
+    var stamp = (typeof ts === 'number' && ts) ? ts : tPaint;
     var dt = S.lastTs ? Math.min(0.05, Math.max(0.001, (stamp - S.lastTs) / 1000)) : 0.016;
     S.lastTs = stamp;
     S.lastPaintAt = now();
@@ -2213,20 +2352,22 @@
       var miniBtn = document.getElementById('kv-mini-orb') || document.getElementById('kv-jarvis-mini');
       if (miniBtn && !miniBtn.hidden && S.mini && S.miniCtx) {
         if (S.mini.width < 4) resizeMini();
-        var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
         paintOrb(S.miniCtx, S.mini, S.miniSize, dpr, S.wakeOn ? 'listening' : 'idle', t, dt);
       }
     } catch (e) {}
+    noteFrame(((typeof performance !== 'undefined' && performance.now) ? performance.now() : now()) - tPaint);
   }
 
   function draw(ts) {
     S.raf = 0;
+    if (document.hidden) return;
     paintAll(ts);
     scheduleDraw();
   }
 
   function scheduleDraw() {
-    if (S.raf) return;
+    if (S.raf || document.hidden) return;
     S.raf = requestAnimationFrame(draw);
   }
 
@@ -2410,8 +2551,11 @@
       if (document.hidden) {
         stopWake();
         pauseForBackground();
+        if (S.raf) cancelAnimationFrame(S.raf);
+        S.raf = 0;
       } else {
         refreshHomeUi();
+        scheduleDraw();
         if (!liveOn() && S.active && (S.phase === 'paused' || S.phase === 'listening')) {
           resumeListen(true);
         }
@@ -2453,6 +2597,11 @@
     correctDomain: correctDomain,
     mergeHeard: mergeHeard,
     tapOrb: onOrbTap,
+    setEmotion: setEmotion,
+    pokeOrb: pokeOrb,
+    emotion: currentEmotion,
+    frameMs: function () { return S.frameMs || 0; },
+    detail: detailQ,
     syncVoices: syncVoices,
     openSettings: function () { setSettingsOpen(true); },
     closeSettings: function () { setSettingsOpen(false); },
@@ -2472,7 +2621,7 @@
     paintOrb: function (canvas, phase, levels) {
       if (!canvas) return;
       var css = canvas.clientWidth || canvas.width || 280;
-      var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
       var bw = Math.max(2, Math.round(css * dpr));
       var bh = Math.max(2, Math.round(css * dpr));
       if (canvas.width !== bw || canvas.height !== bh) {

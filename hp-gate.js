@@ -231,7 +231,7 @@
 
   function loop() {
     G.raf = 0;
-    if (!visible()) return;
+    if (!visible() || document.hidden) return;
     paint();
     G.raf = requestAnimationFrame(loop);
   }
@@ -1151,6 +1151,7 @@
       startConversation(true);
       return;
     }
+    try { if (window.KV_VOICE_SESSION && KV_VOICE_SESSION.pokeOrb) KV_VOICE_SESSION.pokeOrb(); } catch (ePoke) {}
     var now = Date.now();
     G.taps = (G.taps || []).filter(function (t) { return now - t <= 1200; });
     G.taps.push(now);

@@ -1435,6 +1435,7 @@
       'Mặc định em nói ngắn, một đến ba câu. Khi anh bảo giải thích thêm, em nói kỹ hơn và nói hết ý, không tự cắt giữa chừng.',
       'Nếu câu trả lời cần tra cứu hoặc sẽ mất hơn một giây, em đáp ngay một tiếng ngắn như Dạ hoặc Vâng anh, rồi mới trả lời. Không nói câu chờ khi trả lời được ngay.',
       'Em trả lời gọn, rõ, rồi gợi ý một việc hữu ích. Hóm hỉnh vừa phải, tôn trọng, không độc thoại dài nếu không được hỏi.',
+      'Khi cảm xúc đổi, em gọi công cụ bieu_cam. Bị trêu hoặc ghẹo thì angry một cách vui. Được khen hoặc nghe chuyện vui thì happy. Bất ngờ thì surprised. Buồn thì sad. Đang chờ hoặc suy nghĩ thì thinking. Bình thường thì neutral.',
       'Em không dừng giữa câu như hết chuyện. Nếu chưa đủ dữ liệu, em nói ngắn là chưa có rồi hỏi một ý.',
       L.mode === 'app' ? 'Khi hỏi tiến độ, việc trễ hay một dự án, em dùng công cụ rồi trả lời bằng số liệu thật.' : '',
       'Hài hước nhẹ, đúng lúc. Không markdown, không gạch đầu dòng.',
@@ -1497,7 +1498,8 @@
     var tools = [];
     if (FEAT.search) tools.push({ googleSearch: {} });
     var decls = [
-      { name: 'doi_giong', description: 'Đổi giọng nói của PI. kieu: cute, child, mature, expert, mc, male, maleDeep, em bé, nam, nam số 3, mặc định, con gái.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|maleDeep|default|soft|slow' } }, required: ['kieu'] } }
+      { name: 'doi_giong', description: 'Đổi giọng nói của PI. kieu: cute, child, mature, expert, mc, male, maleDeep, em bé, nam, nam số 3, mặc định, con gái.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|maleDeep|default|soft|slow' } }, required: ['kieu'] } },
+      { name: 'bieu_cam', description: 'Đổi cảm xúc quả cầu khi cảm xúc của PI đổi.', parameters: { type: 'OBJECT', properties: { cam_xuc: { type: 'STRING', description: 'neutral|happy|angry|surprised|sad|thinking', enum: ['neutral', 'happy', 'angry', 'surprised', 'sad', 'thinking'] } }, required: ['cam_xuc'] } }
     ];
     if (L.mode !== 'app') {
       decls.unshift({ name: 'vao_app', description: 'Mở cửa vào app QLDA Hợp Phát khi người dùng đồng ý, nói OK hoặc vào app.', parameters: { type: 'OBJECT', properties: {} } });
@@ -1634,7 +1636,14 @@
     var name = fc && fc.name;
     var args = (fc && fc.args) || {};
     var result = { ok: true };
-    if (name === 'vao_app') {
+    if (name === 'bieu_cam') {
+      try {
+        var cam = String(args.cam_xuc || args.emotion || 'neutral');
+        if (window.KV_VOICE_SESSION && KV_VOICE_SESSION.setEmotion) KV_VOICE_SESSION.setEmotion(cam, 'tool');
+        L.emoToolAt = Date.now();
+      } catch (eE) {}
+      result = { ok: true };
+    } else if (name === 'vao_app') {
       hook('onEnter');
       result = { ok: true, entered: true };
     } else if (name === 'doi_giong') {
@@ -1698,6 +1707,24 @@
     });
   }
 
+  function noteEmotion(state, source) {
+    logEvent('emotion', String(state || 'neutral') + ' ' + String(source || ''));
+  }
+
+  function noteEmotionText(text, source) {
+    try {
+      if (L.emoToolAt && Date.now() - L.emoToolAt < 4000) return;
+      var t = nrm(text);
+      if (!t) return;
+      var emo = '';
+      if (/(^| )(gian|gheo|choc|hu|tuc)( |$)/.test(t) || /lam em dau/.test(t)) emo = 'angry';
+      else if (/(^| )(hihi|haha|vui|khen)( |$)/.test(t)) emo = 'happy';
+      else if (/troi oi|bat ngo/.test(t)) emo = 'surprised';
+      else if (/(^| )(buon|tiec)( |$)/.test(t)) emo = 'sad';
+      if (emo && window.KV_VOICE_SESSION && KV_VOICE_SESSION.setEmotion) KV_VOICE_SESSION.setEmotion(emo, source || 'text');
+    } catch (eK) {}
+  }
+
   function handleServer(msg) {
     if (!msg) return;
     if (msg.setupComplete) {
@@ -1727,7 +1754,9 @@
     }
     if (msg.toolCall && msg.toolCall.functionCalls) {
       var fcs = msg.toolCall.functionCalls;
-      setPhase('thinking');
+      var onlyEmo = fcs.length > 0;
+      for (var ei = 0; ei < fcs.length; ei++) if (!fcs[ei] || fcs[ei].name !== 'bieu_cam') onlyEmo = false;
+      if (!onlyEmo) setPhase('thinking');
       for (var i = 0; i < fcs.length; i++) applyTool(fcs[i]);
     }
     if (msg.goAway) {
@@ -1767,6 +1796,7 @@
         logEvent('heard', L.inText.slice(0, 80));
         cap(L.inText);
         hook('onHeard', L.inText, false);
+        noteEmotionText(L.inText, 'heard');
       }
       }
     }
@@ -1776,6 +1806,7 @@
     if (sc.outputTranscription && sc.outputTranscription.text) {
       L.outText += sc.outputTranscription.text;
       cap(L.outText);
+      noteEmotionText(sc.outputTranscription.text, 'said');
     }
     var parts = (sc.modelTurn && sc.modelTurn.parts) || [];
     for (var p = 0; p < parts.length; p++) {
@@ -2291,6 +2322,7 @@
     playing: function () { return L.playing > 0; },
     setupPayload: setupPayload,
     log: readLog,
+    noteEmotion: noteEmotion,
     uploadLogs: uploadPiLogs,
     enabled: liveEnabled,
     reason: liveReason,
