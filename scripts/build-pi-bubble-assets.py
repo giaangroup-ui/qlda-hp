@@ -301,6 +301,69 @@ def key_fire(crop: np.ndarray) -> np.ndarray:
     return np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
 
 
+def key_ear(crop: np.ndarray) -> np.ndarray:
+    """Same glass key: black drops out, dark glass stays translucent, rim and pink stay."""
+    lum = crop.max(axis=2).astype(np.float32)
+    bg = flood_background(lum, 14.0)
+    body = smoothstep(8.0, 42.0, lum)
+    rim = smoothstep(18.0, 70.0, lum)
+    alpha = np.maximum(body * 0.78, rim)
+    alpha = np.where(bg, 0.0, alpha)
+    alpha = np.where((~bg) & (lum < 28.0), np.maximum(alpha, 0.42), alpha)
+    alpha_img = Image.fromarray(np.clip(alpha * 255.0, 0, 255).astype(np.uint8), "L")
+    alpha = np.array(alpha_img.filter(ImageFilter.GaussianBlur(0.7))).astype(np.float32) / 255.0
+    alpha = np.where(bg, alpha * 0.12, alpha)
+    a = np.clip(alpha, 1e-4, 1.0)[..., None]
+    colour = crop.astype(np.float32)
+    colour = np.where((lum >= 28.0)[..., None], np.clip(colour / a, 0, 255), colour)
+    colour = np.where(alpha[..., None] < 0.02, 0, colour)
+    return np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+
+
+def ear_anchor(alpha: np.ndarray) -> tuple[float, float]:
+    """Base of the ear is the centre of the bottom stem."""
+    ys, xs = np.where(alpha > 20)
+    y1 = int(ys.max())
+    band = alpha[max(0, y1 - 18) : y1 + 1] > 20
+    _, bx = np.where(band)
+    return float(bx.mean()), float(y1)
+
+
+def extract_ears(src: Path) -> dict:
+    rgb = np.array(Image.open(src).convert("RGB"))
+    h, w = rgb.shape[:2]
+    mid = w // 2
+    crops = {
+        "up": rgb[:, :mid],
+        "fold": rgb[:, mid:],
+    }
+    meta = {}
+    for name, crop in crops.items():
+        keyed = key_ear(crop)
+        x0, y0, x1, y1 = content_bbox(keyed[:, :, 3], thr=12, pad=10)
+        sprite = keyed[y0:y1, x0:x1]
+        im = Image.fromarray(sprite, "RGBA")
+        scale = min(1.0, PROP_MAX / max(im.size))
+        if scale < 1:
+            im = im.resize(
+                (max(1, round(im.size[0] * scale)), max(1, round(im.size[1] * scale))),
+                Image.Resampling.LANCZOS,
+            )
+        arr = np.array(im)
+        ax, ay = ear_anchor(arr[:, :, 3])
+        save_webp(arr, OUT / f"ear-{name}.webp", quality=86)
+        meta[name] = {
+            "w": int(arr.shape[1]),
+            "h": int(arr.shape[0]),
+            "ax": round(ax, 2),
+            "ay": round(ay, 2),
+        }
+    meta["upLen"] = round(meta["up"]["ay"] - 8, 2)
+    (OUT / "ear-meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    print("ear meta", meta)
+    return meta
+
+
 def extract_props(src: Path) -> None:
     rgb = np.array(Image.open(src).convert("RGB"))
     # 3x2 sheet. Bands measured from the source jpg.
@@ -328,8 +391,10 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     glass = fetch_ref("bubble-base-noring.jpg")
     props = fetch_ref("bubble-props.jpg")
+    ears = fetch_ref("bunny-ears.jpg")
     fit_glass(glass)
     extract_props(props)
+    extract_ears(ears)
     glass_size = (OUT / "glass.webp").stat().st_size
     if glass_size > 150_000:
         print(f"glass.webp is {glass_size} bytes, over 150KB", file=sys.stderr)
