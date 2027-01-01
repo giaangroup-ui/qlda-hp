@@ -32,7 +32,7 @@ async function boot(page, theme) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded' });
   await page.evaluate((th) => { document.documentElement.setAttribute('data-theme', th); }, theme);
-  await page.waitForFunction(() => window.KV_VOICE_SESSION && KV_VOICE_SESSION.paintOrb, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.KV_VOICE_SESSION && KV_VOICE_SESSION.paintOrb && KV_VOICE_SESSION.assetsReady && KV_VOICE_SESSION.assetsReady(), null, { timeout: 15000 });
 }
 
 for (const theme of ['dark', 'light']) {
@@ -48,8 +48,8 @@ for (const theme of ['dark', 'light']) {
         if (!c) {
           c = document.createElement('canvas');
           c.id = 'bubble-preview';
-          c.style.width = '280px';
-          c.style.height = '280px';
+          c.style.width = '320px';
+          c.style.height = '320px';
           c.style.background = '#05070c';
           c.style.position = 'fixed';
           c.style.left = '20px';
@@ -93,14 +93,54 @@ for (const theme of ['dark', 'light']) {
           const raw = path.join('/tmp', `bubble-morph-${tag}-${i}-raw.png`);
           const frame = path.join('/tmp', `bubble-morph-${tag}-${i}.png`);
           fs.writeFileSync(raw, Buffer.from(data.split(',')[1], 'base64'));
-          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=280x280', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
+          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x320', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
           return frame;
         });
       }
       const morphA = await morphRow('vui_ve', 'tuc_gian', 'a');
       const morphB = await morphRow('tuc_gian', 'cuoi_lon', 'b');
-      const morphFrames = morphA.concat(morphB);
-      execFileSync('ffmpeg', ['-y', ...morphFrames.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3][4][5]hstack=6[r0];[6][7][8][9][10][11]hstack=6[r1];[r0][r1]vstack=2', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-morph.png')]);
+      async function timedRow(tag, frames) {
+        const shots = await page.evaluate(async (steps) => {
+          const c = document.getElementById('bubble-preview');
+          const out = [];
+          for (const step of steps) {
+            if (step.expr) KV_VOICE_SESSION.setEmotion(step.expr, 'test');
+            const t0 = performance.now();
+            while (performance.now() - t0 < step.wait) {
+              KV_VOICE_SESSION.paintOrb(c, step.phase || 'idle', { mic: step.mic || 0.01, out: step.out || 0 });
+              await new Promise((resolve) => setTimeout(resolve, 16));
+            }
+            KV_VOICE_SESSION.paintOrb(c, step.phase || 'idle', { mic: step.mic || 0.01, out: step.out || 0 });
+            out.push(c.toDataURL('image/png'));
+          }
+          return out;
+        }, frames);
+        return shots.map((data, i) => {
+          const raw = path.join('/tmp', `bubble-morph-${tag}-${i}-raw.png`);
+          const frame = path.join('/tmp', `bubble-morph-${tag}-${i}.png`);
+          fs.writeFileSync(raw, Buffer.from(data.split(',')[1], 'base64'));
+          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x320', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
+          return frame;
+        });
+      }
+      const morphEars = await timedRow('ears', [
+        { expr: 'vui_ve', phase: 'idle', wait: 280, mic: 0.01 },
+        { phase: 'listening', wait: 70, mic: 0.08 },
+        { phase: 'listening', wait: 90, mic: 0.22 },
+        { phase: 'listening', wait: 120, mic: 0.55 },
+        { phase: 'listening', wait: 140, mic: 0.18 },
+        { phase: 'idle', wait: 220, mic: 0.01 }
+      ]);
+      const morphBounce = await timedRow('bounce', [
+        { expr: 'vui_ve', phase: 'idle', wait: 40 },
+        { expr: 'cuoi_lon', phase: 'idle', wait: 50 },
+        { phase: 'idle', wait: 70 },
+        { phase: 'idle', wait: 80 },
+        { expr: 'dong_y', phase: 'idle', wait: 60 },
+        { phase: 'speaking', wait: 90, out: 0.7 }
+      ]);
+      const morphFrames = morphA.concat(morphB, morphEars, morphBounce);
+      execFileSync('ffmpeg', ['-y', ...morphFrames.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3][4][5]hstack=6[r0];[6][7][8][9][10][11]hstack=6[r1];[12][13][14][15][16][17]hstack=6[r2];[18][19][20][21][22][23]hstack=6[r3];[r0][r1][r2][r3]vstack=4', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-morph.png')]);
       const morphProof = await page.evaluate(async () => {
         const c = document.getElementById('bubble-preview');
         function sample() {
@@ -141,9 +181,13 @@ for (const theme of ['dark', 'light']) {
       KV_VOICE_SESSION.setEmotion('vui_ve', 'test');
     });
     await page.waitForTimeout(380);
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const c = document.getElementById('bubble-preview');
-      for (let i = 0; i < 24; i++) KV_VOICE_SESSION.paintOrb(c, 'listening', { mic: 0.03, out: 0 });
+      const t0 = performance.now();
+      while (performance.now() - t0 < 420) {
+        KV_VOICE_SESSION.paintOrb(c, 'listening', { mic: 0.42, out: 0 });
+        await new Promise((resolve) => setTimeout(resolve, 16));
+      }
     });
     await page.locator('#bubble-preview').screenshot({ path: path.join(ART, `orb-bubble-listening-${browserName}-${theme}.png`) });
     await page.evaluate(() => {

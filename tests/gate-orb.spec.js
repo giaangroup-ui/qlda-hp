@@ -197,4 +197,16 @@ test.describe('gate orb', () => {
     await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
     await page.screenshot({ path: path.join(ART, 'gate-orb-iphone-talking.png') });
   });
+
+  for (const theme of ['dark', 'light']) {
+    test(`iphone gate bubble ${theme}`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'webkit', 'webkit');
+      await page.setViewportSize({ width: 390, height: 844 });
+      await bootGate(page, 'owner', theme);
+      await page.waitForFunction(() => window.KV_VOICE_SESSION && KV_VOICE_SESSION.assetsReady && KV_VOICE_SESSION.assetsReady(), null, { timeout: 15000 });
+      await page.waitForTimeout(700);
+      fs.mkdirSync(ART, { recursive: true });
+      await page.screenshot({ path: path.join(ART, `gate-bubble-iphone-${theme}.png`) });
+    });
+  }
 });
