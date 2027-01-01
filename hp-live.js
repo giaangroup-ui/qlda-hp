@@ -172,7 +172,14 @@
     try { window.__HP_PI_LOG_UPLOAD = payload; } catch (eW) {}
     try {
       var db = window.__HP && window.__HP.S && window.__HP.S.db;
-      if (db && db.collection) db.collection('pi_logs').doc(uidNow).set(payload, { merge: true });
+      if (db && db.collection) {
+        var pr = db.collection('pi_logs').doc(uidNow).set(payload, { merge: true });
+        if (pr && pr.catch) pr.catch(function () {});
+      }
+    } catch (e2) {}
+    try {
+      var body = JSON.stringify({ uid: uidNow, events: payload.events, version: payload.version, userAgent: payload.userAgent });
+      fetch('https://fkccxzworbmxonqtqnnl.supabase.co/functions/v1/qlda-pi-log', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: body, keepalive: body.length < 60000, mode: 'cors' }).catch(function () {});
     } catch (e2) {
       logEvent('pi-log-upload-fail', String(e2 && e2.message ? e2.message : e2));
     }
