@@ -1318,8 +1318,10 @@
     document.addEventListener(ev, function () { unlock(); }, true);
   });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) haltForBackground();
-    else {
+    if (document.hidden) {
+      try { if (window.HPLive && HPLive.pauseForBackground) HPLive.pauseForBackground(); } catch (eP) {}
+      haltForBackground();
+    } else {
       clearMediaSession();
       try { if (window.HPLive && HPLive.active && HPLive.active()) HPLive.resumeFromBackground(); } catch (eR) {}
     }

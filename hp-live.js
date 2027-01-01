@@ -110,7 +110,13 @@
     captureStream: null,
     capturePromise: null,
     micDenied: false,
-    thinkOk: true
+    thinkOk: true,
+    bgPaused: false,
+    resumePromise: null,
+    lastActiveAt: 0,
+    idleTimer: 0,
+    resumeLineAt: 0,
+    wsLost: false
   };
 
   function stale(gen) {
@@ -431,6 +437,9 @@
     var running = await resumeCtx();
     if (ctx) preloadWorklet(ctx);
     logEvent('autoplay-unlock', { capture: !!live, ctx: ctx ? ctx.state : 'none', denied: !!denied });
+    if (live) {
+      try { requestWake(); } catch (eW) {}
+    }
     return { capture: !!live, running: !!running, denied: !!denied && !live, state: ctx ? ctx.state : 'none' };
   }
 
@@ -536,7 +545,7 @@
   }
 
   function sendPcm(buf) {
-    if (!L.active || L.micOff || !L.ready) return;
+    if (!L.active || L.micOff || !L.ready || L.bgPaused || document.hidden) return;
     var bytes = pcmBytes(buf);
     if (!bytes.length) return;
     noteMic(bytes, micBlocked());
@@ -738,7 +747,7 @@
   }
 
   function healthTick() {
-    if (!L.active || L.gaveUp) return;
+    if (!L.active || L.gaveUp || L.bgPaused || document.hidden) return;
     var now = Date.now();
     if (L.ctx && L.ctx.state !== 'running' && L.ctx.state !== 'closed') {
       if (!L.ctxDeadAt) L.ctxDeadAt = now;
@@ -864,72 +873,118 @@
     return isIOSDevice() && standalone;
   }
 
+  function noteAwakeActivity() {
+    L.lastActiveAt = Date.now();
+    armIdleRelease();
+  }
+
+  function armIdleRelease() {
+    if (L.idleTimer) clearTimeout(L.idleTimer);
+    L.idleTimer = setTimeout(function () {
+      L.idleTimer = 0;
+      if (!L.active && !(L.wakeHold > 0)) return;
+      if (Date.now() - (L.lastActiveAt || 0) < 120000) {
+        armIdleRelease();
+        return;
+      }
+      logEvent('wake-idle', '2min');
+      releaseWake();
+    }, 120000);
+  }
+
+  function conversationAwake() {
+    return !!(L.active || L.wakeHold > 0 || L.bgPaused);
+  }
+
   async function requestWake() {
-    try { if (window.__HP_TEST_FORCE_NOSLEEP) { startNoSleep(); return !!L.noSleep; } } catch (eF) {}
+    noteAwakeActivity();
+    var locked = false;
     try {
       if (navigator.wakeLock && navigator.wakeLock.request) {
         L.wake = await navigator.wakeLock.request('screen');
         window.__HP_WAKELOCK = true;
         window.__HP_AWAKE = true;
-        logEvent('wake', 'wakelock');
+        logEvent('wakelock ok', '');
+        locked = true;
         try {
           L.wake.addEventListener('release', function () {
             window.__HP_WAKELOCK = false;
-            if (L.active && !document.hidden) requestWake();
+            logEvent('wakelock fail', 'released');
+            if (conversationAwake() && !document.hidden) requestWake();
           });
         } catch (e) {}
         emit({ state: 'wakelock', on: true });
-        return true;
+      } else {
+        logEvent('wakelock fail', 'unsupported');
       }
     } catch (e2) {
-      logEvent('wake-fail', String(e2 && e2.name ? e2.name : e2));
-    }
-    if (L.ctx) {
-      startKeepAlive();
-      return true;
+      logEvent('wakelock fail', String(e2 && e2.name ? e2.name : e2));
     }
     startNoSleep();
-    return !!(L.wake || L.noSleep || L.keepOsc);
+    if (!locked && L.ctx) startKeepAlive();
+    return !!(locked || L.noSleep || L.keepOsc);
   }
 
   function holdAwake() {
     L.wakeHold = (L.wakeHold || 0) + 1;
+    bindVisibility();
     return requestWake();
   }
-  function releaseAwake() {
-    L.wakeHold = Math.max(0, (L.wakeHold || 0) - 1);
-    if (L.wakeHold > 0 || L.active) return;
+  function releaseAwake(force) {
+    if (force) L.wakeHold = 0;
+    else L.wakeHold = Math.max(0, (L.wakeHold || 0) - 1);
+    if (!force && (L.wakeHold > 0 || L.active)) return;
+    if (L.active && !force) return;
     releaseWake();
   }
 
   function startNoSleep() {
     try {
-      var forceNo = false;
-      try { forceNo = !!window.__HP_TEST_FORCE_NOSLEEP; } catch (eN) {}
-      if (!forceNo && (L.active || L.ctx)) {
-        startKeepAlive();
-        return;
-      }
       if (L.noSleep) {
-        try { L.noSleep.play(); } catch (e) {}
+        if (L.noSleep.paused) {
+          var again = L.noSleep.play();
+          if (again && again.then) again.then(function () { logEvent('nosleep-video ok', 'restart'); }).catch(function (err) { logEvent('nosleep-video fail', String(err && err.name ? err.name : err)); });
+        }
         return;
       }
       var v = document.createElement('video');
+      v.id = 'hp-nosleep-video';
       v.setAttribute('playsinline', 'true');
       v.setAttribute('webkit-playsinline', 'true');
       v.muted = true;
+      v.defaultMuted = true;
+      v.volume = 0;
       v.loop = true;
       v.playsInline = true;
       v.setAttribute('muted', '');
-      v.src = tinyMp4();
-      v.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0';
+      v.setAttribute('aria-hidden', 'true');
+      v.src = 'assets/nosleep.mp4';
+      v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0.01;pointer-events:none;left:0;bottom:0';
+      v.addEventListener('pause', function () {
+        if (!conversationAwake() || document.hidden) return;
+        try {
+          var p2 = v.play();
+          if (p2 && p2.catch) p2.catch(function () {});
+        } catch (eP) {}
+      });
       document.body.appendChild(v);
       L.noSleep = v;
       var p = v.play();
-      if (p && p.then) p.then(function () { logEvent('wake', 'nosleep'); }).catch(function (err) { logEvent('nosleep-reject', String(err && err.name ? err.name : err)); });
-      window.__HP_NOSLEEP = true;
-      window.__HP_AWAKE = true;
-    } catch (e2) {}
+      if (p && p.then) {
+        p.then(function () {
+          window.__HP_NOSLEEP = true;
+          window.__HP_AWAKE = true;
+          logEvent('nosleep-video ok', '');
+        }).catch(function (err) {
+          logEvent('nosleep-video fail', String(err && err.name ? err.name : err));
+        });
+      } else {
+        window.__HP_NOSLEEP = true;
+        logEvent('nosleep-video ok', 'sync');
+      }
+    } catch (e2) {
+      logEvent('nosleep-video fail', String(e2 && e2.message ? e2.message : e2));
+    }
   }
 
   function releaseWake() {
@@ -947,41 +1002,113 @@
     L.noSleep = null;
     stopKeepAlive();
     window.__HP_NOSLEEP = false;
+    if (L.idleTimer) { clearTimeout(L.idleTimer); L.idleTimer = 0; }
     emit({ state: 'wakelock', on: false });
+  }
+
+  function pauseForBackground() {
+    if (!L.active && !(L.wakeHold > 0)) return;
+    L.bgPaused = true;
+    flushPlayback();
+    logEvent('bg-pause', L.mode);
   }
 
   function bindVisibility() {
     if (L.visBound) return;
     L.visBound = true;
     document.addEventListener('visibilitychange', function () {
-      if (!L.active) return;
       if (document.hidden) {
-        flushPlayback();
+        pauseForBackground();
         return;
       }
+      if (conversationAwake()) requestWake();
       resumeFromBackground();
     });
     window.addEventListener('pagehide', function () {
-      if (!L.active) return;
-      flushPlayback();
+      pauseForBackground();
     });
   }
 
+  function sendResumeLine() {
+    if (!L.ready) return;
+    if (L.resumeLineAt && Date.now() - L.resumeLineAt < 4000) return;
+    L.resumeLineAt = Date.now();
+    var hist = historySummary();
+    var line = 'Em đây, mình nói tiếp nhé';
+    L.greetSent = true;
+    L.awaitReply = true;
+    L.replyHold = true;
+    L.replyHoldAt = Date.now();
+    cap(line);
+    sendJson({
+      clientContent: {
+        turns: [{ role: 'user', parts: [{ text: 'Hãy nói đúng một câu, không chào lại từ đầu: ' + line + (hist ? (' Tiếp tục chủ đề đang dở. Hội thoại vừa rồi:\n' + hist) : '') }] }],
+        turnComplete: true
+      }
+    });
+    hook('onCaption', line);
+    logEvent('resume-line', line);
+  }
+
   async function resumeFromBackground() {
-    if (!L.active) {
+    if (L.resumePromise) return L.resumePromise;
+    L.resumePromise = resumeFromBackgroundInner().finally(function () { L.resumePromise = null; });
+    return L.resumePromise;
+  }
+
+  async function resumeFromBackgroundInner() {
+    if (!L.active && !(L.wakeHold > 0)) {
       try { await captureThenUnlock(); } catch (eC) {}
       return;
     }
+    var t0 = Date.now();
     requestWake();
     var cap = await captureThenUnlock();
     var ok = !!(cap && cap.running) || await resumeCtx();
-    if (ok) {
-      hook('onResume');
-      if (!L.micOff && !streamLive(L.micStream)) startMic();
-      setPhase(L.playing ? 'speaking' : 'listening');
-    } else {
-      dropToFallback('audiocontext-resume');
+    if (!L.active) {
+      L.bgPaused = false;
+      return;
     }
+    if (!ok) {
+      L.bgPaused = false;
+      dropToFallback('audiocontext-resume');
+      return;
+    }
+    if (!L.micOff) {
+      try { await startMic(); } catch (eM) {}
+    }
+    var liveOk = !!(L.ws && L.ws.readyState === 1 && L.ready);
+    if (!liveOk || L.wsLost) {
+      L.wsLost = false;
+      try {
+        L.greetSent = true;
+        closeWs();
+        await openSession({ resume: true });
+        liveOk = !!(L.ready);
+      } catch (eR) {
+        liveOk = false;
+        L.lastError = String(eR && eR.message ? eR.message : eR);
+      }
+      if (!liveOk) {
+        try {
+          L.handle = '';
+          L.greetSent = true;
+          await openSession({ resume: false });
+          liveOk = !!(L.ready);
+        } catch (eF) {
+          liveOk = false;
+        }
+      }
+    }
+    L.bgPaused = false;
+    if (!liveOk) {
+      dropToFallback(L.lastError || 'resume-failed');
+      return;
+    }
+    hook('onResume');
+    sendResumeLine();
+    setPhase(L.playing ? 'speaking' : 'listening');
+    logEvent('bg-resume', Date.now() - t0);
   }
 
   async function fetchToken() {
@@ -1016,8 +1143,8 @@
     var start = Math.max(0, turns.length - HIST_MAX);
     for (var i = start; i < turns.length; i++) {
       var t = turns[i] || {};
-      var role = t.role === 'assistant' ? 'PI' : 'Người dùng';
-      bits.push(role + ': ' + String(t.content || '').slice(0, 180));
+      var role = (t.role === 'assistant' || t.who === 'kv') ? 'Em' : 'Người dùng';
+      bits.push(role + ': ' + String(t.content || t.t || '').slice(0, 180));
     }
     return bits.join('\n');
   }
@@ -1335,7 +1462,8 @@
       L.ready = true;
       logEvent('setupComplete', L.mode);
       emit({ state: 'setup' });
-      if (!L.switching) sendGreeting();
+      if (L.bgPaused) L.greetSent = true;
+      else if (!L.switching) sendGreeting();
       else {
         L.switching = false;
         var say = (STYLE[L.style] || STYLE.cute).say;
@@ -1527,6 +1655,11 @@
           dropToFallback('ws-close-' + code);
           return;
         }
+        if (L.bgPaused || document.hidden) {
+          L.wsLost = true;
+          L.ready = false;
+          return;
+        }
         if (L.active && !L.switching && !L.reconnecting) reconnect('close');
       };
     });
@@ -1606,7 +1739,6 @@
     stopMic();
     flushPlayback();
     releaseCtx();
-    releaseAwake();
     logEvent('fallback', L.fallbackReason);
     try { console.warn('PI Live fallback', L.fallbackReason); } catch (eF) {}
     hook('onLiveLost', L.fallbackReason);
@@ -1795,6 +1927,8 @@
     opt = opt || {};
     try { saveMem(); } catch (eM) {}
     L.active = false;
+    L.bgPaused = false;
+    L.wsLost = false;
     L.switching = false;
     L.reconnecting = false;
     L.greetSent = false;
@@ -1818,7 +1952,7 @@
     }
     try { if (L.ctx && L.ctx.state === 'running') L.ctx.suspend(); } catch (eC) {}
     stopKeepAlive();
-    releaseAwake();
+    releaseAwake(true);
     setPhase('idle');
     logEvent('stop', L.mode);
     emit({ state: 'stop' });
@@ -1870,6 +2004,7 @@
     saveMemory: saveMem,
     features: function () { return { affective: FEAT.affective, proactive: FEAT.proactive, search: FEAT.search, thinking: false }; },
     resumeFromBackground: resumeFromBackground,
+    pauseForBackground: pauseForBackground,
     holdAwake: holdAwake,
     releaseAwake: releaseAwake,
     mode: function () { return L.mode; },

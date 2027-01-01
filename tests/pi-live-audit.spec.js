@@ -453,10 +453,10 @@ test.describe('PI Live iOS audit', () => {
       const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
       const j = await r.json();
       const sw = await fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then((x) => x.text());
-      return { v: j.v, app: window.__HP_APP_VER, sw: /qlda-hp-v68/.test(sw) };
+      return { v: j.v, app: window.__HP_APP_VER, sw: /qlda-hp-v70/.test(sw) };
     });
-    expect(ver.v).toBe('2027-01-01.7');
-    expect(ver.app).toBe('2027-01-01.7');
+    expect(ver.v).toBe('2027-01-01.9');
+    expect(ver.app).toBe('2027-01-01.9');
     expect(ver.sw).toBeTruthy();
   });
 

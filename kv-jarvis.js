@@ -1427,6 +1427,7 @@
     if (S.recDelay) { clearTimeout(S.recDelay); S.recDelay = 0; }
     try { if (liveOn() || (window.HPLive && HPLive.active && HPLive.active())) return; } catch (eLive) {}
     try { hp() && hp().stop && hp().stop(); } catch (e) {}
+    try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eW) {}
     armMic();
     S.emptyEnds = 0;
     startRec();
@@ -1546,6 +1547,12 @@
       history: function () {
         try {
           var log = host() && host().chatLog && host().chatLog();
+          var voice = (S.voiceTurns || []).slice(-20);
+          if (voice.length) {
+            return voice.map(function (m) {
+              return { role: m.who === 'me' ? 'user' : 'assistant', content: m.t };
+            });
+          }
           return (log || []).slice(-20).map(function (m) {
             return { role: m.who === 'me' ? 'user' : 'assistant', content: m.t };
           });
@@ -1822,7 +1829,8 @@
       return;
     }
     if (liveOn()) {
-      try { HPLive.flushPlayback && HPLive.flushPlayback(); } catch (e) {}
+      try { HPLive.pauseForBackground && HPLive.pauseForBackground(); } catch (e) {}
+      try { HPLive.flushPlayback && HPLive.flushPlayback(); } catch (e2) {}
       return;
     }
     haltAll();
@@ -1846,7 +1854,7 @@
     S.phase = 'idle';
     clearTimeout(S.speakUiTimer);
     stopLiveApp();
-    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
+    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(true); } catch (eW) {}
     haltAll();
     setSettingsOpen(false);
     hideOverlay();
@@ -2331,9 +2339,12 @@
       } else {
         refreshHomeUi();
         try { if (window.HPLive && HPLive.captureThenUnlock) HPLive.captureThenUnlock(); } catch (eC) {}
+        if (S.active) {
+          try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eA) {}
+        }
         if (liveOn()) {
           try { HPLive.resumeFromBackground(); } catch (eR) {}
-        } else if (S.active && S.phase === 'paused') {
+        } else if (S.active && (S.phase === 'paused' || S.phase === 'listening')) {
           resumeListen(true);
         }
         if (S.wakeOn && !S.active) startWake();
