@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Build transparent PI bubble WebP assets from the orb-emotions reference jpgs.
+
+The source jpgs stay on branch ref/orb-emotions and are not committed.
+Run from the repo root:
+  python3 scripts/build-pi-bubble-assets.py
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageFilter
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "assets" / "pi"
+REF_BRANCH = "origin/ref/orb-emotions"
+GLASS_SIZE = 768
+PROP_MAX = 512
+WEBP_QUALITY = 85
+
+
+def fetch_ref(name: str) -> Path:
+    local = ROOT / "docs" / "ref" / name
+    if local.exists():
+        return local
+    dest = Path("/tmp/orb-ref") / name
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.check_call(["git", "fetch", "origin", "ref/orb-emotions"], cwd=ROOT)
+    data = subprocess.check_output(["git", "show", f"{REF_BRANCH}:docs/ref/{name}"], cwd=ROOT)
+    dest.write_bytes(data)
+    return dest
+
+
+def smoothstep(edge0: float, edge1: float, x: np.ndarray) -> np.ndarray:
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def key_luma(rgb: np.ndarray, low: float, high: float, floor: float = 0.0) -> np.ndarray:
+    """Black -> transparent. Un-premultiply colour that was drawn over black."""
+    lum = rgb.max(axis=2).astype(np.float32)
+    alpha = smoothstep(low, high, lum)
+    alpha = np.where(lum <= floor, 0.0, alpha)
+    a = np.clip(alpha, 1e-4, 1.0)[..., None]
+    colour = np.clip(rgb.astype(np.float32) / a, 0, 255)
+    colour = np.where(alpha[..., None] < 0.01, 0, colour)
+    out = np.dstack([colour, alpha * 255.0]).astype(np.uint8)
+    return out
+
+
+def content_bbox(alpha: np.ndarray, thr: int = 8, pad: int = 10) -> tuple[int, int, int, int]:
+    ys, xs = np.where(alpha > thr)
+    h, w = alpha.shape
+    x0 = max(0, int(xs.min()) - pad)
+    y0 = max(0, int(ys.min()) - pad)
+    x1 = min(w, int(xs.max()) + pad + 1)
+    y1 = min(h, int(ys.max()) + pad + 1)
+    return x0, y0, x1, y1
+
+
+def save_webp(rgba: np.ndarray, path: Path, quality: int = WEBP_QUALITY) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(rgba, "RGBA").save(path, "WEBP", quality=quality, method=6)
+    print(f"{path.relative_to(ROOT)} {path.stat().st_size} bytes {rgba.shape[1]}x{rgba.shape[0]}")
+
+
+def estimate_sphere(rgb: np.ndarray) -> tuple[float, float, float]:
+    lum = rgb.max(axis=2).astype(np.float32)
+    bright = lum > 80
+    ys, xs = np.where(bright)
+    cx = float(xs.mean())
+    cy = float(ys.mean())
+    h, w = lum.shape
+    best_r, best_lum = 0.0, -1.0
+    # Outer glass rim is the brightest circle; the orbit is thinner and farther out.
+    for r in np.linspace(min(h, w) * 0.26, min(h, w) * 0.40, 48):
+        ang = np.linspace(0, 2 * np.pi, 360, endpoint=False)
+        sx = np.clip((cx + np.cos(ang) * r).astype(int), 0, w - 1)
+        sy = np.clip((cy + np.sin(ang) * r).astype(int), 0, h - 1)
+        mean_lum = float(lum[sy, sx].mean())
+        if mean_lum > best_lum:
+            best_lum = mean_lum
+            best_r = float(r)
+    return cx, cy, best_r
+
+
+def box_blur(img: np.ndarray, radius: int) -> np.ndarray:
+    pad = np.pad(img, radius, mode="edge")
+    integ = np.pad(pad, ((1, 0), (1, 0)), mode="constant").cumsum(0).cumsum(1)
+    k = radius * 2 + 1
+    total = integ[k:, k:] - integ[:-k, k:] - integ[k:, :-k] + integ[:-k, :-k]
+    return total / float(k * k)
+
+
+def erase_top_ring(rgb: np.ndarray, cx: float, cy: float, radius: float) -> np.ndarray:
+    """Remove the baked inner ellipse at the top of the glass. Keep the bottom base."""
+    h, w = rgb.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    lum = rgb.max(axis=2).astype(np.float32)
+    sat = lum - rgb.min(axis=2).astype(np.float32)
+    # The lip sits on the upper glass, inset from the outer rim.
+    rcx = cx
+    rcy = cy - radius * 0.838
+    rx = radius * 0.54
+    ry = radius * 0.17
+    ell = ((xx - rcx) / rx) ** 2 + ((yy - rcy) / ry) ** 2
+    # Keep the bright outer rim and the left specular. The bottom base ellipse is outside this band.
+    protect = (dist > radius * 0.968) | ((dist > radius * 0.935) & (lum > 175) & (sat < 70))
+    protect |= (yy < cy - radius * 0.98) & (dist > radius * 0.90)
+    mask = (ell < 1.48) & (yy >= cy - radius * 0.98) & (yy <= cy - radius * 0.62) & ~protect
+    cyan = (
+        (rgb[:, :, 2] > rgb[:, :, 0] + 32)
+        & (lum > 100)
+        & (yy >= cy - radius * 0.98)
+        & (yy <= cy - radius * 0.68)
+        & (dist < radius * 0.966)
+        & ~protect
+    )
+    mask |= cyan
+    mask_img = Image.fromarray((mask.astype(np.uint8) * 255), "L").filter(ImageFilter.MaxFilter(9))
+    mask = (
+        (np.array(mask_img) > 40)
+        & ~protect
+        & (dist < radius * 0.964)
+        & (yy >= cy - radius * 1.0)
+        & (yy <= cy - radius * 0.58)
+    )
+    if not mask.any():
+        return rgb
+
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    hole = mask.astype(np.uint8) * 255
+    filled = cv2.inpaint(bgr, hole, 7, cv2.INPAINT_TELEA)
+    filled = cv2.inpaint(filled, hole, 5, cv2.INPAINT_NS)
+    out = cv2.cvtColor(filled, cv2.COLOR_BGR2RGB).astype(np.float32)
+    feather = np.array(
+        Image.fromarray(hole, "L").filter(ImageFilter.GaussianBlur(1.4))
+    ).astype(np.float32) / 255.0
+    feather = np.where(protect, 0.0, feather)
+    mixed = rgb.astype(np.float32) * (1.0 - feather[..., None]) + out * feather[..., None]
+    mixed = np.where(protect[..., None], rgb.astype(np.float32), mixed)
+    return np.clip(mixed, 0, 255).astype(np.uint8)
+
+
+def key_glass(rgb: np.ndarray) -> np.ndarray:
+    """Keep a dark glass core for the face. Drop the black surround and halo."""
+    h, w = rgb.shape[:2]
+    cx, cy, radius = estimate_sphere(rgb)
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    lum = rgb.max(axis=2).astype(np.float32)
+    # Interior stays dark so the eyes read. The rim is keyed inside the glass
+    # edge; outside that, only luminous glass and the neon orbit survive.
+    core = smoothstep(radius * 0.90, radius * 0.78, dist) * 0.94
+    rim_zone = dist <= radius * 1.045
+    rim = smoothstep(18.0, 70.0, lum)
+    outer = smoothstep(42.0, 108.0, lum)
+    alpha = np.where(rim_zone, np.maximum(core, rim), outer)
+    edge = (dist > radius * 1.02) & (dist <= radius * 1.08)
+    alpha = np.where(edge, np.maximum(alpha * smoothstep(28.0, 80.0, lum), outer), alpha)
+    alpha = np.where((dist > radius * 1.08) & (lum < 48.0), 0.0, alpha)
+    # Contact shadow under the sphere is part of the black plate, not the glass.
+    below = (yy > cy + radius * 0.78) & (dist > radius * 0.90)
+    alpha = np.where(below, alpha * smoothstep(58.0, 128.0, lum), alpha)
+    alpha = np.where((yy > cy + radius * 0.92) & (lum < 88.0), 0.0, alpha)
+    # Soften the outer rim so light and petal backgrounds do not pick up a dark ring.
+    rim_fade = (dist > radius * 0.985) & (lum < 86.0)
+    alpha = np.where(rim_fade, alpha * smoothstep(28.0, 86.0, lum), alpha)
+    alpha = np.where((dist > radius * 1.04) & (lum < 70.0), 0.0, alpha)
+    a = np.clip(alpha, 1e-4, 1.0)[..., None]
+    colour = rgb.astype(np.float32)
+    bright = lum >= 36.0
+    colour = np.where(bright[..., None], np.clip(colour / a, 0, 255), colour)
+    colour = np.where(alpha[..., None] < 0.01, 0, colour)
+    return np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+
+
+def fit_glass(src: Path) -> dict:
+    rgb = np.array(Image.open(src).convert("RGB"))
+    cx, cy, radius = estimate_sphere(rgb)
+    rgb = erase_top_ring(rgb, cx, cy, radius)
+    keyed = key_glass(rgb)
+    x0, y0, x1, y1 = content_bbox(keyed[:, :, 3], thr=10, pad=8)
+    crop = keyed[y0:y1, x0:x1]
+    im = Image.fromarray(crop, "RGBA")
+    # Keep the long side at GLASS_SIZE so the orbit ring stays sharp.
+    scale = GLASS_SIZE / max(im.size)
+    nw, nh = max(1, round(im.size[0] * scale)), max(1, round(im.size[1] * scale))
+    im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (GLASS_SIZE, GLASS_SIZE), (0, 0, 0, 0))
+    ox = (GLASS_SIZE - nw) // 2
+    oy = (GLASS_SIZE - nh) // 2
+    canvas.paste(im, (ox, oy), im)
+    arr = np.array(canvas)
+    save_webp(arr, OUT / "glass.webp")
+
+    # Sphere and orbit live in the keyed crop. Estimate from bright rim pixels.
+    lum = arr[:, :, :3].max(axis=2)
+    alpha = arr[:, :, 3]
+    bright = (lum > 140) & (alpha > 80)
+    ys, xs = np.where(bright)
+    cx = float(xs.mean())
+    cy = float(ys.mean())
+    # Outer glass rim: brightest circle, ignoring the orbit that sticks farther out.
+    best_r, best_lum = 0.0, -1.0
+    for r in np.linspace(GLASS_SIZE * 0.28, GLASS_SIZE * 0.42, 36):
+        ang = np.linspace(0, 2 * np.pi, 240, endpoint=False)
+        sx = np.clip((cx + np.cos(ang) * r).astype(int), 0, GLASS_SIZE - 1)
+        sy = np.clip((cy + np.sin(ang) * r).astype(int), 0, GLASS_SIZE - 1)
+        mean_lum = float(lum[sy, sx].mean())
+        if mean_lum > best_lum:
+            best_lum = mean_lum
+            best_r = float(r)
+    radius = best_r
+
+    # Orbit ellipse: bright pixels outside the sphere.
+    ring = bright & (np.sqrt((np.arange(GLASS_SIZE)[None, :] - cx) ** 2 + (np.arange(GLASS_SIZE)[:, None] - cy) ** 2) > radius * 1.02)
+    rys, rxs = np.where(ring)
+    meta = {
+        "size": GLASS_SIZE,
+        "cx": round(cx / GLASS_SIZE, 4),
+        "cy": round(cy / GLASS_SIZE, 4),
+        "radius": round(radius / GLASS_SIZE, 4),
+    }
+    if len(rxs) > 20:
+        # Fit axis-aligned ellipse extents, then a rotation from covariance.
+        dx = rxs - cx
+        dy = rys - cy
+        cov = np.cov(np.vstack([dx, dy]))
+        vals, vecs = np.linalg.eigh(cov)
+        order = np.argsort(vals)[::-1]
+        vecs = vecs[:, order]
+        ang = float(np.arctan2(vecs[1, 0], vecs[0, 0]))
+        # Project onto principal axes for radii.
+        proj_x = dx * vecs[0, 0] + dy * vecs[1, 0]
+        proj_y = dx * vecs[0, 1] + dy * vecs[1, 1]
+        meta["orbit"] = {
+            "rx": round(float(np.percentile(np.abs(proj_x), 96)) / GLASS_SIZE, 4),
+            "ry": round(float(np.percentile(np.abs(proj_y), 96)) / GLASS_SIZE, 4),
+            "rot": round(ang, 4),
+        }
+    (OUT / "glass-meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    print("glass meta", meta)
+    return meta
+
+
+def flood_background(lum: np.ndarray, thr: float) -> np.ndarray:
+    """Mark dark pixels connected to the crop border."""
+    h, w = lum.shape
+    bg = np.zeros((h, w), dtype=bool)
+    stack = [(0, x) for x in range(w)] + [(h - 1, x) for x in range(w)]
+    stack += [(y, 0) for y in range(h)] + [(y, w - 1) for y in range(h)]
+    while stack:
+        y, x = stack.pop()
+        if y < 0 or y >= h or x < 0 or x >= w or bg[y, x] or lum[y, x] > thr:
+            continue
+        bg[y, x] = True
+        stack.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+    return bg
+
+
+def feather_mask(mask: np.ndarray, erode: int = 3) -> np.ndarray:
+    img = Image.fromarray((mask.astype(np.uint8) * 255), "L")
+    if erode > 1:
+        img = img.filter(ImageFilter.MinFilter(erode))
+    img = img.filter(ImageFilter.GaussianBlur(1.05))
+    return np.array(img).astype(np.float32) / 255.0
+
+
+def key_glove(crop: np.ndarray, bg_thr: float) -> np.ndarray:
+    """White gloves stay opaque. Black becomes transparent. Not screen blending."""
+    lum = crop.max(axis=2).astype(np.float32)
+    bg = flood_background(lum, bg_thr)
+    alpha = feather_mask(~bg, erode=5)
+    r = crop[:, :, 0].astype(np.float32)
+    b = crop[:, :, 2].astype(np.float32)
+    glow = smoothstep(58.0, 120.0, lum) * ((b > r + 10) & (b > 72))
+    alpha = np.maximum(alpha, glow * 0.88)
+    alpha = np.where((lum >= 150.0) & (~bg), 1.0, alpha)
+    alpha = np.where(lum < 26.0, 0.0, alpha)
+    a = np.clip(alpha, 1e-4, 1.0)[..., None]
+    colour = crop.astype(np.float32)
+    fringe = (alpha > 0.04) & (alpha < 0.96) & (lum < 165.0)
+    colour = np.where(fringe[..., None], np.clip(colour / a, 0, 255), colour)
+    colour = np.where(alpha[..., None] < 0.02, 0, colour)
+    return np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+
+
+def key_fire(crop: np.ndarray) -> np.ndarray:
+    lum = crop.max(axis=2).astype(np.float32)
+    heat = crop[:, :, 0].astype(np.float32) * 0.72 + crop[:, :, 1].astype(np.float32) * 0.28
+    # Heat-keyed matte: black surround and the empty hole drop out, flame cores stay opaque.
+    alpha = smoothstep(34.0, 108.0, np.maximum(lum, heat))
+    hole = np.zeros(lum.shape, dtype=bool)
+    cy, cx = lum.shape[0] // 2, lum.shape[1] // 2
+    stack = [(cy, cx)]
+    h, w = lum.shape
+    while stack:
+        y, x = stack.pop()
+        if y < 0 or y >= h or x < 0 or x >= w or hole[y, x] or lum[y, x] > 92:
+            continue
+        hole[y, x] = True
+        stack.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+    alpha = np.where(hole, 0.0, alpha)
+    alpha = np.where((lum < 28.0) | ((heat < 42.0) & (lum < 56.0)), 0.0, alpha)
+    alpha_img = Image.fromarray(np.clip(alpha * 255.0, 0, 255).astype(np.uint8), "L")
+    alpha_img = alpha_img.filter(ImageFilter.GaussianBlur(0.85))
+    alpha = np.array(alpha_img).astype(np.float32) / 255.0
+    a = np.clip(alpha, 1e-4, 1.0)[..., None]
+    colour = np.where((lum >= 48.0)[..., None], np.clip(crop.astype(np.float32) / a, 0, 255), crop.astype(np.float32))
+    colour = np.where(alpha[..., None] < 0.02, 0, colour)
+    return np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+
+
+def extract_props(src: Path) -> None:
+    rgb = np.array(Image.open(src).convert("RGB"))
+    # 3x2 sheet. Bands measured from the source jpg.
+    cells = [
+        ("thumb", (40, 230, 270, 500), False, 52.0),
+        ("wave", (280, 230, 575, 510), False, 50.0),
+        ("point", (560, 230, 850, 510), False, 52.0),
+        ("pray", (40, 530, 280, 900), False, 46.0),
+        ("heart", (270, 530, 580, 900), False, 42.0),
+        ("fire", (560, 520, 860, 920), True, 0.0),
+    ]
+    for name, (x0, y0, x1, y1), is_fire, bg_thr in cells:
+        crop = rgb[y0:y1, x0:x1]
+        keyed = key_fire(crop) if is_fire else key_glove(crop, bg_thr)
+        bx0, by0, bx1, by1 = content_bbox(keyed[:, :, 3], thr=12, pad=8)
+        sprite = keyed[by0:by1, bx0:bx1]
+        im = Image.fromarray(sprite, "RGBA")
+        scale = min(1.0, PROP_MAX / max(im.size))
+        if scale < 1:
+            im = im.resize((max(1, round(im.size[0] * scale)), max(1, round(im.size[1] * scale))), Image.Resampling.LANCZOS)
+        save_webp(np.array(im), OUT / f"prop-{name}.webp", quality=86)
+
+
+def main() -> int:
+    OUT.mkdir(parents=True, exist_ok=True)
+    glass = fetch_ref("bubble-base.jpg")
+    props = fetch_ref("bubble-props.jpg")
+    fit_glass(glass)
+    extract_props(props)
+    glass_size = (OUT / "glass.webp").stat().st_size
+    if glass_size > 150_000:
+        print(f"glass.webp is {glass_size} bytes, over 150KB", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

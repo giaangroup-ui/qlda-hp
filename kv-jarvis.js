@@ -1975,26 +1975,104 @@
     return { h1: 190 + hue, h2: 250 + hue, h3: 42 + hue, sat: 80 };
   }
 
-  var EMO_OK = { neutral: 1, happy: 1, angry: 1, surprised: 1, sad: 1, thinking: 1 };
+  var EMO_ALIAS = { neutral: 'vui_ve', happy: 'cuoi_lon', angry: 'tuc_gian', surprised: 'ngac_nhien', sad: 'buon', thinking: 'suy_nghi' };
+  var EMO_OK = {
+    vui_ve: 1, cuoi_lon: 1, yeu_thuong: 1, hung_phan: 1, buon: 1, khoc: 1, tuc_gian: 1, phan_no: 1,
+    ngac_nhien: 1, thac_mac: 1, suy_nghi: 1, tinh_nghich: 1, dong_y: 1, cam_on: 1, buon_ngu: 1, chao_ban: 1
+  };
+  var EMO_COLOR = {
+    vui_ve: '#3db4ff', cuoi_lon: '#c084fc', yeu_thuong: '#ff6ad5', hung_phan: '#ffd24a',
+    buon: '#9ec8ff', khoc: '#3d8dff', tuc_gian: '#ff3b4a', phan_no: '#ff5a22',
+    ngac_nhien: '#c084fc', thac_mac: '#4db7ff', suy_nghi: '#62c8ff', tinh_nghich: '#5ad4ff',
+    dong_y: '#3dff8a', cam_on: '#ff7ad9', buon_ngu: '#6aa8ff', chao_ban: '#4db7ff'
+  };
+  var GLASS_META = { size: 768, cx: 0.5122, cy: 0.4753, radius: 0.384, orbit: { rx: 0.4816, ry: 0.4229, rot: 3.0278 } };
+  var EMO_TINT = {
+    vui_ve: null, cuoi_lon: { h: 278, s: 1.14, l: 1.14 }, yeu_thuong: { h: 320, s: 1.16, l: 1.14 },
+    hung_phan: { h: 46, s: 1.18, l: 1.16 }, buon: { h: 212, s: 0.62, l: 1.22 }, khoc: { h: 216, s: 1.12, l: 1.14 },
+    tuc_gian: { h: 356, s: 1.22, l: 1.14 }, phan_no: { h: 18, s: 1.24, l: 1.16 }, ngac_nhien: { h: 276, s: 1.12, l: 1.14 },
+    thac_mac: null, suy_nghi: { h: 200, s: 1.02, l: 1.16 }, tinh_nghich: { h: 196, s: 1.06, l: 1.14 },
+    dong_y: { h: 142, s: 1.16, l: 1.14 }, cam_on: { h: 326, s: 1.16, l: 1.14 }, buon_ngu: { h: 222, s: 0.96, l: 1.16 },
+    chao_ban: null
+  };
+  var PI = { glass: null, props: {}, tints: {}, started: false, ready: false, left: 0 };
 
-  function emotionPalette(name) {
-    if (name === 'happy') return { h1: 42, h2: 28, h3: 330, sat: 94 };
-    if (name === 'angry') return { h1: 0, h2: 4, h3: 356, sat: 96 };
-    if (name === 'surprised') return { h1: 188, h2: 196, h3: 0, sat: 40 };
-    if (name === 'sad') return { h1: 222, h2: 232, h3: 214, sat: 62 };
-    if (name === 'thinking') return { h1: 278, h2: 292, h3: 258, sat: 78 };
-    return null;
+  function hslToRgbBytes(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
   }
+  function tintGlassImage(spec) {
+    var img = PI.glass;
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    var g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    var im = g.getImageData(0, 0, c.width, c.height);
+    var d = im.data;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 6) continue;
+      var r = d[i], gg = d[i + 1], b = d[i + 2];
+      var max = Math.max(r, gg, b), min = Math.min(r, gg, b);
+      var l = (max + min) / 510;
+      var sat = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
+      if (sat < 0.08 || l > 0.96) continue;
+      var rgb = hslToRgbBytes(spec.h, Math.max(0, Math.min(1, sat * spec.s)), Math.max(0, Math.min(1, l * spec.l)));
+      rgb[0] = Math.min(255, Math.round(rgb[0] * 1.08 + 8));
+      rgb[1] = Math.min(255, Math.round(rgb[1] * 1.08 + 8));
+      rgb[2] = Math.min(255, Math.round(rgb[2] * 1.08 + 8));
+      d[i] = rgb[0];
+      d[i + 1] = rgb[1];
+      d[i + 2] = rgb[2];
+    }
+    g.putImageData(im, 0, 0);
+    return c;
+  }
+  function glassFor(expr) {
+    if (!PI.glass) return null;
+    var spec = EMO_TINT[canonEmo(expr)];
+    if (!spec) return PI.glass;
+    var key = spec.h + ':' + spec.s + ':' + spec.l;
+    if (!PI.tints[key]) PI.tints[key] = tintGlassImage(spec);
+    return PI.tints[key];
+  }
+  function loadPiAssets() {
+    if (PI.started) return;
+    PI.started = true;
+    var names = ['thumb', 'wave', 'point', 'pray', 'heart', 'fire'];
+    PI.left = 1 + names.length;
+    function done() {
+      PI.left--;
+      if (PI.left <= 0) PI.ready = !!(PI.glass && PI.props.thumb && PI.props.fire);
+    }
+    function load(src, assign) {
+      var img = new Image();
+      img.onload = function () { assign(img); done(); };
+      img.onerror = function () { done(); };
+      img.src = src;
+    }
+    load('assets/pi/glass.webp', function (img) { PI.glass = img; });
+    names.forEach(function (name) {
+      load('assets/pi/prop-' + name + '.webp', function (img) { PI.props[name] = img; });
+    });
+  }
+  function assetsReady() { return !!PI.ready; }
 
-  function mixPal(a, b, u) {
-    if (!b) return a;
-    if (!a) return b;
-    return {
-      h1: a.h1 + (b.h1 - a.h1) * u,
-      h2: a.h2 + (b.h2 - a.h2) * u,
-      h3: a.h3 + (b.h3 - a.h3) * u,
-      sat: a.sat + (b.sat - a.sat) * u
-    };
+  function canonEmo(state) {
+    state = String(state || 'vui_ve');
+    if (EMO_ALIAS[state]) state = EMO_ALIAS[state];
+    if (!EMO_OK[state]) state = 'vui_ve';
+    return state;
   }
 
   function logEmotion(state, source) {
@@ -2005,41 +2083,54 @@
 
   function setEmotion(state, source) {
     try {
-      state = String(state || 'neutral');
-      if (!EMO_OK[state]) state = 'neutral';
-      var cur = S.emo || { name: 'neutral', from: 'neutral', at: 0, until: 0, poke: 0 };
-      if (state === 'angry' && cur.name === 'angry') cur.poke = Math.min(4, (cur.poke || 1) + 1);
-      else cur.poke = state === 'angry' ? 1 : 0;
-      cur.from = cur.name || 'neutral';
+      state = canonEmo(state);
+      var cur = S.emo || { name: 'vui_ve', from: 'vui_ve', at: 0, until: 0, poke: 0 };
+      if ((cur.name || 'vui_ve') === state && Date.now() - (cur.at || 0) < 320) {
+        cur.until = (state === 'vui_ve' || state === 'buon_ngu') ? 0 : Date.now() + 5000;
+        cur.source = source || cur.source || 'local';
+        S.emo = cur;
+        S.lastLiveAt = Date.now();
+        return state;
+      }
+      cur.from = cur.name || 'vui_ve';
       cur.name = state;
       cur.at = Date.now();
-      cur.until = state === 'neutral' ? 0 : Date.now() + 5000;
+      cur.until = (state === 'vui_ve' || state === 'buon_ngu') ? 0 : Date.now() + 5000;
       cur.source = source || 'local';
       S.emo = cur;
+      S.boingAt = cur.at;
+      S.boingAmp = 0.11;
+      S.lastLiveAt = Date.now();
+      S.blinkAt = Date.now() + 1600;
       logEmotion(state, cur.source);
       return state;
     } catch (e) {
-      S.emo = { name: 'neutral', from: 'neutral', at: Date.now(), until: 0, poke: 0 };
-      return 'neutral';
+      S.emo = { name: 'vui_ve', from: 'vui_ve', at: Date.now(), until: 0, poke: 0 };
+      return 'vui_ve';
     }
   }
 
   function pokeOrb() {
-    return setEmotion('angry', 'poke');
+    var now = Date.now();
+    S.pokeAt = (S.pokeAt || []).filter(function (t) { return now - t <= 4000; });
+    S.pokeAt.push(now);
+    var poked = setEmotion(S.pokeAt.length >= 3 ? 'phan_no' : 'tuc_gian', 'poke');
+    S.boingAt = now;
+    S.boingAmp = 0.16;
+    return poked;
   }
 
   function currentEmotion() {
     var e = S.emo;
-    if (!e) return 'neutral';
-    if (e.name !== 'neutral' && e.until && Date.now() > e.until) {
+    if (!e) return 'vui_ve';
+    if (e.name !== 'vui_ve' && e.name !== 'buon_ngu' && e.until && Date.now() > e.until) {
       e.from = e.name;
-      e.name = 'neutral';
+      e.name = 'vui_ve';
       e.at = Date.now();
       e.until = 0;
-      e.poke = 0;
-      logEmotion('neutral', 'decay');
+      logEmotion('vui_ve', 'decay');
     }
-    return e.name || 'neutral';
+    return e.name || 'vui_ve';
   }
 
   function strokeClosed(ctx, pts) {
@@ -2098,6 +2189,1159 @@
     ctx.restore();
   }
 
+  function hexRgb(hex) {
+    var h = String(hex || '#3db4ff').replace('#', '');
+    return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16) };
+  }
+  function rgba(hex, a) {
+    var c = hexRgb(hex);
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
+  }
+  var MORPH_MS = 320;
+  var POSE_KEYS = ['eyeOpenL', 'eyeOpenR', 'eyeRound', 'heart', 'star', 'angry', 'sadBrow', 'angryBrow', 'blush', 'blushAngry', 'mouthSmile', 'mouthOpen', 'mouthFrown', 'mouthSmall', 'mouthSmirk', 'tear', 'tearWide', 'fire', 'vein', 'spark', 'bang', 'qmark', 'zzz', 'handThumb', 'handWave', 'handPoint', 'handPray', 'handCup', 'sparkle', 'loveHearts', 'thinkDot', 'glance', 'lidHappy', 'lidSleep', 'lidSad', 'eyeTint'];
+  function hexHsl(hex) {
+    var c = hexRgb(hex);
+    var r = c.r / 255, g = c.g / 255, b = c.b / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return { h: h, s: s, l: l };
+  }
+  function hslHex(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    function hx(n) {
+      n = Math.max(0, Math.min(255, Math.round((n + m) * 255)));
+      return (n < 16 ? '0' : '') + n.toString(16);
+    }
+    return '#' + hx(r) + hx(g) + hx(b);
+  }
+  function mixHex(a, b, k) {
+    var A = hexHsl(a), B = hexHsl(b);
+    var dh = B.h - A.h;
+    if (dh > 180) dh -= 360;
+    if (dh < -180) dh += 360;
+    return hslHex(A.h + dh * k, A.s + (B.s - A.s) * k, A.l + (B.l - A.l) * k);
+  }
+  function easeMorph(k) {
+    k = Math.max(0, Math.min(1, k || 0));
+    return k * k * (3 - 2 * k);
+  }
+  function facePose(expr) {
+    expr = canonEmo(expr);
+    var p = {
+      color: EMO_COLOR[expr] || EMO_COLOR.vui_ve,
+      eyeOpenL: 1, eyeOpenR: 1, eyeRound: 0, heart: 0, star: 0, angry: 0,
+      sadBrow: 0, angryBrow: 0, blush: 1, blushAngry: 0,
+      mouthSmile: 0.92, mouthOpen: 0.46, mouthFrown: 0, mouthSmall: 0, mouthSmirk: 0,
+      tear: 0, tearWide: 0, fire: 0, vein: 0, spark: 0, bang: 0, qmark: 0, zzz: 0,
+      handThumb: 0, handWave: 0, handPoint: 0, handPray: 0, handCup: 0,
+      sparkle: 0, loveHearts: 0, thinkDot: 0, glance: 0,
+      lidHappy: 1, lidSleep: 0, lidSad: 0, eyeTint: 0
+    };
+    if (expr === 'cuoi_lon') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.mouthOpen = 0.95; p.mouthSmile = 1; p.spark = 1; p.lidHappy = 1; }
+    else if (expr === 'yeu_thuong') { p.heart = 1; p.loveHearts = 1; p.mouthSmile = 1; p.mouthOpen = 0.42; }
+    else if (expr === 'hung_phan') { p.star = 1; p.sparkle = 1; p.mouthSmile = 1; p.mouthOpen = 0.42; }
+    else if (expr === 'buon') { p.sadBrow = 1; p.lidSad = 0.85; p.mouthSmile = 0; p.mouthOpen = 0; p.mouthFrown = 1; p.tear = 0.78; p.blush = 0.15; p.eyeTint = 0.55; }
+    else if (expr === 'khoc') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 0; p.lidSad = 1; p.mouthSmile = 0; p.mouthOpen = 0.78; p.mouthFrown = 0.85; p.tear = 1; p.tearWide = 1; p.blush = 0.2; }
+    else if (expr === 'tuc_gian') { p.angry = 1; p.angryBrow = 1; p.vein = 1; p.mouthSmile = 0; p.mouthOpen = 0; p.mouthFrown = 1; p.blush = 0; p.blushAngry = 1; }
+    else if (expr === 'phan_no') { p.angry = 1; p.angryBrow = 1; p.fire = 1; p.mouthSmile = 0; p.mouthOpen = 0.74; p.mouthFrown = 0.7; p.blush = 0; p.blushAngry = 1; }
+    else if (expr === 'ngac_nhien') { p.eyeRound = 1; p.mouthSmile = 0.04; p.mouthOpen = 0.72; p.bang = 1; }
+    else if (expr === 'thac_mac') { p.glance = 1; p.qmark = 1; p.handPoint = 1; p.mouthSmile = 0.42; p.mouthOpen = 0.12; }
+    else if (expr === 'suy_nghi') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 1; p.lidSleep = 0; p.mouthSmile = 0; p.mouthOpen = 0; p.mouthSmall = 1; p.handPray = 1; p.blush = 0.55; }
+    else if (expr === 'tinh_nghich') { p.eyeOpenR = 0; p.lidHappy = 1; p.mouthSmile = 0.7; p.mouthOpen = 0.16; p.mouthSmirk = 1; p.spark = 0.55; }
+    else if (expr === 'dong_y') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.handThumb = 1; p.mouthSmile = 1; p.mouthOpen = 0.52; }
+    else if (expr === 'cam_on') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.handCup = 1; p.mouthSmile = 0.9; p.mouthOpen = 0.22; }
+    else if (expr === 'buon_ngu') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 0; p.lidSleep = 1; p.mouthSmile = 0; p.mouthOpen = 0; p.mouthSmall = 1; p.zzz = 1; p.blush = 0.55; }
+    else if (expr === 'chao_ban') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 1; p.handWave = 1; p.mouthSmile = 0.88; p.mouthOpen = 0.28; }
+    return p;
+  }
+  function blendPose(a, b, k) {
+    var o = { color: mixHex(a.color, b.color, k) };
+    for (var i = 0; i < POSE_KEYS.length; i++) {
+      var key = POSE_KEYS[i];
+      o[key] = a[key] + (b[key] - a[key]) * k;
+    }
+    return o;
+  }
+  function livePose(expr, mixFrom, mix) {
+    var to = facePose(expr);
+    var fromName = mixFrom ? canonEmo(mixFrom) : expr;
+    if (!mixFrom || fromName === expr || mix == null || mix >= 1) return to;
+    return blendPose(facePose(fromName), to, easeMorph(mix));
+  }
+
+  function drawPiSprite(ctx, img, x, y, height, rot, flip) {
+    if (!img) return;
+    var h = height;
+    var w = h * ((img.naturalWidth || img.width) / (img.naturalHeight || img.height));
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot || 0);
+    ctx.scale(flip ? -1 : 1, 1);
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    ctx.restore();
+  }
+
+  function drawEye(ctx, x, y, kind, blink, glance, color, eyeR, angry) {
+    ctx.save();
+    ctx.translate(x + glance, y);
+    var closed = blink || kind === 'closed' || kind === 'happy' || kind === 'sleep' || kind === 'sadclosed';
+    if (closed) {
+      drawLid(ctx, 0, 0, eyeR, color, kind === 'happy' ? 1 : 0, kind === 'sleep' ? 1 : 0, kind === 'sadclosed' ? 1 : 0);
+      ctx.restore();
+      return;
+    }
+    var ry = eyeR * (kind === 'round' ? 1.18 : 1.22);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = Math.max(12, eyeR * 0.72);
+    ctx.fillStyle = rgba(color, 0.42);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, eyeR * 1.12, ry * 1.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = Math.max(8, eyeR * 0.4);
+    ctx.fillStyle = rgba('#9aecff', 0.28);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, eyeR * 1.02, ry * 1.02, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, 0, eyeR, ry, 0, 0, Math.PI * 2);
+    ctx.clip();
+    var ball = ctx.createLinearGradient(0, -ry, 0, ry);
+    ball.addColorStop(0, '#0d2748');
+    ball.addColorStop(0.34, '#1870c4');
+    ball.addColorStop(0.7, '#4fd4ff');
+    ball.addColorStop(1, '#e8fcff');
+    ctx.fillStyle = ball;
+    ctx.fillRect(-eyeR * 1.3, -ry * 1.3, eyeR * 2.6, ry * 2.6);
+    var lower = ctx.createRadialGradient(0, ry * 0.38, eyeR * 0.04, 0, ry * 0.22, eyeR * 0.88);
+    lower.addColorStop(0, 'rgba(255,255,255,0.98)');
+    lower.addColorStop(0.28, 'rgba(150,240,255,0.86)');
+    lower.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lower;
+    ctx.beginPath();
+    ctx.ellipse(0, ry * 0.3, eyeR * 0.76, ry * 0.46, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#061018';
+    ctx.beginPath();
+    ctx.ellipse(eyeR * 0.02, -eyeR * 0.04, eyeR * 0.36, ry * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.98)';
+    ctx.beginPath();
+    ctx.ellipse(-eyeR * 0.3, -eyeR * 0.36, eyeR * 0.28, eyeR * 0.17, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(eyeR * 0.3, eyeR * 0.24, Math.max(1.5, eyeR * 0.13), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.shadowColor = '#7ad8ff';
+    ctx.shadowBlur = Math.max(8, eyeR * 0.36);
+    ctx.strokeStyle = 'rgba(210,246,255,0.98)';
+    ctx.lineWidth = Math.max(1.4, eyeR * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, eyeR, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(244,252,255,0.96)';
+    ctx.lineWidth = Math.max(1.0, eyeR * 0.065);
+    ctx.lineCap = 'round';
+    var side = x < 0 ? -1 : 1;
+    ctx.beginPath();
+    ctx.moveTo(side * eyeR * 0.62, -ry * 0.7);
+    ctx.quadraticCurveTo(side * eyeR * 1.12, -ry * 1.02, side * eyeR * 0.38, -ry * 1.18);
+    ctx.moveTo(side * eyeR * 0.34, -ry * 0.82);
+    ctx.quadraticCurveTo(side * eyeR * 0.86, -ry * 1.14, side * eyeR * 0.04, -ry * 1.24);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  function drawAngryEye(ctx, x, y, eyeR, color, flip) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flip ? -1 : 1, 1);
+    ctx.rotate(-0.46);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#fff7ee';
+    ctx.beginPath();
+    ctx.moveTo(-eyeR * 1.18, eyeR * 0.08);
+    ctx.quadraticCurveTo(-eyeR * 0.2, -eyeR * 0.92, eyeR * 1.16, -eyeR * 0.18);
+    ctx.quadraticCurveTo(eyeR * 0.28, eyeR * 0.78, -eyeR * 1.18, eyeR * 0.08);
+    ctx.fill();
+    var g = ctx.createRadialGradient(eyeR * 0.04, eyeR * 0.16, eyeR * 0.04, 0, eyeR * 0.08, eyeR * 0.78);
+    g.addColorStop(0, '#fff4c4');
+    g.addColorStop(0.28, color);
+    g.addColorStop(0.72, '#ff4a12');
+    g.addColorStop(1, 'rgba(122,20,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(eyeR * 0.02, eyeR * 0.1, eyeR * 0.62, eyeR * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#2a0800';
+    ctx.beginPath();
+    ctx.ellipse(eyeR * 0.06, eyeR * 0.08, eyeR * 0.22, eyeR * 0.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(-eyeR * 0.22, -eyeR * 0.16, eyeR * 0.16, eyeR * 0.09, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,236,210,0.95)';
+    ctx.lineWidth = Math.max(1.4, eyeR * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(-eyeR * 1.18, eyeR * 0.08);
+    ctx.quadraticCurveTo(-eyeR * 0.2, -eyeR * 0.92, eyeR * 1.16, -eyeR * 0.18);
+    ctx.quadraticCurveTo(eyeR * 0.28, eyeR * 0.78, -eyeR * 1.18, eyeR * 0.08);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawHeart(ctx, x, y, s, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    var g = ctx.createRadialGradient(-4, -6, 1, 0, 2, 18);
+    g.addColorStop(0, '#fff4fb');
+    g.addColorStop(0.28, '#ff9adf');
+    g.addColorStop(0.7, color);
+    g.addColorStop(1, '#d01878');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, 13);
+    ctx.bezierCurveTo(-22, 2, -15, -20, 0, -8);
+    ctx.bezierCurveTo(15, -20, 22, 2, 0, 13);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,236,248,0.95)';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(-6, -5, 3.4, 2.4, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawStar4(ctx, x, y, s, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+    var g = ctx.createRadialGradient(-s * 0.08, -s * 0.12, 1, 0, 0, s);
+    g.addColorStop(0, '#fffef6');
+    g.addColorStop(0.32, '#ffe9a4');
+    g.addColorStop(0.72, color);
+    g.addColorStop(1, '#f0a020');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(0, -s);
+    ctx.quadraticCurveTo(s * 0.14, -s * 0.14, s, 0);
+    ctx.quadraticCurveTo(s * 0.14, s * 0.14, 0, s);
+    ctx.quadraticCurveTo(-s * 0.14, s * 0.14, -s, 0);
+    ctx.quadraticCurveTo(-s * 0.14, -s * 0.14, 0, -s);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fffef8';
+    ctx.beginPath();
+    ctx.arc(-s * 0.06, -s * 0.08, s * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function glowText(ctx, text, x, y, size, color) {
+    ctx.save();
+    ctx.font = '800 ' + size + 'px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = Math.max(5, size * 0.18);
+    ctx.strokeStyle = color;
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  function drawFlame(ctx, x, y, h, ang, t, seed) {
+    var flick = 0.74 + 0.26 * Math.sin(t * 12 + seed * 1.7);
+    var sway = Math.sin(t * 8 + seed) * 0.22;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang + sway);
+    var outer = ctx.createLinearGradient(0, h * 0.18, 0, -h * flick);
+    outer.addColorStop(0, 'rgba(190,24,0,0.15)');
+    outer.addColorStop(0.28, 'rgba(255,56,8,0.95)');
+    outer.addColorStop(0.64, 'rgba(255,128,18,0.98)');
+    outer.addColorStop(1, 'rgba(255,214,78,1)');
+    ctx.fillStyle = outer;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.12);
+    ctx.quadraticCurveTo(-h * 0.42, -h * 0.08 * flick, -h * 0.12, -h * 0.55 * flick);
+    ctx.quadraticCurveTo(0, -h * 1.05 * flick, h * 0.1, -h * 0.62 * flick);
+    ctx.quadraticCurveTo(h * 0.4, -h * 0.16 * flick, 0, h * 0.12);
+    ctx.fill();
+    var mid = ctx.createLinearGradient(0, 0, 0, -h * 0.7 * flick);
+    mid.addColorStop(0, 'rgba(255,100,12,0.15)');
+    mid.addColorStop(0.55, 'rgba(255,176,36,0.95)');
+    mid.addColorStop(1, 'rgba(255,244,160,1)');
+    ctx.fillStyle = mid;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.02);
+    ctx.quadraticCurveTo(-h * 0.18, -h * 0.2 * flick, 0, -h * 0.68 * flick);
+    ctx.quadraticCurveTo(h * 0.18, -h * 0.18 * flick, 0, h * 0.02);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawAngerVein(ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.strokeStyle = '#ff3a48';
+    ctx.shadowColor = '#ff5060';
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 4.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-15, -7);
+    ctx.quadraticCurveTo(-4, -16, 2, -6);
+    ctx.moveTo(15, -7);
+    ctx.quadraticCurveTo(4, -16, -2, -6);
+    ctx.moveTo(-15, 7);
+    ctx.quadraticCurveTo(-4, 16, 2, 6);
+    ctx.moveTo(15, 7);
+    ctx.quadraticCurveTo(4, 16, -2, 6);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLid(ctx, x, y, eyeR, color, happy, sleep, sad) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.lineCap = 'round';
+    function arcLid(alpha, cy, rad, a0, a1) {
+      if (alpha < 0.02) return;
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = mixHex(color, '#f4fbff', 0.42);
+      ctx.lineWidth = Math.max(4.8, eyeR * 0.52);
+      ctx.beginPath();
+      ctx.arc(0, cy, rad, a0, a1);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = Math.max(1.2, eyeR * 0.1);
+      ctx.beginPath();
+      ctx.arc(0, cy - eyeR * 0.04, rad * 0.84, a0 + 0.06, a1 - 0.06);
+      ctx.stroke();
+      ctx.restore();
+    }
+    arcLid(happy, eyeR * 0.55, eyeR * 1.55, Math.PI * 1.08, Math.PI * 1.92);
+    arcLid(Math.max(sleep, sad) * (1 - happy * 0.85), sad > sleep ? -eyeR * 0.08 : eyeR * 0.06, eyeR * 1.48, sad > sleep ? 0.18 : 0.16, sad > sleep ? Math.PI - 0.18 : Math.PI - 0.16);
+    ctx.restore();
+  }
+
+  function drawLiveEye(ctx, x, y, open, pose, glance, blink, eyeR, color) {
+    var o = blink ? Math.min(open, 0.04) : open;
+    var special = Math.max(pose.heart, pose.star, pose.angry);
+    var body = Math.max(0, 1 - special);
+    var shown = o * body;
+    if (shown > 0.03) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, 0.35 + shown * 0.8);
+      ctx.translate(x, y);
+      ctx.scale(1 + (1 - shown) * 0.16, 0.08 + 0.92 * shown);
+      ctx.translate(-x, -y);
+      var eyeColor = mixHex('#5ad0ff', '#9ad8ff', pose.eyeTint);
+      drawEye(ctx, x, y, pose.eyeRound > 0.45 ? 'round' : 'open', false, glance * shown, eyeColor, eyeR * (1 + pose.eyeRound * 0.16), false);
+      ctx.restore();
+    }
+    if (body > 0.02 && o < 0.97) {
+      ctx.save();
+      ctx.globalAlpha *= body * Math.min(1, (1 - o) * 1.15);
+      drawLid(ctx, x, y, eyeR, color, pose.lidHappy, pose.lidSleep, pose.lidSad);
+      ctx.restore();
+    } else if (body > 0.02 && pose.lidSad > 0.2) {
+      ctx.save();
+      ctx.globalAlpha *= body * pose.lidSad * 0.92;
+      ctx.translate(x, y);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.strokeStyle = mixHex(color, '#f4fbff', 0.35);
+      ctx.lineWidth = Math.max(2.4, eyeR * 0.22);
+      ctx.beginPath();
+      ctx.arc(0, eyeR * 0.15, eyeR * 1.12, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (pose.heart > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, pose.heart * 1.05);
+      ctx.translate(x, y);
+      ctx.scale(0.42 + 0.58 * pose.heart, 0.16 + 0.84 * pose.heart * Math.max(0.2, o));
+      ctx.translate(-x, -y);
+      drawHeart(ctx, x, y, eyeR * 0.052, '#ff4fbf');
+      ctx.restore();
+    }
+    if (pose.star > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, pose.star * 1.05);
+      ctx.translate(x, y);
+      ctx.scale(0.38 + 0.62 * pose.star, 0.14 + 0.86 * pose.star * Math.max(0.2, o));
+      ctx.translate(-x, -y);
+      drawStar4(ctx, x, y, eyeR * 2.15, '#ffe27a');
+      ctx.restore();
+    }
+    if (pose.angry > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, pose.angry * 1.05);
+      ctx.translate(x, y);
+      ctx.scale(0.62 + 0.38 * pose.angry, 0.12 + 0.88 * pose.angry * Math.max(0.18, o));
+      ctx.translate(-x, -y);
+      var angryColor = mixHex('#ff8a28', '#ffe566', pose.fire);
+      drawAngryEye(ctx, x, y + eyeR * 0.02, eyeR * (1.08 + pose.fire * 0.1), angryColor, x > 0);
+      ctx.restore();
+    }
+    if (special > 0.2 && o < 0.9) {
+      ctx.save();
+      ctx.globalAlpha *= (1 - o) * special;
+      drawLid(ctx, x, y, eyeR, color, pose.lidHappy, pose.lidSleep, pose.lidSad);
+      ctx.restore();
+    }
+  }
+
+  function drawLiveMouth(ctx, mouthY, mouthW, pose, speak) {
+    var open = Math.max(pose.mouthOpen, speak > 0.08 ? Math.min(1, speak) * (1 - pose.mouthSmall * 0.65) : 0);
+    var smile = pose.mouthSmile;
+    var frown = pose.mouthFrown;
+    var small = pose.mouthSmall;
+    var openK = Math.max(0, Math.min(1, (open - 0.04) / 0.28));
+    var smallK = Math.max(0, Math.min(1, (small - 0.2) / 0.5)) * (1 - openK);
+    var smirk = pose.mouthSmirk * mouthW * 0.12;
+    var oMouth = openK * Math.max(0, 1 - smile * 1.4) * Math.max(0, 1 - frown * 1.2);
+    var cryOpen = openK * Math.min(1, frown * 1.15);
+    var laughOpen = Math.max(0, openK - oMouth - cryOpen);
+    ctx.shadowColor = '#ff7ec0';
+    ctx.shadowBlur = 20;
+    function mouthFill(y) {
+      var mg = ctx.createRadialGradient(smirk, y + mouthW * 0.04, mouthW * 0.04, smirk, y, mouthW * 0.58);
+      mg.addColorStop(0, '#ffeaf5');
+      mg.addColorStop(0.46, '#ff9ccc');
+      mg.addColorStop(1, '#ff6aaf');
+      return mg;
+    }
+    if (smallK > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= smallK;
+      ctx.fillStyle = mouthFill(mouthY);
+      ctx.beginPath();
+      ctx.ellipse(smirk, mouthY, mouthW * 0.16, mouthW * 0.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (openK < 0.98 && smallK < 0.98) {
+      ctx.save();
+      ctx.globalAlpha *= (1 - openK) * (1 - smallK);
+      var mw0 = mouthW * 0.5;
+      ctx.fillStyle = mouthFill(mouthY);
+      ctx.beginPath();
+      if (frown > smile) {
+        ctx.moveTo(-mw0 + smirk, mouthY - mouthW * 0.02);
+        ctx.quadraticCurveTo(smirk, mouthY + mouthW * (0.22 + frown * 0.1), mw0 + smirk, mouthY - mouthW * 0.02);
+        ctx.quadraticCurveTo(smirk, mouthY + mouthW * 0.08, -mw0 + smirk, mouthY - mouthW * 0.02);
+      } else {
+        ctx.moveTo(-mw0 + smirk, mouthY);
+        ctx.quadraticCurveTo(smirk, mouthY - mouthW * (0.08 + smile * 0.1), mw0 + smirk, mouthY);
+        ctx.quadraticCurveTo(smirk, mouthY + mouthW * (0.34 + smile * 0.08), -mw0 + smirk, mouthY);
+      }
+      ctx.fill();
+      ctx.restore();
+    }
+    if (oMouth > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= oMouth;
+      ctx.fillStyle = mouthFill(mouthY);
+      ctx.beginPath();
+      ctx.ellipse(0, mouthY + mouthW * 0.08, mouthW * 0.22, mouthW * (0.26 + open * 0.1), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(168, 42, 96, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(0, mouthY + mouthW * 0.1, mouthW * 0.1, mouthW * 0.14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (laughOpen > 0.02 || cryOpen > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= Math.max(laughOpen, cryOpen);
+      var mw = mouthW * (laughOpen >= cryOpen ? 0.54 : 0.46);
+      var mh = mouthW * (0.42 + open * 0.28);
+      var og = ctx.createLinearGradient(0, mouthY - mh * 0.1, 0, mouthY + mh);
+      og.addColorStop(0, '#ffd7ec');
+      og.addColorStop(0.42, '#ff8ec0');
+      og.addColorStop(1, '#ff5aa4');
+      ctx.fillStyle = og;
+      ctx.beginPath();
+      if (cryOpen > laughOpen) {
+        ctx.moveTo(-mw, mouthY + mh * 0.08);
+        ctx.quadraticCurveTo(0, mouthY - mh * 0.18, mw, mouthY + mh * 0.08);
+        ctx.quadraticCurveTo(mw * 0.86, mouthY + mh * 0.92, 0, mouthY + mh);
+        ctx.quadraticCurveTo(-mw * 0.86, mouthY + mh * 0.92, -mw, mouthY + mh * 0.08);
+      } else {
+        ctx.moveTo(-mw, mouthY);
+        ctx.quadraticCurveTo(0, mouthY - mh * 0.28, mw, mouthY);
+        ctx.quadraticCurveTo(mw * 0.9, mouthY + mh, 0, mouthY + mh * 1.04);
+        ctx.quadraticCurveTo(-mw * 0.9, mouthY + mh, -mw, mouthY);
+      }
+      ctx.fill();
+      ctx.fillStyle = 'rgba(186, 54, 108, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(0, mouthY + mh * 0.42, mw * 0.34, mh * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
+  }
+
+  function springPop(elapsedMs, dur) {
+    if (elapsedMs <= 0) return 0;
+    var u = elapsedMs / dur;
+    return 1 - Math.exp(-3.7 * u) * Math.cos(7.2 * u);
+  }
+  function listenPop(canvas, phase) {
+    var nowMs = Date.now();
+    // Each canvas keeps its own ear spring. The live orb and a preview can be in different phases.
+    if (!canvas._piEar) canvas._piEar = { phase: '', at: 0, from: 0, to: 0, shown: 0 };
+    var ear = canvas._piEar;
+    var want = phase === 'listening' ? 1 : 0;
+    if (ear.phase !== phase) {
+      ear.from = ear.shown || 0;
+      ear.at = nowMs;
+      ear.phase = phase;
+      ear.to = want;
+    }
+    var k = springPop(nowMs - ear.at, want ? 360 : 300);
+    var shown = ear.from + (ear.to - ear.from) * k;
+    ear.shown = Math.max(0, Math.min(1.24, shown));
+    return ear.shown;
+  }
+  function jellyPose(expr, phase, t, energy, css, listenK) {
+    var sy = 1;
+    var rot = 0;
+    var x = 0;
+    var y = 0;
+    var skew = 0;
+    var puff = 1;
+    if (expr === 'cuoi_lon' || expr === 'hung_phan') {
+      var rate = expr === 'hung_phan' ? 7.1 : 5.5;
+      var hop = 0.5 + 0.5 * Math.sin(t * rate);
+      y = -hop * (expr === 'hung_phan' ? 0.03 : 0.022);
+      sy = 1.045 - hop * 0.09;
+      rot = Math.sin(t * rate) * 0.02;
+    } else if (expr === 'yeu_thuong') {
+      var beat = Math.pow(Math.max(0, Math.sin(t * 5.4)), 10) + 0.42 * Math.pow(Math.max(0, Math.sin(t * 5.4 - 0.85)), 12);
+      puff = 1 + beat * 0.038;
+    } else if (expr === 'tuc_gian') {
+      sy = 0.962;
+      x = Math.sin(t * 27) * 0.0055;
+      rot = Math.sin(t * 24) * 0.016;
+      skew = Math.sin(t * 21) * 0.02;
+    } else if (expr === 'phan_no') {
+      puff = 1.05;
+      x = Math.sin(t * 41) * 0.009;
+      y = Math.cos(t * 36) * 0.006;
+      rot = Math.sin(t * 32) * 0.028;
+      skew = Math.sin(t * 38) * 0.03;
+    } else if (expr === 'buon' || expr === 'khoc') {
+      sy = expr === 'khoc' ? 0.93 : 0.948;
+      y = 0.026;
+      rot = Math.sin(t * 1.05) * 0.032;
+    } else if (expr === 'ngac_nhien') {
+      sy = 1.04;
+      y = -0.012;
+      var jump = (Date.now() - ((S.emo && S.emo.at) || 0)) / 1000;
+      if (jump >= 0 && jump < 0.7) {
+        sy += 0.07 * Math.exp(-4.2 * jump) * Math.sin(jump * 13);
+        y -= 0.02 * Math.exp(-3.6 * jump);
+      }
+    } else if (expr === 'thac_mac') {
+      rot = 0.105;
+      skew = 0.025;
+    } else if (expr === 'buon_ngu') {
+      var breath = Math.sin(t * 1.02);
+      sy = 0.972 + breath * 0.016;
+      y = 0.014 - breath * 0.005;
+    } else if (expr === 'chao_ban') {
+      rot = Math.sin(t * 3.3) * 0.068;
+      x = Math.sin(t * 3.3) * 0.011;
+      skew = Math.sin(t * 3.3) * 0.03;
+    } else if (expr === 'dong_y') {
+      var nod = Math.sin(t * 4.5);
+      y = nod * 0.015;
+      rot = nod * 0.038;
+      sy = 1 - Math.max(0, -nod) * 0.028;
+    } else if (expr === 'suy_nghi' || expr === 'tinh_nghich' || expr === 'cam_on') {
+      sy = 1 + Math.sin(t * 1.8) * 0.01;
+      rot = expr === 'tinh_nghich' ? Math.sin(t * 2.2) * 0.02 : 0;
+    } else {
+      sy = 1 + Math.sin(t * 1.65) * 0.01;
+    }
+    if (phase === 'speaking') sy *= 1 - Math.min(0.055, energy * 0.05);
+    if (listenK > 0.02) {
+      puff *= 1 + 0.028 * Math.min(1, listenK);
+      y += 0.01 * Math.min(1, listenK);
+      rot += Math.sin(t * 2.4) * 0.012 * Math.min(1, listenK);
+    }
+    var boing = 0;
+    if (S.boingAt) {
+      var bt = (Date.now() - S.boingAt) / 1000;
+      if (bt >= 0 && bt < 0.72) boing = (S.boingAmp || 0.11) * Math.exp(-5.5 * bt) * Math.cos(bt * 17.2);
+    }
+    sy *= 1 - boing;
+    if (sy < 0.86) sy = 0.86;
+    if (sy > 1.16) sy = 1.16;
+    var sx = puff / sy;
+    var syOut = sy * puff;
+    y = Math.max(-0.045, Math.min(0.045, y));
+    x = Math.max(-0.03, Math.min(0.03, x));
+    return { sx: sx, sy: syOut, rot: rot, x: x * css, y: y * css, skew: skew };
+  }
+  function drawListenEar(ctx, side, R, color, pop, twitch) {
+    if (pop < 0.02) return;
+    var grow = Math.min(1.22, pop);
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, 0.25 + grow);
+    ctx.translate(side * R * (0.7 + 0.14 * grow), -R * (0.62 + 0.12 * grow));
+    ctx.rotate(side * (-0.22 - 0.24 * Math.min(1, grow)) + side * twitch);
+    ctx.scale(grow * (1.08 + 0.18 * Math.min(1, grow)), grow * (1.12 + 0.22 * Math.min(1, grow)));
+    ctx.beginPath();
+    ctx.moveTo(side * R * 0.01, R * 0.2);
+    ctx.bezierCurveTo(side * R * 0.18, R * 0.04, side * R * 0.22, -R * 0.26, side * R * 0.03, -R * 0.46);
+    ctx.bezierCurveTo(-side * R * 0.14, -R * 0.38, -side * R * 0.22, -R * 0.08, -side * R * 0.02, R * 0.18);
+    ctx.closePath();
+    var fill = ctx.createRadialGradient(0, -R * 0.1, R * 0.02, 0, -R * 0.08, R * 0.3);
+    fill.addColorStop(0, 'rgba(255,255,255,0.62)');
+    fill.addColorStop(0.42, rgba(color, 0.62));
+    fill.addColorStop(1, rgba(color, 0.16));
+    ctx.fillStyle = fill;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = Math.max(10, R * 0.16);
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, R * 0.02);
+    ctx.strokeStyle = rgba(color, 0.96);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.ellipse(side * R * 0.01, -R * 0.1, R * 0.055, R * 0.13, side * 0.28, 0, Math.PI * 2);
+    ctx.fillStyle = rgba(color, 0.38);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-side * R * 0.035, -R * 0.2, R * 0.022, R * 0.048, side * 0.4, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.62)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, expr, mixFrom, mix) {
+    var pose = livePose(expr, mixFrom, mix);
+    var color = pose.color;
+    var listen = phase === 'listening' ? energy : 0;
+    var speak = phase === 'speaking' ? energy : 0;
+    var fx = S.fx == null ? 1 : S.fx;
+    var listenK = listenPop(canvas, phase);
+    var jelly = jellyPose(expr, phase, t, energy, css, listenK);
+    var R = css * 0.318;
+    var D = R * 2;
+    var eyeR = D * 0.094 * (1 + 0.1 * Math.min(1, listenK));
+    var eyeDx = D * 0.158;
+    var eyeY = -R + D * 0.45;
+    var bob = Math.sin(t * 1.6) * css * 0.005;
+    var earTwitch = listenK > 0.05 ? Math.sin(t * 18) * (0.04 + listen * 0.16) : 0;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (ctx.globalAlpha >= 1) ctx.clearRect(0, 0, css, css);
+    ctx.save();
+    ctx.translate(css / 2 + jelly.x, css / 2 + bob + jelly.y);
+    ctx.rotate(jelly.rot);
+    ctx.transform(1, 0, jelly.skew, 1, 0, 0);
+    ctx.scale(jelly.sx, jelly.sy);
+
+    if (pose.fire > 0.02) {
+      ctx.save();
+      var flick = 1 + Math.sin(t * 13) * 0.03 + Math.sin(t * 21) * 0.018;
+      ctx.globalAlpha *= pose.fire * (0.88 + 0.12 * (0.5 + 0.5 * Math.sin(t * 11)));
+      if (PI.props.fire) {
+        var fireImg = PI.props.fire;
+        var fireW = fireImg.naturalWidth || fireImg.width;
+        var fireH = fireImg.naturalHeight || fireImg.height;
+        // Bright flame band sits near radius 96px around the keyed hole at (137.6, 190.1).
+        var fireScale = (R * 1.02 * flick) / 96;
+        ctx.drawImage(fireImg, -137.6 * fireScale, -190.1 * fireScale, fireW * fireScale, fireH * fireScale);
+      }
+      ctx.restore();
+    }
+
+    var lightTheme = false;
+    try { lightTheme = document.documentElement.getAttribute('data-theme') === 'light'; } catch (eTh) {}
+    if (lightTheme && !PI.glass) {
+      ctx.fillStyle = 'rgba(6,12,24,0.55)';
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.98, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (PI.glass) {
+      var meta = GLASS_META;
+      var sc = R / (meta.radius * meta.size);
+      var dw = meta.size * sc;
+      var dx = -meta.cx * dw;
+      var dy = -meta.cy * dw;
+      var kGlass = (!mixFrom || mixFrom === expr || mix == null) ? 1 : easeMorph(mix);
+      var fromGlass = glassFor(mixFrom || expr);
+      var toGlass = glassFor(expr);
+      ctx.save();
+      var halo = ctx.createRadialGradient(0, 0, R * 0.62, 0, 0, R * 1.34);
+      halo.addColorStop(0, rgba(color, 0));
+      halo.addColorStop(0.62, rgba(color, 0.08));
+      halo.addColorStop(0.82, rgba(color, 0.34));
+      halo.addColorStop(1, rgba(color, 0));
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 1.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      if (kGlass >= 0.999 || fromGlass === toGlass) {
+        ctx.drawImage(toGlass, dx, dy, dw, dw);
+      } else {
+        ctx.save();
+        ctx.globalAlpha *= (1 - kGlass);
+        ctx.drawImage(fromGlass, dx, dy, dw, dw);
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha *= kGlass;
+        ctx.drawImage(toGlass, dx, dy, dw, dw);
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha *= 0.34;
+      ctx.drawImage(toGlass, dx, dy, dw, dw);
+      ctx.restore();
+      ctx.save();
+      ctx.strokeStyle = rgba(color, 0.92);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = Math.max(16, R * 0.22);
+      ctx.lineWidth = Math.max(2.4, R * 0.038);
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.995, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = Math.max(8, R * 0.1);
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = Math.max(1.1, R * 0.012);
+      ctx.stroke();
+      ctx.restore();
+      // Soft curved glint where light hits the glass. No hard ring.
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 0.90, 0, Math.PI * 2);
+      ctx.clip();
+      var shimmer = fx ? Math.sin(t * 0.65) * R * 0.028 : 0;
+      ctx.translate(-R * 0.16 + shimmer, -R * 0.58);
+      ctx.rotate(-0.42);
+      var glint = ctx.createRadialGradient(0, 0, R * 0.01, 0, 0, R * 0.40);
+      glint.addColorStop(0, 'rgba(255,255,255,0.40)');
+      glint.addColorStop(0.28, 'rgba(226,246,255,0.16)');
+      glint.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glint;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, R * 0.42, R * 0.11, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(4,10,22,0.94)';
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (pose.fire > 0.02 && fx) {
+      ctx.save();
+      ctx.globalAlpha *= pose.fire;
+      var flames = 11;
+      for (var f = 0; f < flames; f++) {
+        var fa = -Math.PI * 0.95 + (f / (flames - 1)) * Math.PI * 1.9;
+        var top = Math.max(0, -Math.sin(fa));
+        var tall = (0.16 + 0.28 * top + 0.04 * Math.sin(f * 2.1 + t * 1.4)) * pose.fire;
+        drawFlame(ctx, Math.cos(fa) * R * 1.04, Math.sin(fa) * R * 1.02, R * tall, fa + Math.PI / 2, t, f);
+      }
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.97, 0, Math.PI * 2);
+    ctx.arc(0, 0, R * 0.82, 0, Math.PI * 2, true);
+    ctx.clip('evenodd');
+    ctx.beginPath();
+    ctx.rect(-R, R * 0.08, R * 2, R * 1.05);
+    ctx.clip();
+    ctx.strokeStyle = rgba(color, 0.18 + listen * 0.08);
+    ctx.lineWidth = 1;
+    var traces = [
+      [-0.62, 0.7, -0.4, 0.7, -0.4, 0.84, -0.18, 0.84],
+      [0.62, 0.7, 0.4, 0.7, 0.4, 0.84, 0.18, 0.84],
+      [-0.14, 0.9, 0.14, 0.9]
+    ];
+    for (var tr = 0; tr < traces.length; tr++) {
+      var pts = traces[tr];
+      ctx.beginPath();
+      ctx.moveTo(pts[0] * R, pts[1] * R);
+      for (var pi = 2; pi < pts.length; pi += 2) ctx.lineTo(pts[pi] * R, pts[pi + 1] * R);
+      ctx.stroke();
+      ctx.fillStyle = rgba(color, 0.32);
+      for (var ni = 0; ni < pts.length; ni += 2) {
+        ctx.beginPath();
+        ctx.arc(pts[ni] * R, pts[ni + 1] * R, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (fx) {
+        var segs = (pts.length / 2) - 1;
+        var pulse = (t * 0.34 + tr * 0.19) % 1;
+        var seg = Math.min(segs - 1, Math.floor(pulse * segs));
+        var local = pulse * segs - seg;
+        var ax = pts[seg * 2] * R, ay = pts[seg * 2 + 1] * R;
+        var bx = pts[seg * 2 + 2] * R, by = pts[seg * 2 + 3] * R;
+        ctx.fillStyle = 'rgba(230,250,255,0.7)';
+        ctx.beginPath();
+        ctx.arc(ax + (bx - ax) * local, ay + (by - ay) * local, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Ears sit on the upper rim and lean toward the viewer, above the glass.
+    drawListenEar(ctx, -1, R, color, listenK, earTwitch);
+    drawListenEar(ctx, 1, R, color, listenK, -earTwitch);
+
+    if (fx && PI.glass) {
+      var orbit = GLASS_META.orbit;
+      var osc = R / (GLASS_META.radius * GLASS_META.size);
+      ctx.save();
+      ctx.rotate(orbit.rot);
+      var streak = (t * 0.18) % 1;
+      var sa = streak * Math.PI * 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = Math.max(1.6, R * 0.028);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, orbit.rx * GLASS_META.size * osc, orbit.ry * GLASS_META.size * osc, 0, sa, sa + 0.42);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    var blink = false;
+    if (!S.blinkAt) S.blinkAt = Date.now() + 4000;
+    if (Date.now() > S.blinkAt) {
+      blink = Date.now() < S.blinkAt + 140;
+      if (Date.now() > S.blinkAt + 140) S.blinkAt = Date.now() + 3000 + Math.floor(Math.random() * 3000);
+    }
+    var glance = Math.sin(t * 0.7) * (eyeR * 0.035) + (phase === 'listening' ? eyeR * 0.025 : 0) + pose.glance * eyeR * 0.18;
+    var eyeShift = pose.sadBrow * eyeR * 0.06 - pose.glance * eyeR * 0.08;
+    drawLiveEye(ctx, -eyeDx, eyeY + eyeShift, pose.eyeOpenL, pose, glance, blink && pose.eyeOpenL > 0.7, eyeR, color);
+    drawLiveEye(ctx, eyeDx, eyeY + eyeShift, pose.eyeOpenR, pose, glance, blink && pose.eyeOpenR > 0.7, eyeR, color);
+
+    if (pose.sadBrow > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.sadBrow;
+      ctx.strokeStyle = '#f4fbff';
+      ctx.lineWidth = Math.max(3.6, eyeR * 0.2);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#bfe6ff';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(-eyeDx - eyeR * 0.9, eyeY - eyeR * 0.42);
+      ctx.quadraticCurveTo(-eyeDx - eyeR * 0.05, eyeY - eyeR * 1.08, -eyeDx + eyeR * 0.72, eyeY - eyeR * 0.55);
+      ctx.moveTo(eyeDx + eyeR * 0.9, eyeY - eyeR * 0.42);
+      ctx.quadraticCurveTo(eyeDx + eyeR * 0.05, eyeY - eyeR * 1.08, eyeDx - eyeR * 0.72, eyeY - eyeR * 0.55);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (pose.angryBrow > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.angryBrow;
+      var browDrop = (1 - pose.angryBrow) * eyeR * 0.4;
+      ctx.strokeStyle = '#fffaf4';
+      ctx.lineWidth = Math.max(6.2, eyeR * 0.38);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(-eyeDx - eyeR * 1.35, eyeY - eyeR * 1.28 + browDrop);
+      ctx.lineTo(-eyeDx + eyeR * 0.95, eyeY - eyeR * 0.22 + browDrop);
+      ctx.moveTo(eyeDx + eyeR * 1.35, eyeY - eyeR * 1.28 + browDrop);
+      ctx.lineTo(eyeDx - eyeR * 0.95, eyeY - eyeR * 0.22 + browDrop);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (pose.vein > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.vein;
+      var vs = (0.55 + 0.45 * pose.vein) * D * 0.0072;
+      drawAngerVein(ctx, R * 0.58, -R * 0.72, vs);
+      ctx.restore();
+    }
+
+    if (pose.blush > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.blush;
+      ctx.strokeStyle = 'rgba(255,126,188,1)';
+      ctx.lineWidth = Math.max(3.6, D * 0.022);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#ff6eb4';
+      ctx.shadowBlur = 14;
+      var blushW = D * 0.145;
+      for (var b = 0; b < 3; b++) {
+        var bx = eyeDx - blushW * 0.08 + b * (blushW * 0.28);
+        ctx.beginPath();
+        ctx.moveTo(-bx, eyeY + eyeR * 1.05);
+        ctx.lineTo(-bx + blushW * 0.22, eyeY + eyeR * 1.05 + blushW * 0.3);
+        ctx.moveTo(bx - blushW * 0.22, eyeY + eyeR * 1.05);
+        ctx.lineTo(bx, eyeY + eyeR * 1.05 + blushW * 0.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (pose.blushAngry > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.blushAngry;
+      ctx.strokeStyle = 'rgba(255,96,118,0.98)';
+      ctx.lineWidth = Math.max(2.8, D * 0.015);
+      ctx.shadowColor = '#ff6078';
+      ctx.shadowBlur = 10;
+      ctx.lineCap = 'round';
+      for (var ab = 0; ab < 3; ab++) {
+        var axb = eyeDx + ab * (D * 0.028);
+        ctx.beginPath();
+        ctx.moveTo(-axb, eyeY + eyeR * 0.98);
+        ctx.lineTo(-axb + D * 0.02, eyeY + eyeR * 1.24);
+        ctx.moveTo(axb - D * 0.02, eyeY + eyeR * 0.98);
+        ctx.lineTo(axb, eyeY + eyeR * 1.24);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawLiveMouth(ctx, R * 0.18, D * 0.12, pose, speak);
+
+    if (pose.tear > 0.02) {
+      var tearW = D * (0.034 + pose.tearWide * 0.11) * (0.55 + 0.45 * pose.tear);
+      var tearStart = eyeY + eyeR * 0.72;
+      var tearEnd = Math.min(R * 1.12, tearStart + (R * 0.28) + pose.tearWide * R * 0.86);
+      ctx.save();
+      ctx.globalAlpha *= pose.tear;
+      ctx.shadowColor = '#7ad4ff';
+      ctx.shadowBlur = 12;
+      function tearDrop(tx) {
+        var drop = D * 0.028 * (0.7 + 0.3 * pose.tear);
+        var g = ctx.createRadialGradient(tx - drop * 0.2, tearStart + drop * 0.7, drop * 0.1, tx, tearStart + drop, drop * 1.3);
+        g.addColorStop(0, 'rgba(255,255,255,0.98)');
+        g.addColorStop(0.35, 'rgba(150,226,255,0.98)');
+        g.addColorStop(1, 'rgba(50,150,255,0.92)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(tx, tearStart);
+        ctx.quadraticCurveTo(tx - drop * 1.05, tearStart + drop * 0.85, tx, tearStart + drop * 2.15);
+        ctx.quadraticCurveTo(tx + drop * 1.05, tearStart + drop * 0.85, tx, tearStart);
+        ctx.fill();
+      }
+      function tearFall(tx, wide) {
+        var g = ctx.createLinearGradient(tx, tearStart, tx, tearEnd);
+        g.addColorStop(0, 'rgba(236,252,255,0.98)');
+        g.addColorStop(0.3, 'rgba(110,210,255,0.98)');
+        g.addColorStop(1, 'rgba(40,140,255,0.92)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(tx - wide * 0.28, tearStart);
+        ctx.quadraticCurveTo(tx - wide * 0.7, (tearStart + tearEnd) * 0.48, tx - wide * 0.55, tearEnd);
+        ctx.quadraticCurveTo(tx, tearEnd + wide * 0.38, tx + wide * 0.55, tearEnd);
+        ctx.quadraticCurveTo(tx + wide * 0.7, (tearStart + tearEnd) * 0.48, tx + wide * 0.28, tearStart);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(tx - wide * 0.12, tearStart + (tearEnd - tearStart) * 0.28, wide * 0.12, Math.max(2, (tearEnd - tearStart) * 0.16), 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (pose.tearWide < 0.35) {
+        tearDrop(-eyeDx);
+        tearDrop(eyeDx);
+      } else {
+        tearFall(-eyeDx, tearW);
+        tearFall(eyeDx, tearW);
+      }
+      if (pose.tearWide > 0.2) {
+        ctx.globalAlpha *= pose.tearWide;
+        ctx.fillStyle = 'rgba(120,210,255,0.92)';
+        ctx.beginPath();
+        ctx.ellipse(-eyeDx, tearEnd + R * 0.02, R * 0.34, R * 0.1, 0, 0, Math.PI * 2);
+        ctx.ellipse(eyeDx, tearEnd + R * 0.02, R * 0.34, R * 0.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(190,236,255,0.95)';
+        for (var sp = 0; sp < 10; sp++) {
+          var sx = -R * 0.62 + sp * R * 0.13;
+          var sy = Math.min(R * 0.98, tearEnd + R * 0.06) + (sp % 2) * R * 0.035;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, D * 0.03, D * 0.016, (sp % 2) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+
+    var handH = D * 0.4;
+    var sym = D * 0.26;
+    function growProp(amount, px, py, draw) {
+      if (amount < 0.02) return;
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, amount);
+      var sc = 0.22 + 0.78 * Math.min(1, amount);
+      ctx.translate(px, py);
+      ctx.scale(sc, sc);
+      ctx.translate(-px, -py);
+      draw();
+      ctx.restore();
+    }
+    growProp(pose.spark, 0, -R * 0.42, function () {
+      ctx.strokeStyle = rgba(color, 0.98);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.92, -R * 0.7); ctx.lineTo(-R * 1.12, -R * 0.96);
+      ctx.moveTo(-R * 1.02, -R * 0.5); ctx.lineTo(-R * 1.26, -R * 0.54);
+      ctx.moveTo(-R * 0.94, -R * 0.32); ctx.lineTo(-R * 1.16, -R * 0.2);
+      ctx.stroke();
+      var both = Math.max(0, Math.min(1, (pose.spark - 0.55) / 0.45));
+      ctx.save();
+      ctx.globalAlpha *= both;
+      ctx.beginPath();
+      ctx.moveTo(R * 0.92, -R * 0.7); ctx.lineTo(R * 1.12, -R * 0.96);
+      ctx.moveTo(R * 1.02, -R * 0.5); ctx.lineTo(R * 1.26, -R * 0.54);
+      ctx.moveTo(R * 0.94, -R * 0.32); ctx.lineTo(R * 1.16, -R * 0.2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= 1 - both;
+      ctx.beginPath();
+      ctx.moveTo(R * 0.78, -R * 0.78); ctx.lineTo(R * 0.98, -R * 1.0);
+      ctx.moveTo(R * 0.88, -R * 0.64); ctx.lineTo(R * 1.12, -R * 0.7);
+      ctx.moveTo(R * 0.82, -R * 0.5); ctx.lineTo(R * 1.04, -R * 0.44);
+      ctx.stroke();
+      ctx.restore();
+      ctx.shadowBlur = 0;
+    });
+    growProp(pose.bang, R * 0.72, -R * 0.78, function () {
+      glowText(ctx, '!!', R * 0.72, -R * 0.78, sym * 1.15, color);
+    });
+    growProp(pose.qmark, R * 0.7, -R * 0.74, function () {
+      glowText(ctx, '?', R * 0.7, -R * 0.74, sym * 1.4, color);
+    });
+    growProp(pose.handPoint, -R * 0.22, R * 0.52, function () {
+      drawPiSprite(ctx, PI.props.point, -R * 0.2, R * 0.5, D * 0.46, -0.92, false);
+    });
+    growProp(pose.handPray, 0, R * 0.7, function () {
+      drawPiSprite(ctx, PI.props.pray, 0, R * 0.72, D * 0.46, 0, false);
+    });
+    growProp(pose.handCup, 0, R * 0.62, function () {
+      drawPiSprite(ctx, PI.props.heart, 0, R * 0.64, D * 0.48, 0, false);
+      drawHeart(ctx, R * 0.78, -R * 0.78, D * 0.007, '#ff6ad5');
+    });
+    growProp(pose.handThumb, 0, R * 0.42, function () {
+      drawPiSprite(ctx, PI.props.thumb, -R * 1.12, R * 0.48, D * 0.5, 0.18, true);
+      drawPiSprite(ctx, PI.props.thumb, R * 1.12, R * 0.48, D * 0.5, -0.18, false);
+      ctx.strokeStyle = rgba(color, 0.98);
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(-R * 1.16, R * 0.04); ctx.lineTo(-R * 1.32, -R * 0.1);
+      ctx.moveTo(-R * 1.18, R * 0.18); ctx.lineTo(-R * 1.36, R * 0.14);
+      ctx.moveTo(R * 1.16, R * 0.04); ctx.lineTo(R * 1.32, -R * 0.1);
+      ctx.moveTo(R * 1.18, R * 0.18); ctx.lineTo(R * 1.36, R * 0.14);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    });
+    growProp(pose.handWave, R * 0.92, R * 0.02, function () {
+      drawPiSprite(ctx, PI.props.wave, R * 1.05, R * 0.02, D * 0.64, 0.05, false);
+      ctx.strokeStyle = rgba(color, 0.98);
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(R * 1.14, -R * 0.38, R * 0.12, -1.2, 0.35);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(R * 1.22, -R * 0.4, R * 0.2, -1.15, 0.28);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    });
+    growProp(pose.zzz, R * 0.78, -R * 0.78, function () {
+      glowText(ctx, 'Z', R * 0.58, -R * 0.56, sym * 1.2, color);
+      glowText(ctx, 'z', R * 0.82, -R * 0.8, sym * 0.82, color);
+      glowText(ctx, 'z', R * 1.02, -R * 1.0, sym * 0.54, color);
+    });
+    growProp(pose.loveHearts, 0, -R * 0.42, function () {
+      drawHeart(ctx, -R * 1.12, -R * 0.86, D * 0.0072, '#ff6ad5');
+      drawHeart(ctx, R * 1.12, -R * 0.08, D * 0.0062, '#ff6ad5');
+      drawHeart(ctx, R * 0.98, -R * 1.02, D * 0.005, '#ff8adf');
+    });
+    growProp(pose.sparkle, 0, -R * 0.5, function () {
+      drawStar4(ctx, -R * 0.86, -R * 0.64, sym * 0.48, '#ffe27a');
+      drawStar4(ctx, R * 0.88, -R * 0.44, sym * 0.34, '#ffe27a');
+      drawStar4(ctx, R * 0.7, -R * 0.8, sym * 0.2, '#fff1b0');
+    });
+
+    ctx.restore();
+    try {
+      canvas.dataset.emotion = expr;
+      canvas.dataset.amp = String(Math.round(energy * 100));
+      canvas.dataset.phase = phase;
+      var coreScale = 1 + Math.max(0, energy - 0.12) * 0.38;
+      if (coreScale > 1.35) coreScale = 1.35;
+      canvas.dataset.core = String(Math.round(coreScale * 100));
+    } catch (eD) {}
+  }
+
+
   function paintOrb(ctx, canvas, css, dpr, phase, t, dt, levels) {
     if (!ctx || !canvas || !css) return;
     var raw = 0.16;
@@ -2105,240 +3349,34 @@
     else if (phase === 'thinking') raw = 0.36 + 0.08 * Math.sin(t * 2.2);
     else if (phase === 'speaking') raw = 0.22;
     else raw = 0.14 + 0.05 * Math.sin(t * 1.15);
-    var bandGain = 1;
     if (levels) {
       var micLv = visualAgc('mic', +levels.mic || 0, dt);
       var outLv = visualAgc('out', +levels.out || 0, dt);
-      if (phase === 'listening') {
-        raw = 0.08 + micLv * 0.88;
-        bandGain = (S.agc && S.agc.mic && S.agc.mic.gain) || 1;
-      } else if (phase === 'speaking') {
-        raw = 0.08 + outLv * 0.88;
-        bandGain = (S.agc && S.agc.out && S.agc.out.gain) || 1;
-      } else raw = Math.max(raw, 0.12 + micLv * 0.2);
+      if (phase === 'listening') raw = 0.08 + micLv * 0.88;
+      else if (phase === 'speaking') raw = 0.08 + outLv * 0.88;
+      else raw = Math.max(raw, 0.12 + micLv * 0.2);
+      if (micLv > 0.2 || outLv > 0.2) S.lastLiveAt = Date.now();
     } else if (phase === 'listening') {
       raw = listenLevel(t);
     }
-
     var vis = S.vis;
-    var reduce = false;
-    try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (eM) {}
-    if (reduce) { raw = Math.min(raw, 0.28); dt = Math.min(dt, 0.033); }
     var attack = raw > vis.energy ? 18 : 5.2;
     vis.energy = spring(vis.energy, raw, attack, dt);
-    vis.breath = spring(vis.breath, 0.18 + vis.energy * 0.55 + 0.08 * Math.sin(t * 1.35), 4.4, dt);
-    var hueTarget = phase === 'thinking' ? 18 : phase === 'speaking' ? 42 : phase === 'listening' ? -28 : 0;
-    vis.hueShift = spring(vis.hueShift, hueTarget, 3.2, dt);
-    vis.rotX = spring(vis.rotX, 0.34 + 0.08 * Math.sin(t * 0.37), 2.4, dt);
-    var spin = phase === 'thinking' ? 0.95 : phase === 'listening' ? 0.46 + vis.energy * 0.55 : phase === 'speaking' ? 0.38 + vis.energy * 0.3 : 0.22;
-    vis.rotY += spin * dt;
-    vis.ringSpeed = spring(vis.ringSpeed, phase === 'thinking' ? 1.15 : phase === 'speaking' ? 0.72 : phase === 'listening' ? 0.58 : 0.34, 3.6, dt);
-
     var energy = vis.energy;
-    var emoName = currentEmotion();
-    var emo = S.emo || { name: 'neutral', from: 'neutral', at: 0 };
-    var emoMix = Math.max(0, Math.min(1, (Date.now() - (emo.at || 0)) / 300));
-    var pal = phasePalette(phase, vis.hueShift);
-    var fromPal = emotionPalette(emo.from) || pal;
-    var toPal = emotionPalette(emoName) || pal;
-    if (emoName !== 'neutral' || emo.from !== 'neutral') pal = mixPal(fromPal, toPal, emoMix);
-    if (emoName === 'angry' || (emo.from === 'angry' && emoMix < 1)) {
-      pal = mixPal(pal, { h1: 0, h2: 2, h3: 358, sat: 98 }, emoName === 'angry' ? emoMix : 1 - emoMix);
-    }
-    var pokeN = emo.poke || 0;
-    if (emoName === 'happy') energy = Math.min(1, energy + 0.12 + 0.08 * Math.abs(Math.sin(t * 7)));
-    if (emoName === 'sad') energy *= 0.62;
-    if (emoName === 'surprised') energy = Math.min(1, energy + 0.28 * (1 - emoMix));
-    if (emoName === 'angry') energy = Math.min(1, 0.55 + energy * 0.45 + pokeN * 0.06);
-    var coreScale = 1 + Math.max(0, energy - 0.12) * 0.38;
-    if (coreScale > 1.35) coreScale = 1.35;
-    try {
-      canvas.dataset.amp = String(Math.round(energy * 100));
-      canvas.dataset.phase = phase;
-      canvas.dataset.core = String(Math.round(coreScale * 100));
-      canvas.dataset.emotion = emoName;
-      canvas.dataset.detail = String(detailQ());
-    } catch (eAmp) {}
-    var maxR = css * 0.5 * 0.90;
-    var R = Math.min(css * 0.205 * coreScale * (1 + vis.breath * 0.08), maxR * 0.48);
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, css, css);
-    ctx.save();
-    var shake = 0;
-    if (emoName === 'angry') shake = (2.2 + pokeN * 1.4) * (0.6 + energy);
-    var jx = shake ? Math.sin(t * 46) * shake : 0;
-    var jy = shake ? Math.cos(t * 39) * shake * 0.8 : 0;
-    if (emoName === 'happy') jy += Math.sin(t * 8) * 3.2;
-    ctx.translate(css / 2 + jx, css / 2 + jy);
-    if (emoName === 'surprised') {
-      var pop = 1 + 0.08 * (1 - emoMix);
-      ctx.scale(pop, pop);
-    }
-    ctx.beginPath();
-    ctx.arc(0, 0, maxR, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.globalCompositeOperation = 'lighter';
-
-    var q = detailQ();
-    var wireR = R * (1.02 + energy * 0.06);
-    var bloomR = Math.min(R * (1.55 + energy * 0.35), maxR * 0.72);
-    var bloom = ctx.createRadialGradient(0, 0, R * 0.04, 0, 0, bloomR);
-    bloom.addColorStop(0, hsla(pal.h1, pal.sat, 70, 0.22 + energy * 0.28));
-    bloom.addColorStop(0.35, hsla(pal.h2, pal.sat, 55, 0.08 + energy * 0.1));
-    bloom.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = bloom;
-    ctx.beginPath();
-    ctx.arc(0, 0, bloomR, 0, Math.PI * 2);
-    ctx.fill();
-
-    var latN = Math.max(4, Math.round(7 * q));
-    var lonN = Math.max(6, Math.round(12 * q));
-    var segN = Math.max(24, Math.round(48 * q));
-    ctx.lineWidth = 0.7;
-    ctx.lineCap = 'round';
-    for (var latI = 1; latI < latN; latI++) {
-      var lat = -Math.PI / 2 + (latI / latN) * Math.PI;
-      var prev = null;
-      for (var s = 0; s <= segN; s++) {
-        var lon = (s / segN) * Math.PI * 2 + vis.rotY;
-        var cl = Math.cos(lat), sl = Math.sin(lat);
-        var raw = { x: cl * Math.cos(lon), y: sl, z: cl * Math.sin(lon) };
-        var pr = project(rot3(raw, vis.rotX, 0), wireR);
-        if (prev) {
-          var depth = (prev.z + pr.z) * 0.25 + 0.5;
-          ctx.strokeStyle = hsla(pal.h1, pal.sat, 68, 0.16 + depth * (0.48 + energy * 0.28));
-          ctx.beginPath();
-          ctx.moveTo(prev.x, prev.y);
-          ctx.lineTo(pr.x, pr.y);
-          ctx.stroke();
-        }
-        prev = pr;
-      }
-    }
-    for (var lonI = 0; lonI < lonN; lonI++) {
-      var lon0 = (lonI / lonN) * Math.PI * 2 + vis.rotY;
-      var prevL = null;
-      for (var m = 0; m <= segN; m++) {
-        var lat2 = -Math.PI / 2 + (m / segN) * Math.PI;
-        var cl2 = Math.cos(lat2), sl2 = Math.sin(lat2);
-        var raw2 = { x: cl2 * Math.cos(lon0), y: sl2, z: cl2 * Math.sin(lon0) };
-        var pr2 = project(rot3(raw2, vis.rotX, 0), wireR);
-        if (prevL) {
-          var depth2 = (prevL.z + pr2.z) * 0.25 + 0.5;
-          ctx.strokeStyle = hsla(pal.h2, pal.sat, 72, 0.14 + depth2 * (0.44 + energy * 0.25));
-          ctx.beginPath();
-          ctx.moveTo(prevL.x, prevL.y);
-          ctx.lineTo(pr2.x, pr2.y);
-          ctx.stroke();
-        }
-        prevL = pr2;
-      }
-    }
-
-    var sparkN = Math.max(8, Math.round(18 * q));
-    for (var pk = 0; pk < sparkN; pk++) {
-      var orbit = R * (1.18 + (pk % 5) * 0.07);
-      var pa = t * (0.25 + (pk % 4) * 0.08) * (pk % 2 ? -1 : 1) + pk * 1.7;
-      var px = Math.cos(pa) * orbit;
-      var py = Math.sin(pa * 0.92) * orbit * 0.72;
-      var prad = 0.7 + (pk % 3) * 0.35;
-      ctx.beginPath();
-      ctx.fillStyle = hsla(pk % 4 === 0 ? pal.h3 : pal.h1, 90, 78, 0.35 + energy * 0.4);
-      ctx.arc(px, py, prad, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    var ringTight = phase === 'thinking' || emoName === 'thinking' ? 0.92 : emoName === 'angry' ? 0.86 : 1;
-    var ringSpin = emoName === 'angry' ? 1.8 + pokeN * 0.25 : emoName === 'sad' ? 0.45 : emoName === 'thinking' ? 0.7 : 1;
-    var ringCount = Math.max(2, Math.round(3 * q));
-    for (var rg = 0; rg < ringCount; rg++) {
-      var ru = ringCount === 1 ? 0 : rg / (ringCount - 1);
-      var rr = Math.min(R * (1.48 + ru * 0.38) * ringTight, maxR * (0.78 + ru * 0.12));
-      drawHudRing(ctx, rr, t, vis.ringSpeed * ringSpin * (1 - ru * 0.35), rg % 2 ? -1 : 1, energy, pal, 6 + rg, Math.round((42 + ru * 18) * Math.max(q, 0.75)));
-    }
-    if (emoName === 'angry') {
-      ctx.strokeStyle = 'rgba(255,42,42,0.85)';
-      ctx.lineWidth = 1.4;
-      var spikeN = Math.max(8, Math.round(16 * q));
-      for (var sp = 0; sp < spikeN; sp++) {
-        var sa = (sp / spikeN) * Math.PI * 2 + t * 3;
-        var s0 = R * 1.05;
-        var s1 = R * (1.28 + 0.12 * Math.abs(Math.sin(t * 14 + sp)));
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(sa) * s0, Math.sin(sa) * s0);
-        ctx.lineTo(Math.cos(sa) * s1, Math.sin(sa) * s1);
-        ctx.stroke();
-      }
-    }
-    var bands = (levels && levels.bands) || null;
-    var specN = Math.max(24, Math.round(48 * q));
-    var specR = Math.min(R * 1.28, maxR * 0.7);
-    ctx.lineWidth = 1.15;
-    for (var sb = 0; sb < specN; sb++) {
-      var bv = bands && bands.length ? Math.min(1, bands[sb % bands.length] * bandGain) : energy * (0.35 + 0.65 * Math.abs(Math.sin(t * 6 + sb)));
-      var bh = 2 + Math.min(1, bands && bands.length ? bv : bv * 3.2) * (phase === 'speaking' || phase === 'listening' ? 16 : 6) * (0.35 + energy);
-      var ang = (sb / specN) * Math.PI * 2 + t * (phase === 'thinking' ? 1.4 : 0.15);
-      var warm = phase === 'speaking';
-      var specHue = emoName === 'angry' ? 0 : emoName === 'happy' ? 36 : emoName === 'sad' ? 222 : emoName === 'thinking' ? 280 : emoName === 'surprised' ? 190 : (warm ? 38 : 186);
-      ctx.strokeStyle = hsla(specHue, emoName === 'surprised' ? 40 : 94, emoName === 'angry' ? 58 : 64, 0.32 + energy * 0.55);
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(ang) * specR, Math.sin(ang) * specR);
-      ctx.lineTo(Math.cos(ang) * (specR + bh), Math.sin(ang) * (specR + bh));
-      ctx.stroke();
-    }
-    if (phase === 'thinking') {
-      ctx.strokeStyle = hsla(46, 96, 68, 0.85);
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.min(R * 1.5, maxR * 0.8), t * 4.2, t * 4.2 + 1.1);
-      ctx.stroke();
-    }
-    if (levels && levels.interrupted) {
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      ctx.beginPath();
-      ctx.arc(0, 0, maxR, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    var scanY = ((t * 28) % (maxR * 2)) - maxR;
-    var scan = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 10);
-    scan.addColorStop(0, 'rgba(255,255,255,0)');
-    scan.addColorStop(0.5, hsla(pal.h1, 80, 80, 0.08 + energy * 0.06));
-    scan.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = scan;
-    ctx.fillRect(-maxR, scanY - 10, maxR * 2, 20);
-
-    ctx.fillStyle = hsla(emoName === 'angry' ? 0 : pal.h1, 80, 78, 0.7);
-    ctx.font = '600 9px Inter, sans-serif';
-    ctx.fillText('PI', -7, Math.min(R * 1.95, maxR * 0.96));
-
-    var flicker = 0.94 + 0.06 * Math.sin(t * 17.0) * Math.sin(t * 8.4);
-    var coreR = R * (0.26 + energy * 0.14) * flicker;
-    var halo = ctx.createRadialGradient(0, 0, coreR * 0.2, 0, 0, coreR * 2.1);
-    halo.addColorStop(0, hsla(pal.h1, 100, 78, 0.55 + energy * 0.3));
-    halo.addColorStop(0.45, hsla(pal.h2, 90, 60, 0.16 + energy * 0.12));
-    halo.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(0, 0, coreR * 2.1, 0, Math.PI * 2);
-    ctx.fill();
-    var core = ctx.createRadialGradient(-coreR * 0.16, -coreR * 0.2, coreR * 0.02, 0, 0, coreR);
-    core.addColorStop(0, 'rgba(255,255,255,0.98)');
-    core.addColorStop(0.28, hsla(pal.h1, 100, 82, 0.95));
-    core.addColorStop(0.7, hsla(pal.h2, 92, 58, 0.55));
-    core.addColorStop(1, hsla(pal.h3, 80, 46, 0.02));
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(0, 0, coreR, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.restore();
+    if (phase === 'thinking' && currentEmotion() === 'vui_ve') setEmotion('suy_nghi', 'phase');
+    if (!S.lastLiveAt) S.lastLiveAt = Date.now();
+    if (Date.now() - S.lastLiveAt > 60000 && currentEmotion() === 'vui_ve') setEmotion('buon_ngu', 'idle');
+    var emo = S.emo || { name: 'vui_ve', from: 'vui_ve', at: 0 };
+    var expr = currentEmotion();
+    var mix = Math.max(0, Math.min(1, (Date.now() - (emo.at || 0)) / MORPH_MS));
+    paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, expr, emo.from, mix);
   }
 
   function noteFrame(ms) {
     S.frameMs = S.frameMs ? S.frameMs * 0.85 + ms * 0.15 : ms;
     S.frameN = (S.frameN || 0) + 1;
-    if (S.frameN > 24 && S.frameMs > 20 && detailQ() > 0.5) {
+    if (S.frameN > 24 && S.frameMs > 20) {
+      S.fx = 0;
       S.detailQ = 0.5;
       S.nodes = null;
       S.frameN = 0;
@@ -2551,6 +3589,7 @@
   }
 
   function boot() {
+    loadPiAssets();
     ensureDom();
     ensureHomeUi();
     bindVoice();
@@ -2631,6 +3670,7 @@
     launch: launchFromHome,
     syncHome: refreshHomeUi,
     refreshHome: refreshHomeUi,
+    assetsReady: assetsReady,
     paintOrb: function (canvas, phase, levels) {
       if (!canvas) return;
       var css = canvas.clientWidth || canvas.width || 280;

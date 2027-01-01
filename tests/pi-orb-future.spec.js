@@ -89,7 +89,7 @@ for (const theme of ['dark', 'light']) {
       await canvas.screenshot({ path: path.join(ART, `orb-future-${name}${tag}.png`) });
     }
 
-    await page.evaluate(() => KV_VOICE_SESSION.setEmotion('neutral', 'test'));
+    await page.evaluate(() => KV_VOICE_SESSION.setEmotion('vui_ve', 'test'));
     await shot('neutral');
     await shot('listening');
 
@@ -99,7 +99,7 @@ for (const theme of ['dark', 'light']) {
     await page.waitForFunction(() => HPLive.playing(), null, { timeout: 4000 });
     await shot('speaking');
 
-    await page.evaluate(() => KV_VOICE_SESSION.setEmotion('angry', 'test'));
+    await page.evaluate(() => KV_VOICE_SESSION.setEmotion('tuc_gian', 'test'));
     await shot('angry');
     const hue = await page.evaluate(() => {
       const c = document.getElementById('kv-jarvis-canvas');
@@ -115,7 +115,7 @@ for (const theme of ['dark', 'light']) {
     });
     expect(hue).toBeGreaterThan(0.45);
 
-    await page.evaluate(() => KV_VOICE_SESSION.setEmotion('happy', 'test'));
+    await page.evaluate(() => KV_VOICE_SESSION.setEmotion('cuoi_lon', 'test'));
     await shot('happy');
 
     const perf = await page.evaluate(async () => {

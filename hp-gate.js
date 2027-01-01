@@ -860,6 +860,16 @@
       G.ended = false;
       G.needGesture = false;
       hint(false);
+      try {
+        if (window.KV_VOICE_SESSION && KV_VOICE_SESSION.setEmotion) {
+          KV_VOICE_SESSION.setEmotion('chao_ban', 'greet');
+          setTimeout(function () {
+            try {
+              if (KV_VOICE_SESSION.emotion && KV_VOICE_SESSION.emotion() === 'chao_ban') KV_VOICE_SESSION.setEmotion('vui_ve', 'greet');
+            } catch (eG2) {}
+          }, 2600);
+        }
+      } catch (eG) {}
       var line = greetLine();
       pushTurn('assistant', line);
       await speak(line);
