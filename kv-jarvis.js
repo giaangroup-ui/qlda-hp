@@ -226,7 +226,11 @@
       '#kv-jarvis-dock{display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:6px;width:100%;padding:8px 10px;border-radius:18px;background:rgba(6,16,24,.62);border:1px solid rgba(0,245,255,.18);box-shadow:0 -8px 30px rgba(0,0,0,.28);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}',
       '#kv-jarvis-line{display:flex;flex-direction:column;align-items:stretch;gap:3px;min-width:0;width:100%}',
       '#kv-jarvis-status{margin:0;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(0,245,255,.28);font:600 12px Inter,system-ui,sans-serif;color:#d7fbff;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;align-self:flex-start}',
-      '#kv-jarvis-caption{min-height:0;width:100%;margin:0;padding:0 2px;border:0;background:transparent;color:#f4fbff;font:500 13.5px/1.35 Inter,system-ui,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}',
+      '#kv-jarvis-caption{display:none!important}',
+      'html[data-theme=light] #kv-jarvis-dock{background:rgba(255,255,255,.72);border-color:rgba(15,40,48,.12)}',
+      'html[data-theme=light] #kv-jarvis-status{background:rgba(15,40,48,.06);border-color:rgba(15,40,48,.14);color:#16343a}',
+      'html[data-theme=light] #kv-jarvis-actions button,html[data-theme=light] #kv-jarvis-quick input{background:transparent;border-color:rgba(15,40,48,.18);color:#16343a}',
+      '#kv-jarvis-actions button,#kv-jarvis-quick input{background:transparent;border-radius:0;border-width:0 0 1px 0}',
       '#kv-jarvis-tap{display:none;margin:0;color:#fbbf24;font:600 12px Inter,system-ui,sans-serif}',
       '#kv-jarvis-tap.on{display:block}',
       '#kv-jarvis-voices{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;width:100%;max-width:100%;margin:0 0 12px}',
@@ -241,7 +245,17 @@
       '#kv-jarvis-quick-in::placeholder{color:rgba(215,251,255,.55)}',
       '#kv-jarvis-quick-in:focus{border-color:rgba(200,241,105,.7);box-shadow:0 0 0 2px rgba(200,241,105,.18)}',
       '#kv-jarvis-quick-send{flex:none;min-height:38px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(200,241,105,.55);background:#c8f169;color:#0b3a31;font:700 13px Inter,system-ui,sans-serif}',
-      'html[data-theme=light] #kv-jarvis-quick-in{background:rgba(255,255,255,.1);color:#e8f7ff}',
+      'html[data-theme=light] #kv-jarvis-overlay{background:radial-gradient(120% 80% at 50% 18%,#f7fbfc 0%,#e7eef1 58%,#dfe8ea 100%);color:#16343a}',
+      'html[data-theme=light] #kv-jarvis-who,html[data-theme=light] #kv-jarvis-settings-btn{background:rgba(255,255,255,.78);border-color:rgba(15,40,48,.12);color:#16343a}',
+      'html[data-theme=light] #kv-jarvis-name,html[data-theme=light] #kv-jarvis-chathead{color:#16343a}',
+      'html[data-theme=light] #kv-jarvis-chatwrap{background:rgba(255,255,255,.72);border-color:rgba(15,40,48,.1)}',
+      'html[data-theme=light] #kv-jarvis-chat .jv-msg.kv{background:rgba(15,90,100,.08);border-color:rgba(15,90,100,.16);color:#16343a}',
+      'html[data-theme=light] #kv-jarvis-chat .jv-msg.me{background:rgba(90,130,40,.12);border-color:rgba(90,130,40,.22);color:#24340f}',
+      'html[data-theme=light] #kv-jarvis-dock{background:rgba(255,255,255,.86);border-color:rgba(15,40,48,.1)}',
+      'html[data-theme=light] #kv-jarvis-status{background:rgba(15,40,48,.06);border-color:rgba(15,40,48,.12);color:#16343a}',
+      'html[data-theme=light] #kv-jarvis-quick-in{background:transparent;color:#16343a;border-color:rgba(15,40,48,.16)}',
+      'html[data-theme=light] #kv-jarvis-quick-in::placeholder{color:rgba(22,52,58,.45)}',
+      'html[data-theme=light] #kv-jarvis-actions button{color:#16343a}',
       'html[data-theme=dark] #kv-jarvis-quick-in{background:rgba(255,255,255,.06);color:#e8f7ff}',
       '#kv-goi-pi,#kv-wake-btn{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;flex:none;z-index:81;position:relative}',
       '#kv-goi-pi[aria-pressed=true],#kv-wake-btn[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
@@ -266,6 +280,7 @@
       '#kv-jarvis-chatwrap{grid-area:chat}',
       '#kv-jarvis-dock{grid-area:dock}',
       '#kv-jarvis-chat-toggle{display:inline-flex;align-items:center}',
+      'html[data-theme=light] #kv-jarvis-chat-toggle{color:#0f3340;border-color:rgba(15,51,64,.28);background:rgba(15,51,64,.06)}',
       '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-chat{display:none}',
       '#kv-jarvis-overlay.chat-collapsed #kv-jarvis-stage{grid-template-rows:auto minmax(0,1.55fr) auto auto}',
       '}',
@@ -312,10 +327,10 @@
     ov.hidden = true;
     ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
-    ov.setAttribute('aria-label', 'Phiên nói chuyện với Kiến Vàng');
+    ov.setAttribute('aria-label', 'Phiên nói chuyện với PI');
     ov.innerHTML = '<div id="kv-jarvis-stage">' +
       '<div id="kv-jarvis-top">' +
-      '<div id="kv-jarvis-who"><img id="kv-jarvis-mascot" src="icons/b07.webp" alt=""><span id="kv-jarvis-name">Kiến Vàng</span></div>' +
+      '<div id="kv-jarvis-who"><img id="kv-jarvis-mascot" src="app-icons/pi-icon-192.png" alt="PI"><span id="kv-jarvis-name">PI</span></div>' +
       '<button type="button" id="kv-jarvis-settings-btn" aria-label="Cài đặt giọng nói" aria-haspopup="dialog" aria-expanded="false">⚙️</button>' +
       '</div>' +
       '<div id="kv-jarvis-chatwrap">' +
@@ -333,7 +348,7 @@
       '</div>' +
       '<p id="kv-jarvis-tap">Chạm quả cầu để nói tiếp</p>' +
       '<div id="kv-jarvis-actions">' +
-      '<button type="button" id="kv-jarvis-end">⏹ Kết thúc</button>' +
+      '<button type="button" id="kv-jarvis-end" aria-label="Kết thúc">Kết thúc</button>' +
       '<form id="kv-jarvis-quick" autocomplete="off">' +
       '<input id="kv-jarvis-quick-in" type="text" maxlength="400" enterkeyhint="send" placeholder="Gõ nhanh câu hỏi..." aria-label="Gõ nhanh câu hỏi">' +
       '<button type="submit" id="kv-jarvis-quick-send">Gửi</button>' +
@@ -622,23 +637,46 @@
   }
   function setCaption(text) {
     var el = $('kv-jarvis-caption');
-    if (el) el.textContent = text || '';
-    renderChat(text);
+    if (el) el.textContent = '';
+    if (text) S.liveCaption = String(text);
+    renderChat();
+  }
+  function voiceMemKey() {
+    var uid = '';
+    try { uid = (window.__HP && window.__HP.S && window.__HP.S.me) || ''; } catch (e) {}
+    return 'hp-pi-voice-' + (uid || 'anon');
+  }
+  function loadVoiceChat() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(voiceMemKey()) || '[]');
+      S.voiceTurns = Array.isArray(raw) ? raw.slice(-40) : [];
+    } catch (e) { S.voiceTurns = []; }
+  }
+  function saveVoiceChat() {
+    try { localStorage.setItem(voiceMemKey(), JSON.stringify((S.voiceTurns || []).slice(-40))); } catch (e) {}
+  }
+  function pushVoiceTurn(role, text) {
+    var t = String(text || '').trim();
+    if (!t) return;
+    if (!S.voiceTurns) S.voiceTurns = [];
+    var who = role === 'user' || role === 'me' ? 'me' : 'kv';
+    var last = S.voiceTurns.length ? S.voiceTurns[S.voiceTurns.length - 1] : null;
+    if (last && last.who === who && last.t === t) return;
+    S.voiceTurns.push({ who: who, t: t });
+    if (S.voiceTurns.length > 40) S.voiceTurns = S.voiceTurns.slice(-40);
+    S.liveUser = '';
+    S.livePi = '';
+    saveVoiceChat();
+    renderChat();
   }
   function chatLog() {
-    try {
-      var H = host();
-      if (H && typeof H.chatLog === 'function') return H.chatLog() || [];
-    } catch (e) {}
-    return [];
+    return (S.voiceTurns || []).slice();
   }
-  function renderChat(live) {
+  function renderChat() {
     var box = $('kv-jarvis-chat');
     if (!box) return;
-    var info = agentInfo();
     var addr = addressing();
     var meName = addr.Goi || addr.goi || addr.Xung || 'Bạn';
-    var kvName = info.name || 'Trợ lý';
     var rows = chatLog();
     var html = '';
     for (var i = 0; i < rows.length; i++) {
@@ -647,14 +685,15 @@
       var t = String(m.t || '').trim();
       if (!t) continue;
       html += '<div class="jv-msg ' + (mine ? 'me' : 'kv') + '"><span class="jv-who">' +
-        (mine ? meName : kvName) + '</span>' + escapeHtml(t) + '</div>';
+        (mine ? meName : 'PI') + '</span>' + escapeHtml(t) + '</div>';
     }
-    var liveText = String(live || '').trim();
-    var last = rows.length ? String((rows[rows.length - 1] || {}).t || '').trim() : '';
-    if (liveText && liveText !== last && S.phase === 'listening') {
-      html += '<div class="jv-msg me live"><span class="jv-who">' + meName + '</span>' + escapeHtml(liveText) + '</div>';
+    if (S.liveUser) {
+      html += '<div class="jv-msg me live"><span class="jv-who">' + meName + '</span>' + escapeHtml(S.liveUser) + '</div>';
     }
-    box.innerHTML = html || '<div class="jv-msg kv"><span class="jv-who">' + kvName + '</span>Phiên nói chuyện đã sẵn sàng.</div>';
+    if (S.livePi) {
+      html += '<div class="jv-msg kv live"><span class="jv-who">PI</span>' + escapeHtml(S.livePi) + '</div>';
+    }
+    box.innerHTML = html || ('<div class="jv-msg kv"><span class="jv-who">PI</span>' + escapeHtml(Xung() + ' nói đi, em đang nghe.') + '</div>');
     box.scrollTop = box.scrollHeight;
   }
   function escapeHtml(s) {
@@ -672,14 +711,14 @@
     var name = $('kv-jarvis-name');
     var img = $('kv-jarvis-mascot');
     var ov = $('kv-jarvis-overlay');
-    if (name) name.textContent = info.label || info.name || 'Kiến Vàng';
+    if (name) name.textContent = 'PI';
     if (img) {
-      img.src = info.img || 'icons/b07.webp';
-      img.alt = info.name || '';
+      img.src = 'app-icons/pi-icon-192.png';
+      img.alt = 'PI';
     }
-    if (ov) ov.setAttribute('aria-label', 'Phiên nói chuyện với ' + (info.name || 'Kiến Vàng'));
+    if (ov) ov.setAttribute('aria-label', 'Phiên nói chuyện với PI');
     var canvas = $('kv-jarvis-canvas');
-    if (canvas) canvas.setAttribute('aria-label', 'Quả cầu ' + (info.name || 'Kiến Vàng'));
+    if (canvas) canvas.setAttribute('aria-label', 'Quả cầu PI');
   }
   function setPhase(phase) {
     S.phase = phase;
@@ -687,12 +726,16 @@
     if (phase === 'thinking') S.thinkAt = now();
     var ov = $('kv-jarvis-overlay');
     if (ov) ov.setAttribute('data-phase', phase);
-    var nm = agentInfo().name || 'Kiến Vàng';
-    if (phase === 'listening') setStatus(liveOn() ? '🎙️ PI đang nghe…' : '🎙️ Đang nghe… (ngừng 1 giây để gửi)');
-    else if (phase === 'thinking') setStatus('✨ ' + nm + ' đang suy nghĩ…');
-    else if (phase === 'speaking') setStatus('🔊 ' + nm + ' đang trả lời… (chạm quả cầu để ngắt lời)');
-    else if (phase === 'paused') setStatus('🎙️ Chạm quả cầu để nói tiếp');
-    else if (phase === 'idle') setStatus('🎙️ Chạm quả cầu hoặc gọi Pi để nói');
+    var talking = false;
+    try { talking = !!(window.HPLive && HPLive.playing && HPLive.playing()); } catch (eP) {}
+    if (talking) phase = 'speaking';
+    S.phase = phase;
+    if (phase === 'connecting') setStatus('Đang kết nối…');
+    else if (phase === 'listening') setStatus(liveOn() ? 'Đang nghe…' : '🎙️ Đang nghe… (ngừng 1 giây để gửi)');
+    else if (phase === 'thinking') setStatus('Đang suy nghĩ…');
+    else if (phase === 'speaking') setStatus('Đang nói…');
+    else if (phase === 'paused') setStatus('Tạm dừng');
+    else if (phase === 'idle') setStatus('Tạm dừng');
   }
   function voiceList() {
     try {
@@ -1453,7 +1496,7 @@
 
   function afterReply(text) {
     if (!S.active) return;
-    if (text) setCaption(String(text));
+    if (text) pushVoiceTurn('assistant', String(text));
     renderChat();
     if (S.closing) return;
     waitSpeakThen(function () {
@@ -1511,7 +1554,7 @@
       greetLine: function () {
         var A = { Xung: 'Bạn' };
         try { if (host() && host().addressing) A = host().addressing() || A; } catch (e) {}
-        return 'Alo, PI đây! ' + (A.Xung || 'Bạn') + ' nói đi, PI đang nghe nè.';
+        return 'Alo, PI đây! ' + (A.Xung || 'Bạn') + ' nói đi, em đang nghe nè.';
       },
       muted: function () { try { return !!(hp() && hp().muted && hp().muted()); } catch (e) { return false; } },
       micOff: function () { return false; },
@@ -1538,11 +1581,27 @@
         } catch (e) {}
         return [];
       },
-      onPhase: function (p) { if (S.active) setPhase(p || 'listening'); },
-      onCaption: function (text) { if (text) setCaption(text); },
-      onGreeting: function (line) { if (line) setCaption(line); },
-      pushTurn: function () {},
-      onHeard: function (text) { if (text) setCaption(text); },
+      onPhase: function (p) {
+        if (!S.active) return;
+        try { if (window.HPLive && HPLive.playing && HPLive.playing()) p = 'speaking'; } catch (eP) {}
+        setPhase(p || 'listening');
+      },
+      onCaption: function (text) {
+        if (!text) return;
+        S.livePi = String(text);
+        renderChat();
+      },
+      onGreeting: function (line) {
+        if (!line) return;
+        S.livePi = String(line);
+        renderChat();
+      },
+      pushTurn: function (role, text) { pushVoiceTurn(role, text); },
+      onHeard: function (text) {
+        if (!text) return;
+        S.liveUser = String(text);
+        renderChat();
+      },
       onVoice: function () { try { syncVoices(); } catch (e) {} },
       onLiveLost: function () {
         if (!S.active || S.closing) return;
@@ -1623,7 +1682,7 @@
     stopAnalyser();
     S.finals = '';
     S.interim = '';
-    setCaption(text);
+    pushVoiceTurn('user', text);
     setPhase('thinking');
     setTimeout(function () { renderChat(); }, 0);
     try { if (hp() && hp().stop) hp().stop(); } catch (e) {}
@@ -1686,7 +1745,7 @@
     if (!S.active) openSession();
     if (!S.active || S.closing) return;
     if (liveOn()) {
-      setCaption(text);
+      pushVoiceTurn('user', text);
       HPLive.handleHeard(text);
       return;
     }
@@ -1696,7 +1755,7 @@
     S.finals = '';
     S.interim = '';
     S.emptyEnds = 0;
-    setCaption(text);
+    pushVoiceTurn('user', text);
     setPhase('thinking');
     setTimeout(function () { renderChat(); }, 0);
     try { if (hp() && hp().stop) hp().stop(); } catch (e) {}
@@ -2148,10 +2207,13 @@
     muteUi();
     fillVoices();
     syncAgentBadge();
-    setCaption('PI đang kết nối…');
+    loadVoiceChat();
+    S.liveUser = '';
+    S.livePi = '';
+    setCaption('');
     renderChat();
     setTap(false);
-    setPhase('thinking');
+    setPhase('connecting');
     startDraw();
     requestAnimationFrame(function () { resizeCanvas(); paintAll(); });
     setTimeout(function () { resizeCanvas(); paintAll(); }, 60);
@@ -2160,7 +2222,7 @@
     try { forceLegacy = !!window.__HP_TEST_FORCE_LEGACY; } catch (eF) {}
     if (forceLegacy || !window.HPLive) {
       try { if (window.HPLive && HPLive.logEngine) HPLive.logEngine('old', 'legacy-test'); } catch (eL) {}
-      setCaption(Xung() + ' nói đi, em đang nghe.');
+      setCaption('');
       setPhase('listening');
       startListenNow();
     } else {
@@ -2179,7 +2241,7 @@
       })().then(function (ok) {
         if (!S.active || S.closing) return;
         if (!ok) {
-          setCaption(Xung() + ' nói đi, em đang nghe.');
+          setCaption('');
           startListenNow();
           watchLiveUpgrade();
         } else {

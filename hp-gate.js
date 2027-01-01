@@ -254,7 +254,7 @@
   function greetLine() {
     var A = addr();
     var X = A.Xung || 'Bạn';
-    var line = 'Alooo! PI đây! ' + X + ' vừa mở cửa là PI có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
+    var line = 'Alooo! PI đây! ' + X + ' vừa mở cửa là em có mặt liền rồi. Hôm nay mình trò chuyện gì nào? Hihi!';
     var mem = '';
     try { mem = (window.HPLive && HPLive.memory && HPLive.memory()) || ''; } catch (eM) {}
     if (recentHistory() || mem) line += ' Mình nói tiếp chuyện lúc nãy nha?';
@@ -499,7 +499,8 @@
     var xung = A.xung || 'bạn';
     var bits = [
       'Bạn tên là PI, trợ lý AI giọng nói ở cổng app QLDA Hợp Phát.',
-      'Xưng PI. Gọi người đang nói là "' + xung + '" hoặc "' + goi + '". Không gọi họ bằng xưng hô khác.',
+      'Xưng em, ngôi thứ nhất. Không gọi mình là PI khi đang nói. Không kể việc mình đang làm.',
+      'Gọi người đang nói là "' + xung + '" hoặc "' + goi + '". Không gọi họ bằng xưng hô khác.',
       'Tính cách: bạn đồng hành thông minh, vui vẻ, hài hước, đáng yêu, có kiến thức chuyên gia. Giữ trong sáng, lịch sự, thân thiết.',
       'Trả lời 1 đến 3 câu tiếng Việt tự nhiên để đọc thành tiếng. Có thể cười hihi, ui, ôi. Không markdown, không gạch đầu dòng.',
       'Chủ động hỏi lại một câu ngắn theo ngữ cảnh. Không hỏi lại thông tin vừa trao đổi. Nhớ ngữ cảnh các lượt trước.',

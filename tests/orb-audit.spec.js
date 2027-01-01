@@ -217,7 +217,7 @@ for (const role of ['owner', 'thi', 'unclaimed']) {
         if (role === 'unclaimed') {
           const cap = await page.locator('#kv-jarvis-caption').innerText();
           const chat = await page.locator('#kv-jarvis-chat').innerText();
-          expect(cap + chat).toMatch(/Kiến Vàng|chưa chọn tên|Đội/i);
+          expect(cap + chat).toMatch(/PI|chưa chọn tên|Đội/i);
           const toast = page.locator('#toast');
           if (await toast.isVisible().catch(() => false)) {
             expect(await toast.innerText()).not.toMatch(/chọn tên của mình ở trang Đội trước/i);
