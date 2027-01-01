@@ -212,6 +212,7 @@
         var lv = HPLive.levels() || {};
         mic = +lv.mic || 0;
         out = +lv.out || 0;
+        return { mic: mic, out: out, bands: lv.bands || null, interrupted: !!lv.interrupted };
       }
     } catch (e) {}
     try {
