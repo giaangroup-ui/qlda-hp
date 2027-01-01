@@ -2911,14 +2911,15 @@
   function bunnyEarPose(side, expr, perk, listen, t) {
     var raw = Math.max(0, perk);
     var up = Math.min(1.18, raw);
-    var rest = 1.22;
+    // Folded rest lies on the upper shoulder, with the tip hanging down the side.
+    var rest = 1.88;
     var upright = 0.46;
     var sad = expr === 'buon' || expr === 'khoc' || expr === 'buon_ngu';
     var angry = expr === 'tuc_gian' || expr === 'phan_no';
     var alert = expr === 'ngac_nhien' || expr === 'hung_phan';
-    if (sad) rest = 1.38;
+    if (sad) rest = 2.12;
     if (angry) {
-      rest = 0.58;
+      rest = 0.72;
       upright = 0.22;
     }
     if (alert) {
@@ -2931,12 +2932,12 @@
         rest = 0.18;
         up = 0.9;
       } else {
-        rest = 1.22;
+        rest = 1.88;
         up = 0.04;
       }
     }
     var rot = side * (rest + (upright - rest) * up);
-    if (expr === 'thac_mac' && side > 0) rot += 0.62 * (1 - Math.min(1, raw) * 0.45);
+    if (expr === 'thac_mac' && side > 0) rot += 0.28 * (1 - Math.min(1, raw) * 0.45);
     var swayAmp = angry ? 0.012 : 0.055;
     rot += Math.sin(t * 1.7 + side * 0.8) * swayAmp * (1 - Math.min(1, raw) * 0.65);
     if (raw > 0.35) rot += side * Math.sin(t * 21) * (0.018 + listen * 0.11);
@@ -2948,17 +2949,18 @@
   }
   function drawBunnySprite(ctx, img, meta, R, alpha) {
     if (!img || alpha < 0.02) return;
-    var px = (R * 0.82) / EAR_META.upLen;
+    var px = (R * 0.98) / EAR_META.upLen;
     ctx.save();
     ctx.globalAlpha *= alpha;
+    ctx.scale(1.22, 1);
     ctx.drawImage(img, -meta.ax * px, -meta.ay * px, meta.w * px, meta.h * px);
     ctx.restore();
   }
   function drawBunnyEar(ctx, side, R, expr, perk, listen, t) {
     var pose = bunnyEarPose(side, expr, perk, listen, t);
-    var root = side * 0.48;
+    var root = side * 0.36;
     ctx.save();
-    ctx.translate(Math.sin(root) * R * 0.72, -Math.cos(root) * R * 0.90);
+    ctx.translate(Math.sin(root) * R * 0.76, -Math.cos(root) * R * 0.98);
     ctx.rotate(pose.rot);
     if (side < 0) ctx.scale(-1, 1);
     drawBunnySprite(ctx, earFor(expr, 'fold'), EAR_META.fold, R, pose.fold);
@@ -3263,7 +3265,7 @@
     ctx.save();
     ctx.beginPath();
     ctx.rect(-css, -cssH, css * 2, cssH * 2);
-    ctx.arc(0, 0, R * 0.965, 0, Math.PI * 2, true);
+    ctx.arc(0, 0, R * 0.955, 0, Math.PI * 2, true);
     ctx.clip('evenodd');
     drawBunnyEars(ctx, R, expr, perk, listen, t);
     ctx.restore();
