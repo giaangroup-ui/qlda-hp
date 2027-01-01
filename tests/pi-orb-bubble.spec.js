@@ -37,7 +37,7 @@ async function boot(page, theme) {
 
 for (const theme of ['dark', 'light']) {
   test(`bubble expressions ${theme}`, async ({ page, browserName }) => {
-    test.setTimeout(90000);
+    test.setTimeout(120000);
     fs.mkdirSync(ART, { recursive: true });
     await boot(page, theme);
     const files = [];
@@ -59,7 +59,7 @@ for (const theme of ['dark', 'light']) {
         }
         KV_VOICE_SESSION.setEmotion(expr, 'test');
       }, id);
-      await page.waitForTimeout(340);
+      await page.waitForTimeout(380);
       await page.evaluate(() => {
         const c = document.getElementById('bubble-preview');
         KV_VOICE_SESSION.paintOrb(c, 'idle', { mic: 0.01, out: 0 });
@@ -68,12 +68,81 @@ for (const theme of ['dark', 'light']) {
       files.push(file);
     }
     if (browserName === 'webkit' && theme === 'dark') {
-      const list = files.join(' ');
       execFileSync('ffmpeg', ['-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3]hstack=4[r0];[4][5][6][7]hstack=4[r1];[8][9][10][11]hstack=4[r2];[12][13][14][15]hstack=4[r3];[r0][r1][r2][r3]vstack=4', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-sheet.png')]);
+      const refPath = path.join(__dirname, '..', 'docs', 'ref', 'orb-emotions-ref.png');
+      if (fs.existsSync(refPath)) {
+        execFileSync('ffmpeg', ['-y', '-i', refPath, '-i', path.join(ART, 'orb-bubble-sheet.png'), '-filter_complex', '[0]scale=1120:1120[ref];[1]scale=1120:1120[ours];[ref][ours]hstack', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-compare.png')]);
+      }
+      async function morphRow(from, to, tag) {
+        const shots = await page.evaluate(async ({ fromExpr, toExpr }) => {
+          const c = document.getElementById('bubble-preview');
+          KV_VOICE_SESSION.setEmotion(fromExpr, 'test');
+          await new Promise((resolve) => setTimeout(resolve, 420));
+          KV_VOICE_SESSION.setEmotion(toExpr, 'test');
+          const out = [];
+          const t0 = performance.now();
+          for (let i = 0; i < 6; i++) {
+            const target = t0 + i * 64;
+            while (performance.now() < target) await new Promise((resolve) => setTimeout(resolve, 4));
+            KV_VOICE_SESSION.paintOrb(c, 'idle', { mic: 0.01, out: 0 });
+            out.push(c.toDataURL('image/png'));
+          }
+          return out;
+        }, { fromExpr: from, toExpr: to });
+        return shots.map((data, i) => {
+          const raw = path.join('/tmp', `bubble-morph-${tag}-${i}-raw.png`);
+          const frame = path.join('/tmp', `bubble-morph-${tag}-${i}.png`);
+          fs.writeFileSync(raw, Buffer.from(data.split(',')[1], 'base64'));
+          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=280x280', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
+          return frame;
+        });
+      }
+      const morphA = await morphRow('vui_ve', 'tuc_gian', 'a');
+      const morphB = await morphRow('tuc_gian', 'cuoi_lon', 'b');
+      const morphFrames = morphA.concat(morphB);
+      execFileSync('ffmpeg', ['-y', ...morphFrames.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3][4][5]hstack=6[r0];[6][7][8][9][10][11]hstack=6[r1];[r0][r1]vstack=2', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-morph.png')]);
+      const morphProof = await page.evaluate(async () => {
+        const c = document.getElementById('bubble-preview');
+        function sample() {
+          const ctx = c.getContext('2d');
+          const img = ctx.getImageData(0, 0, c.width, c.height).data;
+          let r = 0, g = 0, b = 0, n = 0, hash = 0;
+          for (let i = 0; i < img.length; i += 32) {
+            r += img[i]; g += img[i + 1]; b += img[i + 2]; n++;
+            hash = (hash * 33 + img[i] + img[i + 1] * 3 + img[i + 2] * 7) >>> 0;
+          }
+          return { r: r / n, g: g / n, b: b / n, hash, emotion: c.dataset.emotion, canvases: document.querySelectorAll('#bubble-preview').length };
+        }
+        KV_VOICE_SESSION.setEmotion('vui_ve', 'test');
+        await new Promise((resolve) => setTimeout(resolve, 420));
+        KV_VOICE_SESSION.paintOrb(c, 'idle', { mic: 0.01, out: 0 });
+        const start = sample();
+        KV_VOICE_SESSION.setEmotion('tuc_gian', 'test');
+        await new Promise((resolve) => setTimeout(resolve, 160));
+        KV_VOICE_SESSION.paintOrb(c, 'idle', { mic: 0.01, out: 0 });
+        const mid = sample();
+        await new Promise((resolve) => setTimeout(resolve, 220));
+        KV_VOICE_SESSION.paintOrb(c, 'idle', { mic: 0.01, out: 0 });
+        const end = sample();
+        return { start, mid, end, sameCanvas: c.id === 'bubble-preview' };
+      });
+      expect(morphProof.sameCanvas).toBe(true);
+      expect(morphProof.start.emotion).toBe('vui_ve');
+      expect(morphProof.mid.emotion).toBe('tuc_gian');
+      expect(morphProof.end.emotion).toBe('tuc_gian');
+      expect(morphProof.mid.hash).not.toBe(morphProof.start.hash);
+      expect(morphProof.mid.hash).not.toBe(morphProof.end.hash);
+      expect(morphProof.mid.r).toBeGreaterThan(morphProof.start.r);
+      expect(morphProof.end.r).toBeGreaterThan(morphProof.mid.r - 2);
+      expect(morphProof.start.b).toBeGreaterThan(morphProof.end.b);
     }
     await page.evaluate(() => {
       const c = document.getElementById('bubble-preview');
       KV_VOICE_SESSION.setEmotion('vui_ve', 'test');
+    });
+    await page.waitForTimeout(380);
+    await page.evaluate(() => {
+      const c = document.getElementById('bubble-preview');
       for (let i = 0; i < 24; i++) KV_VOICE_SESSION.paintOrb(c, 'listening', { mic: 0.03, out: 0 });
     });
     await page.locator('#bubble-preview').screenshot({ path: path.join(ART, `orb-bubble-listening-${browserName}-${theme}.png`) });
@@ -89,6 +158,6 @@ for (const theme of ['dark', 'light']) {
       return { paintMs: Math.round(((performance.now() - t0) / 30) * 10) / 10, emotion: c.dataset.emotion };
     });
     console.log('BUBBLE_PERF', browserName, theme, JSON.stringify(perf));
-    expect(perf.paintMs).toBeLessThan(20);
+    expect(perf.paintMs).toBeLessThan(8);
   });
 }

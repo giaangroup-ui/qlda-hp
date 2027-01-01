@@ -2004,6 +2004,13 @@
     try {
       state = canonEmo(state);
       var cur = S.emo || { name: 'vui_ve', from: 'vui_ve', at: 0, until: 0, poke: 0 };
+      if ((cur.name || 'vui_ve') === state && Date.now() - (cur.at || 0) < 320) {
+        cur.until = (state === 'vui_ve' || state === 'buon_ngu') ? 0 : Date.now() + 5000;
+        cur.source = source || cur.source || 'local';
+        S.emo = cur;
+        S.lastLiveAt = Date.now();
+        return state;
+      }
       cur.from = cur.name || 'vui_ve';
       cur.name = state;
       cur.at = Date.now();
@@ -2011,6 +2018,7 @@
       cur.source = source || 'local';
       S.emo = cur;
       S.lastLiveAt = Date.now();
+      S.blinkAt = Date.now() + 1600;
       logEmotion(state, cur.source);
       return state;
     } catch (e) {
@@ -2103,74 +2111,322 @@
     var c = hexRgb(hex);
     return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + a + ')';
   }
+  var MORPH_MS = 320;
+  var POSE_KEYS = ['eyeOpenL', 'eyeOpenR', 'eyeRound', 'heart', 'star', 'angry', 'sadBrow', 'angryBrow', 'blush', 'blushAngry', 'mouthSmile', 'mouthOpen', 'mouthFrown', 'mouthSmall', 'mouthSmirk', 'tear', 'tearWide', 'fire', 'vein', 'spark', 'bang', 'qmark', 'zzz', 'handThumb', 'handWave', 'handPoint', 'handPray', 'handCup', 'sparkle', 'loveHearts', 'thinkDot', 'glance', 'lidHappy', 'lidSleep', 'lidSad', 'eyeTint'];
+  function hexHsl(hex) {
+    var c = hexRgb(hex);
+    var r = c.r / 255, g = c.g / 255, b = c.b / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (max === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return { h: h, s: s, l: l };
+  }
+  function hslHex(h, s, l) {
+    h = ((h % 360) + 360) % 360;
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    function hx(n) {
+      n = Math.max(0, Math.min(255, Math.round((n + m) * 255)));
+      return (n < 16 ? '0' : '') + n.toString(16);
+    }
+    return '#' + hx(r) + hx(g) + hx(b);
+  }
+  function mixHex(a, b, k) {
+    var A = hexHsl(a), B = hexHsl(b);
+    var dh = B.h - A.h;
+    if (dh > 180) dh -= 360;
+    if (dh < -180) dh += 360;
+    return hslHex(A.h + dh * k, A.s + (B.s - A.s) * k, A.l + (B.l - A.l) * k);
+  }
+  function easeMorph(k) {
+    k = Math.max(0, Math.min(1, k || 0));
+    return k * k * (3 - 2 * k);
+  }
+  function facePose(expr) {
+    expr = canonEmo(expr);
+    var p = {
+      color: EMO_COLOR[expr] || EMO_COLOR.vui_ve,
+      eyeOpenL: 1, eyeOpenR: 1, eyeRound: 0, heart: 0, star: 0, angry: 0,
+      sadBrow: 0, angryBrow: 0, blush: 1, blushAngry: 0,
+      mouthSmile: 0.92, mouthOpen: 0, mouthFrown: 0, mouthSmall: 0, mouthSmirk: 0,
+      tear: 0, tearWide: 0, fire: 0, vein: 0, spark: 0, bang: 0, qmark: 0, zzz: 0,
+      handThumb: 0, handWave: 0, handPoint: 0, handPray: 0, handCup: 0,
+      sparkle: 0, loveHearts: 0, thinkDot: 0, glance: 0,
+      lidHappy: 1, lidSleep: 0, lidSad: 0, eyeTint: 0
+    };
+    if (expr === 'cuoi_lon') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.mouthOpen = 0.95; p.spark = 1; p.lidHappy = 1; }
+    else if (expr === 'yeu_thuong') { p.heart = 1; p.loveHearts = 1; p.mouthSmile = 1; }
+    else if (expr === 'hung_phan') { p.star = 1; p.sparkle = 1; p.mouthSmile = 1; }
+    else if (expr === 'buon') { p.sadBrow = 1; p.mouthSmile = 0; p.mouthFrown = 1; p.tear = 0.42; p.blush = 0.35; p.eyeTint = 0.45; }
+    else if (expr === 'khoc') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 1; p.lidSad = 0; p.mouthSmile = 0; p.mouthOpen = 0.42; p.mouthFrown = 0.7; p.tear = 1; p.tearWide = 1; p.blush = 0.25; }
+    else if (expr === 'tuc_gian') { p.angry = 1; p.angryBrow = 1; p.vein = 1; p.mouthSmile = 0; p.mouthFrown = 1; p.blush = 0; p.blushAngry = 1; }
+    else if (expr === 'phan_no') { p.angry = 1; p.angryBrow = 1; p.fire = 1; p.mouthSmile = 0; p.mouthOpen = 0.46; p.blush = 0; p.blushAngry = 1; }
+    else if (expr === 'ngac_nhien') { p.eyeRound = 1; p.mouthSmile = 0.15; p.mouthOpen = 0.64; p.bang = 1; }
+    else if (expr === 'thac_mac') { p.glance = 1; p.qmark = 1; p.handPoint = 1; p.mouthSmile = 0.35; }
+    else if (expr === 'suy_nghi') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 0; p.lidSleep = 1; p.mouthSmile = 0; p.mouthSmall = 1; p.handPray = 1; p.thinkDot = 1; p.blush = 0.7; }
+    else if (expr === 'tinh_nghich') { p.eyeOpenR = 0; p.mouthSmile = 0.4; p.mouthSmirk = 1; p.spark = 0.55; }
+    else if (expr === 'dong_y') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.handThumb = 1; p.mouthSmile = 1; }
+    else if (expr === 'cam_on') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.handCup = 1; p.mouthSmile = 1; }
+    else if (expr === 'buon_ngu') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 0; p.lidSleep = 1; p.mouthSmile = 0; p.mouthSmall = 1; p.zzz = 1; p.blush = 0.55; }
+    else if (expr === 'chao_ban') { p.eyeOpenR = 0; p.handWave = 1; p.mouthSmile = 0.55; p.mouthSmirk = 0.8; }
+    return p;
+  }
+  function blendPose(a, b, k) {
+    var o = { color: mixHex(a.color, b.color, k) };
+    for (var i = 0; i < POSE_KEYS.length; i++) {
+      var key = POSE_KEYS[i];
+      o[key] = a[key] + (b[key] - a[key]) * k;
+    }
+    return o;
+  }
+  function livePose(expr, mixFrom, mix) {
+    var to = facePose(expr);
+    var fromName = mixFrom ? canonEmo(mixFrom) : expr;
+    if (!mixFrom || fromName === expr || mix == null || mix >= 1) return to;
+    return blendPose(facePose(fromName), to, easeMorph(mix));
+  }
 
-  function drawGlove(ctx, x, y, s, rot, wave) {
+  function drawHand(ctx, x, y, height, rot, pose, flip) {
+    var s = height / 92;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(rot + (wave || 0));
-    ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(245,250,255,0.96)';
-    ctx.strokeStyle = 'rgba(180,220,255,0.9)';
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(0, 6, 11, 13, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    for (var i = 0; i < 4; i++) {
+    ctx.rotate(rot || 0);
+    ctx.scale((flip ? -1 : 1) * s, s);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    var fill = ctx.createLinearGradient(-20, -48, 18, 36);
+    fill.addColorStop(0, '#ffffff');
+    fill.addColorStop(0.38, '#e7f4ff');
+    fill.addColorStop(1, '#8eb8ea');
+    ctx.strokeStyle = '#4d78b4';
+    ctx.lineWidth = 2.5;
+    function paint() {
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.stroke();
+    }
+    function finger(fx, fy, fw, fh, ang) {
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.rotate(ang || 0);
       ctx.beginPath();
-      ctx.ellipse(-7 + i * 4.6, -6, 2.3, 6.2, 0, 0, Math.PI * 2);
+      ctx.moveTo(-fw, 1);
+      ctx.lineTo(-fw, -fh + fw);
+      ctx.arc(0, -fh + fw, fw, Math.PI, 0, false);
+      ctx.lineTo(fw, 1);
+      ctx.quadraticCurveTo(fw, fw + 2, 0, fw + 3);
+      ctx.quadraticCurveTo(-fw, fw + 2, -fw, 1);
+      ctx.closePath();
+      paint();
+      ctx.strokeStyle = 'rgba(70,110,170,0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-fw * 0.45, -fh * 0.38);
+      ctx.quadraticCurveTo(0, -fh * 0.3, fw * 0.45, -fh * 0.38);
+      ctx.stroke();
+      ctx.strokeStyle = '#4d78b4';
+      ctx.lineWidth = 2.5;
+      ctx.restore();
+    }
+    function palm(rx, ry, py) {
+      ctx.beginPath();
+      ctx.ellipse(0, py, rx, ry, 0, 0, Math.PI * 2);
+      paint();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-rx * 0.28, py - ry * 0.18, rx * 0.32, ry * 0.24, -0.4, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.beginPath();
-    ctx.ellipse(10, 4, 3.2, 5.2, 0.6, 0, Math.PI * 2);
-    ctx.fill();
+    function cuff(cy) {
+      ctx.beginPath();
+      ctx.ellipse(0, cy, 16, 7, 0, 0, Math.PI * 2);
+      paint();
+    }
+    if (pose === 'thumb') {
+      cuff(38);
+      ctx.beginPath();
+      ctx.moveTo(-24, 6);
+      ctx.quadraticCurveTo(-28, 30, -10, 34);
+      ctx.lineTo(16, 34);
+      ctx.quadraticCurveTo(28, 30, 24, 8);
+      ctx.quadraticCurveTo(22, -6, 8, -8);
+      ctx.lineTo(-12, -6);
+      ctx.quadraticCurveTo(-24, -4, -24, 6);
+      ctx.closePath();
+      paint();
+      ctx.strokeStyle = 'rgba(70,110,170,0.7)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-16, 8); ctx.quadraticCurveTo(-4, 4, 14, 9);
+      ctx.moveTo(-16, 16); ctx.quadraticCurveTo(-2, 14, 16, 18);
+      ctx.moveTo(-14, 24); ctx.quadraticCurveTo(0, 24, 16, 26);
+      ctx.stroke();
+      ctx.strokeStyle = '#4d78b4';
+      ctx.lineWidth = 2.5;
+      finger(-2, -4, 9.2, 34, -0.12);
+      ctx.fillStyle = 'rgba(255,255,255,0.62)';
+      ctx.beginPath();
+      ctx.ellipse(-4, -24, 3.6, 8, -0.12, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (pose === 'point') {
+      cuff(30);
+      palm(17, 15, 10);
+      finger(-12, 8, 5, 16, 0.7);
+      finger(-3, 10, 4.8, 14, 0.15);
+      finger(6, 10, 4.6, 13, -0.1);
+      finger(1, -4, 5.2, 46, -0.18);
+      finger(16, 16, 5.6, 16, 1.05);
+    } else if (pose === 'pray') {
+      cuff(36);
+      palm(16, 18, 16);
+      finger(-8, 2, 5.4, 42, -0.04);
+      finger(-1, -2, 5.6, 48, 0.02);
+      finger(6, 0, 5.3, 44, 0.08);
+      finger(12, 8, 5, 28, 0.22);
+      ctx.strokeStyle = 'rgba(70,110,170,0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-10, 8); ctx.quadraticCurveTo(-2, 4, 10, 10);
+      ctx.moveTo(-9, 16); ctx.quadraticCurveTo(0, 14, 11, 18);
+      ctx.stroke();
+    } else if (pose === 'cup') {
+      palm(18, 14, 10);
+      finger(-14, 4, 5.2, 22, 0.55);
+      finger(-5, 0, 5.1, 24, 0.12);
+      finger(5, 1, 5, 22, -0.12);
+      finger(14, 6, 4.8, 18, -0.4);
+      finger(18, 16, 5.6, 15, 1.15);
+      cuff(26);
+    } else {
+      cuff(32);
+      palm(20, 17, 12);
+      finger(-16, 2, 5.5, 34, 0.16);
+      finger(-6, -4, 5.7, 40, 0.04);
+      finger(5, -4, 5.6, 38, -0.05);
+      finger(15, 2, 5.3, 32, -0.16);
+      finger(20, 16, 6.2, 18, 1.02);
+    }
     ctx.restore();
   }
 
-  function drawEye(ctx, x, y, kind, blink, glance, color) {
+  function drawEye(ctx, x, y, kind, blink, glance, color, eyeR, angry) {
     ctx.save();
     ctx.translate(x + glance, y);
-    if (blink || kind === 'closed' || kind === 'happy' || kind === 'sleep') {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3.2;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      if (kind === 'happy') ctx.arc(0, 2, 9, Math.PI * 1.15, Math.PI * 1.85);
-      else if (kind === 'sad') ctx.arc(0, -2, 9, 0.2, Math.PI - 0.2);
-      else ctx.arc(0, 0, 9, 0.15, Math.PI - 0.15);
-      ctx.stroke();
+    var closed = blink || kind === 'closed' || kind === 'happy' || kind === 'sleep' || kind === 'sadclosed';
+    if (closed) {
+      drawLid(ctx, 0, 0, eyeR, color, kind === 'happy' ? 1 : 0, kind === 'sleep' ? 1 : 0, kind === 'sadclosed' ? 1 : 0);
       ctx.restore();
       return;
     }
-    var glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 16);
-    glow.addColorStop(0, 'rgba(255,255,255,0.95)');
-    glow.addColorStop(0.35, color);
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = glow;
+    if (angry) ctx.rotate(x < 0 ? 0.32 : -0.32);
+    var ry = eyeR * (kind === 'round' ? 1.18 : 1.12);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = rgba(color, 0.42);
     ctx.beginPath();
-    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, eyeR * 1.1, ry * 1.1, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#071018';
+    ctx.shadowBlur = 0;
+    ctx.save();
     ctx.beginPath();
-    ctx.ellipse(0, 1, 12, kind === 'round' ? 14 : 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, eyeR, ry, 0, 0, Math.PI * 2);
+    ctx.clip();
+    var ball = ctx.createRadialGradient(-eyeR * 0.16, -eyeR * 0.28, eyeR * 0.04, 0, eyeR * 0.06, eyeR * 1.05);
+    ball.addColorStop(0, '#ffffff');
+    ball.addColorStop(0.14, '#d8f8ff');
+    ball.addColorStop(0.34, '#7ee4ff');
+    ball.addColorStop(0.58, color);
+    ball.addColorStop(0.82, '#0d4f9a');
+    ball.addColorStop(1, '#041428');
+    ctx.fillStyle = ball;
+    ctx.fillRect(-eyeR * 1.2, -ry * 1.2, eyeR * 2.4, ry * 2.4);
+    var lower = ctx.createRadialGradient(0, eyeR * 0.42, eyeR * 0.02, 0, eyeR * 0.22, eyeR * 0.7);
+    lower.addColorStop(0, 'rgba(255,255,255,0.95)');
+    lower.addColorStop(0.4, 'rgba(170,236,255,0.7)');
+    lower.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lower;
+    ctx.beginPath();
+    ctx.ellipse(0, eyeR * 0.3, eyeR * 0.7, ry * 0.38, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = color;
+    ctx.fillStyle = '#050814';
     ctx.beginPath();
-    ctx.ellipse(0, 1.5, 9, kind === 'round' ? 10.5 : 9.4, 0, 0, Math.PI * 2);
+    ctx.ellipse(eyeR * 0.02, eyeR * 0.02, eyeR * 0.34, ry * 0.4, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#041018';
+    ctx.fillStyle = 'rgba(255,255,255,0.98)';
     ctx.beginPath();
-    ctx.arc(0.4, 2, 4.4, 0, Math.PI * 2);
+    ctx.ellipse(-eyeR * 0.28, -eyeR * 0.32, eyeR * 0.28, eyeR * 0.2, -0.45, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.beginPath();
-    ctx.arc(-3.2, -2.2, 3, 0, Math.PI * 2);
+    ctx.arc(eyeR * 0.26, eyeR * 0.22, eyeR * 0.09, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-    ctx.lineWidth = 1.1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = Math.max(1.4, eyeR * 0.06);
     ctx.beginPath();
-    ctx.moveTo(-8, -7);
-    ctx.quadraticCurveTo(-2, -12, 6, -8);
+    ctx.arc(0, eyeR * 0.08, eyeR * 0.62, 0.35, Math.PI - 0.35);
+    ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = rgba(color, 0.98);
+    ctx.lineWidth = Math.max(2, eyeR * 0.1);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, eyeR, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = Math.max(1.8, eyeR * 0.08);
+    ctx.lineCap = 'round';
+    var side = x < 0 ? -1 : 1;
+    ctx.beginPath();
+    ctx.moveTo(side * eyeR * 0.62, -eyeR * 0.7);
+    ctx.quadraticCurveTo(side * eyeR * 1.22, -eyeR * 1.08, side * eyeR * 0.48, -eyeR * 1.28);
+    ctx.moveTo(side * eyeR * 0.38, -eyeR * 0.86);
+    ctx.quadraticCurveTo(side * eyeR * 1.08, -eyeR * 1.28, side * eyeR * 0.16, -eyeR * 1.32);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawAngryEye(ctx, x, y, eyeR, color, flip) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(flip ? -1 : 1, 1);
+    ctx.rotate(-0.42);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    var g = ctx.createRadialGradient(-eyeR * 0.1, -eyeR * 0.08, eyeR * 0.04, 0, 0, eyeR * 1.05);
+    g.addColorStop(0, '#fff4c4');
+    g.addColorStop(0.28, color);
+    g.addColorStop(0.7, '#ff4a12');
+    g.addColorStop(1, '#7a1400');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, eyeR * 1.12, eyeR * 0.72, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#2a0800';
+    ctx.beginPath();
+    ctx.ellipse(eyeR * 0.04, eyeR * 0.04, eyeR * 0.28, eyeR * 0.26, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.ellipse(-eyeR * 0.28, -eyeR * 0.18, eyeR * 0.18, eyeR * 0.1, -0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,230,180,0.9)';
+    ctx.lineWidth = Math.max(1.6, eyeR * 0.08);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, eyeR * 1.12, eyeR * 0.72, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -2179,84 +2435,399 @@
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(s, s);
-    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    var g = ctx.createRadialGradient(-4, -6, 1, 0, 2, 18);
+    g.addColorStop(0, '#fff4fb');
+    g.addColorStop(0.28, '#ff9adf');
+    g.addColorStop(0.7, color);
+    g.addColorStop(1, '#d01878');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.moveTo(0, 6);
-    ctx.bezierCurveTo(-10, -2, -6, -10, 0, -4);
-    ctx.bezierCurveTo(6, -10, 10, -2, 0, 6);
+    ctx.moveTo(0, 13);
+    ctx.bezierCurveTo(-22, 2, -15, -20, 0, -8);
+    ctx.bezierCurveTo(15, -20, 22, 2, 0, 13);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,236,248,0.95)';
+    ctx.lineWidth = 1.7;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(-6, -5, 3.4, 2.4, -0.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
 
-  function drawStar(ctx, x, y, s, color) {
+  function drawStar4(ctx, x, y, s, color) {
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+    var g = ctx.createRadialGradient(-s * 0.08, -s * 0.12, 1, 0, 0, s);
+    g.addColorStop(0, '#fffef6');
+    g.addColorStop(0.32, '#ffe9a4');
+    g.addColorStop(0.72, color);
+    g.addColorStop(1, '#f0a020');
+    ctx.fillStyle = g;
     ctx.beginPath();
-    for (var i = 0; i < 5; i++) {
-      var a = -Math.PI / 2 + i * Math.PI * 2 / 5;
-      var b = a + Math.PI / 5;
-      ctx.lineTo(Math.cos(a) * s, Math.sin(a) * s);
-      ctx.lineTo(Math.cos(b) * s * 0.42, Math.sin(b) * s * 0.42);
-    }
-    ctx.closePath();
+    ctx.moveTo(0, -s);
+    ctx.quadraticCurveTo(s * 0.14, -s * 0.14, s, 0);
+    ctx.quadraticCurveTo(s * 0.14, s * 0.14, 0, s);
+    ctx.quadraticCurveTo(-s * 0.14, s * 0.14, -s, 0);
+    ctx.quadraticCurveTo(-s * 0.14, -s * 0.14, 0, -s);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#fffef8';
+    ctx.beginPath();
+    ctx.arc(-s * 0.06, -s * 0.08, s * 0.13, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  function glowText(ctx, text, x, y, size, color) {
+    ctx.save();
+    ctx.font = '800 ' + size + 'px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = Math.max(5, size * 0.18);
+    ctx.strokeStyle = color;
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+  }
+
+  function drawFlame(ctx, x, y, h, ang, t, seed) {
+    var flick = 0.74 + 0.26 * Math.sin(t * 12 + seed * 1.7);
+    var sway = Math.sin(t * 8 + seed) * 0.22;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang + sway);
+    var outer = ctx.createLinearGradient(0, h * 0.18, 0, -h * flick);
+    outer.addColorStop(0, 'rgba(190,24,0,0.15)');
+    outer.addColorStop(0.28, 'rgba(255,56,8,0.95)');
+    outer.addColorStop(0.64, 'rgba(255,128,18,0.98)');
+    outer.addColorStop(1, 'rgba(255,214,78,1)');
+    ctx.fillStyle = outer;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.12);
+    ctx.quadraticCurveTo(-h * 0.42, -h * 0.08 * flick, -h * 0.12, -h * 0.55 * flick);
+    ctx.quadraticCurveTo(0, -h * 1.05 * flick, h * 0.1, -h * 0.62 * flick);
+    ctx.quadraticCurveTo(h * 0.4, -h * 0.16 * flick, 0, h * 0.12);
+    ctx.fill();
+    var mid = ctx.createLinearGradient(0, 0, 0, -h * 0.7 * flick);
+    mid.addColorStop(0, 'rgba(255,100,12,0.15)');
+    mid.addColorStop(0.55, 'rgba(255,176,36,0.95)');
+    mid.addColorStop(1, 'rgba(255,244,160,1)');
+    ctx.fillStyle = mid;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.02);
+    ctx.quadraticCurveTo(-h * 0.18, -h * 0.2 * flick, 0, -h * 0.68 * flick);
+    ctx.quadraticCurveTo(h * 0.18, -h * 0.18 * flick, 0, h * 0.02);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawAngerVein(ctx, x, y, s) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(s, s);
+    ctx.strokeStyle = '#ff2a3a';
+    ctx.shadowColor = '#ff4050';
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 5.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-16, -2);
+    ctx.quadraticCurveTo(-8, -16, 0, -4);
+    ctx.quadraticCurveTo(8, -16, 16, -2);
+    ctx.moveTo(-16, 6);
+    ctx.quadraticCurveTo(-8, 18, 0, 8);
+    ctx.quadraticCurveTo(8, 18, 16, 6);
+    ctx.moveTo(-4, -16);
+    ctx.quadraticCurveTo(-16, -8, -6, 0);
+    ctx.quadraticCurveTo(-16, 8, -4, 16);
+    ctx.moveTo(4, -16);
+    ctx.quadraticCurveTo(16, -8, 6, 0);
+    ctx.quadraticCurveTo(16, 8, 4, 16);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawOrbit(ctx, R, color, front, t, fx) {
+    ctx.save();
+    ctx.rotate(-0.46);
+    ctx.lineCap = 'round';
+    ctx.shadowColor = color;
+    ctx.shadowBlur = front ? 14 : 8;
+    ctx.strokeStyle = rgba(color, front ? 0.95 : 0.55);
+    ctx.lineWidth = Math.max(front ? 3.4 : 2.4, R * (front ? 0.034 : 0.024));
+    ctx.beginPath();
+    if (front) ctx.ellipse(0, R * 0.02, R * 1.26, R * 0.36, 0, 0.08, Math.PI - 0.08);
+    else ctx.ellipse(0, R * 0.02, R * 1.26, R * 0.36, 0, Math.PI + 0.08, Math.PI * 2 - 0.08);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+    ctx.lineWidth = Math.max(1.1, R * 0.01);
+    ctx.beginPath();
+    if (front) ctx.ellipse(0, R * 0.02, R * 1.26, R * 0.36, 0, 0.12, Math.PI - 0.12);
+    else ctx.ellipse(0, R * 0.02, R * 1.26, R * 0.36, 0, Math.PI + 0.14, Math.PI * 2 - 0.14);
+    ctx.stroke();
+    if (fx) {
+      var streak = (t * 0.62) % 1;
+      var sa = front ? (0.12 + streak * (Math.PI - 0.24)) : (Math.PI + 0.12 + streak * (Math.PI - 0.24));
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(Math.cos(sa) * R * 1.26, R * 0.02 + Math.sin(sa) * R * 0.36, Math.max(2.6, R * 0.028), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.restore();
+  }
+
+  function drawLid(ctx, x, y, eyeR, color, happy, sleep, sad) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.lineCap = 'round';
+    function arcLid(alpha, cy, rad, a0, a1) {
+      if (alpha < 0.02) return;
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 18;
+      ctx.strokeStyle = mixHex(color, '#f4fbff', 0.4);
+      ctx.lineWidth = Math.max(9, eyeR * 0.54);
+      ctx.beginPath();
+      ctx.arc(0, cy, rad, a0, a1);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = Math.max(2.4, eyeR * 0.14);
+      ctx.beginPath();
+      ctx.arc(0, cy - eyeR * 0.04, rad * 0.84, a0 + 0.06, a1 - 0.06);
+      ctx.stroke();
+      ctx.restore();
+    }
+    arcLid(happy, eyeR * 0.42, eyeR * 1.2, Math.PI * 1.12, Math.PI * 1.88);
+    arcLid(Math.max(sleep, sad) * (1 - happy * 0.85), sad > sleep ? -eyeR * 0.02 : eyeR * 0.02, eyeR * 1.16, sad > sleep ? 0.22 : 0.18, sad > sleep ? Math.PI - 0.22 : Math.PI - 0.18);
+    ctx.restore();
+  }
+
+  function drawLiveEye(ctx, x, y, open, pose, glance, blink, eyeR, color) {
+    var o = blink ? Math.min(open, 0.04) : open;
+    var special = Math.max(pose.heart, pose.star, pose.angry);
+    var body = Math.max(0, 1 - special);
+    var shown = o * body;
+    if (shown > 0.03) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, 0.35 + shown * 0.8);
+      ctx.translate(x, y);
+      ctx.scale(1 + (1 - shown) * 0.16, 0.08 + 0.92 * shown);
+      ctx.translate(-x, -y);
+      var eyeColor = mixHex('#5ad0ff', '#9ad8ff', pose.eyeTint);
+      drawEye(ctx, x, y, pose.eyeRound > 0.45 ? 'round' : 'open', false, glance * shown, eyeColor, eyeR * (1 + pose.eyeRound * 0.1), false);
+      ctx.restore();
+    }
+    if (body > 0.02 && o < 0.97) {
+      ctx.save();
+      ctx.globalAlpha *= body * Math.min(1, (1 - o) * 1.15);
+      drawLid(ctx, x, y, eyeR, color, pose.lidHappy, pose.lidSleep, pose.lidSad);
+      ctx.restore();
+    }
+    if (pose.heart > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, pose.heart * 1.05);
+      ctx.translate(x, y);
+      ctx.scale(0.42 + 0.58 * pose.heart, 0.16 + 0.84 * pose.heart * Math.max(0.2, o));
+      ctx.translate(-x, -y);
+      drawHeart(ctx, x, y, eyeR * 0.072, '#ff4fbf');
+      ctx.restore();
+    }
+    if (pose.star > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, pose.star * 1.05);
+      ctx.translate(x, y);
+      ctx.scale(0.38 + 0.62 * pose.star, 0.14 + 0.86 * pose.star * Math.max(0.2, o));
+      ctx.translate(-x, -y);
+      drawStar4(ctx, x, y, eyeR * 1.28, '#ffe27a');
+      ctx.restore();
+    }
+    if (pose.angry > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, pose.angry * 1.05);
+      ctx.translate(x, y);
+      ctx.scale(0.62 + 0.38 * pose.angry, 0.12 + 0.88 * pose.angry * Math.max(0.18, o));
+      ctx.translate(-x, -y);
+      var angryColor = mixHex('#ff8a28', '#ffe566', pose.fire);
+      drawAngryEye(ctx, x, y + eyeR * 0.02, eyeR * (1.08 + pose.fire * 0.1), angryColor, x > 0);
+      ctx.restore();
+    }
+    if (special > 0.2 && o < 0.9) {
+      ctx.save();
+      ctx.globalAlpha *= (1 - o) * special;
+      drawLid(ctx, x, y, eyeR, color, pose.lidHappy, pose.lidSleep, pose.lidSad);
+      ctx.restore();
+    }
+  }
+
+  function drawLiveMouth(ctx, mouthY, mouthW, pose, speak) {
+    var open = Math.max(pose.mouthOpen, speak > 0.08 ? Math.min(1, speak) * (1 - pose.mouthSmall * 0.65) : 0);
+    var curve = pose.mouthSmile - pose.mouthFrown * 1.2 + pose.mouthSmirk * 0.22;
+    var small = pose.mouthSmall;
+    var openK = Math.max(0, Math.min(1, (open - 0.04) / 0.28));
+    var smallK = Math.max(0, Math.min(1, (small - 0.2) / 0.5)) * (1 - openK);
+    ctx.shadowColor = '#ff6aa8';
+    ctx.shadowBlur = 12;
+    if (smallK > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= smallK;
+      ctx.fillStyle = '#ff8ec0';
+      ctx.beginPath();
+      ctx.ellipse(pose.mouthSmirk * mouthW * 0.08, mouthY, mouthW * (0.1 + 0.08 * small), mouthW * (0.08 + 0.07 * small), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (openK < 0.98 && smallK < 0.98) {
+      ctx.save();
+      ctx.globalAlpha *= (1 - openK) * (1 - smallK);
+      var bend = mouthW * (0.22 + curve * 0.52);
+      var mw0 = mouthW * (0.5 + Math.max(0, curve) * 0.12);
+      ctx.fillStyle = '#ff6eaa';
+      ctx.beginPath();
+      ctx.moveTo(-mw0, mouthY - 1);
+      ctx.quadraticCurveTo(0, mouthY + bend, mw0, mouthY - 1);
+      ctx.quadraticCurveTo(0, mouthY + bend * 0.22, -mw0, mouthY - 1);
+      ctx.fill();
+      if (curve > 0.2) {
+        ctx.fillStyle = '#9a2458';
+        ctx.beginPath();
+        ctx.ellipse(0, mouthY + mouthW * 0.14, mouthW * 0.18 * curve, mouthW * 0.09, 0, 0, Math.PI);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (openK > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= openK;
+      var mw = mouthW * (0.38 + open * 0.52);
+      var mh = mouthW * (0.1 + open * 0.82);
+      if (pose.mouthSmile > 0.55 && open > 0.55) {
+        mw = mouthW * (0.55 + open * 0.4);
+        mh = mouthW * (0.28 + open * 0.52);
+      }
+      var lift = curve * mh * 0.12;
+      ctx.fillStyle = '#ff5f9a';
+      ctx.beginPath();
+      ctx.moveTo(-mw, mouthY - mh * 0.12 - lift);
+      ctx.quadraticCurveTo(0, mouthY - mh * 0.48 - lift, mw, mouthY - mh * 0.12 - lift);
+      ctx.quadraticCurveTo(mw * 0.82, mouthY + mh, 0, mouthY + mh * 1.02);
+      ctx.quadraticCurveTo(-mw * 0.82, mouthY + mh, -mw, mouthY - mh * 0.12 - lift);
+      ctx.fill();
+      ctx.fillStyle = '#8a1848';
+      ctx.beginPath();
+      ctx.ellipse(0, mouthY + mh * 0.2, mw * 0.46, mh * 0.38, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,230,240,0.78)';
+      ctx.beginPath();
+      ctx.ellipse(-mw * 0.2, mouthY - mh * 0.02, mw * 0.16, mh * 0.09, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.shadowBlur = 0;
   }
 
   function paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, expr, mixFrom, mix) {
-    var color = EMO_COLOR[expr] || EMO_COLOR.vui_ve;
+    var pose = livePose(expr, mixFrom, mix);
+    var color = pose.color;
     var listen = phase === 'listening' ? energy : 0;
     var speak = phase === 'speaking' ? energy : 0;
     var fx = S.fx == null ? 1 : S.fx;
-    var R = css * 0.34;
-    var bob = Math.sin(t * 1.6) * css * 0.012;
+    var R = css * 0.338;
+    var D = R * 2;
+    var eyeR = D * 0.148;
+    var eyeDx = D * 0.208;
+    var eyeY = -R * 0.14;
+    var bob = Math.sin(t * 1.6) * css * 0.006;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (ctx.globalAlpha >= 1) ctx.clearRect(0, 0, css, css);
     ctx.save();
     ctx.translate(css / 2, css / 2 + bob);
-    ctx.globalCompositeOperation = 'source-over';
 
-    if (expr === 'phan_no') {
-      for (var f = 0; f < 10; f++) {
-        var fa = (f / 10) * Math.PI * 2 + t * 1.4;
-        var fr = R * (1.02 + 0.08 * Math.abs(Math.sin(t * 8 + f)));
-        ctx.fillStyle = f % 2 ? 'rgba(255,90,20,0.55)' : 'rgba(255,180,40,0.45)';
-        ctx.beginPath();
-        ctx.ellipse(Math.cos(fa) * fr, Math.sin(fa) * fr, 7, 14, fa, 0, Math.PI * 2);
-        ctx.fill();
+    var bloom = ctx.createRadialGradient(0, 0, R * 0.62, 0, 0, R * 1.48);
+    bloom.addColorStop(0, 'rgba(0,0,0,0)');
+    bloom.addColorStop(0.7, rgba(color, 0.12 + listen * 0.08));
+    bloom.addColorStop(0.9, rgba(color, 0.26 + listen * 0.1));
+    bloom.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bloom;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 1.48, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (pose.fire > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.fire;
+      ctx.shadowColor = '#ff6a18';
+      ctx.shadowBlur = 18;
+      var flames = fx ? 22 : 14;
+      for (var f = 0; f < flames; f++) {
+        var fa = -Math.PI * 0.98 + (f / (flames - 1)) * Math.PI * 1.96;
+        var top = Math.max(0, -Math.sin(fa));
+        var tall = (0.34 + 0.58 * top + 0.08 * Math.sin(f * 2.1 + t)) * (0.35 + 0.65 * pose.fire);
+        drawFlame(ctx, Math.cos(fa) * R * 0.96, Math.sin(fa) * R * 0.96, R * tall, fa + Math.PI / 2, t, f);
       }
+      ctx.strokeStyle = 'rgba(255,120,24,0.55)';
+      ctx.lineWidth = Math.max(6, R * 0.08);
+      ctx.beginPath();
+      ctx.arc(0, 0, R * 1.02, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.restore();
     }
 
-    ctx.save();
-    ctx.rotate(-0.42);
-    ctx.strokeStyle = rgba(color, 0.35 + listen * 0.45);
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, R * 1.28, R * 0.38, 0, Math.PI, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
+    drawOrbit(ctx, R, color, false, t, fx);
 
-    var glass = ctx.createRadialGradient(-R * 0.2, -R * 0.25, R * 0.1, 0, 0, R);
-    glass.addColorStop(0, 'rgba(18,28,48,0.15)');
-    glass.addColorStop(0.72, 'rgba(4,8,16,0.82)');
-    glass.addColorStop(1, rgba(color, 0.18));
+    var glass = ctx.createRadialGradient(-R * 0.2, -R * 0.26, R * 0.05, 0, R * 0.06, R);
+    glass.addColorStop(0, 'rgba(16,40,82,0.38)');
+    glass.addColorStop(0.42, 'rgba(5,12,28,0.78)');
+    glass.addColorStop(0.82, 'rgba(2,6,16,0.92)');
+    glass.addColorStop(1, rgba(color, 0.62));
     ctx.fillStyle = glass;
+    ctx.beginPath();
+    ctx.arc(0, 0, R, 0, Math.PI * 2);
+    ctx.fill();
+
+    var fres = ctx.createRadialGradient(0, 0, R * 0.68, 0, 0, R);
+    fres.addColorStop(0, 'rgba(0,0,0,0)');
+    fres.addColorStop(0.78, rgba(color, 0.05));
+    fres.addColorStop(0.92, rgba(color, 0.38));
+    fres.addColorStop(1, rgba(color, 0.92));
+    ctx.fillStyle = fres;
     ctx.beginPath();
     ctx.arc(0, 0, R, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.save();
     ctx.beginPath();
-    ctx.arc(0, 0, R * 0.96, 0, Math.PI * 2);
+    ctx.arc(0, 0, R * 0.97, 0, Math.PI * 2);
+    ctx.arc(0, 0, R * 0.82, 0, Math.PI * 2, true);
+    ctx.clip('evenodd');
+    ctx.beginPath();
+    ctx.rect(-R, R * 0.08, R * 2, R * 1.05);
     ctx.clip();
-    ctx.strokeStyle = rgba(color, 0.55 + listen * 0.35);
+    ctx.strokeStyle = rgba(color, 0.18 + listen * 0.08);
     ctx.lineWidth = 1;
     var traces = [
-      [-0.62, -0.18, -0.28, -0.18, -0.28, 0.22],
-      [0.62, -0.18, 0.28, -0.18, 0.28, 0.22],
-      [-0.42, 0.48, 0, 0.48, 0.42, 0.48],
-      [-0.5, -0.42, 0.5, -0.42]
+      [-0.9, 0.16, -0.9, 0.36, -0.8, 0.36, -0.8, 0.58],
+      [0.9, 0.18, 0.9, 0.38, 0.8, 0.38, 0.8, 0.6],
+      [-0.7, 0.72, -0.46, 0.72, -0.46, 0.88, -0.22, 0.88],
+      [0.7, 0.72, 0.46, 0.72, 0.46, 0.88, 0.22, 0.88],
+      [-0.16, 0.93, 0.16, 0.93]
     ];
     for (var tr = 0; tr < traces.length; tr++) {
       var pts = traces[tr];
@@ -2264,20 +2835,47 @@
       ctx.moveTo(pts[0] * R, pts[1] * R);
       for (var pi = 2; pi < pts.length; pi += 2) ctx.lineTo(pts[pi] * R, pts[pi + 1] * R);
       ctx.stroke();
-      if (fx) {
-        var pulse = (t * 0.55 + tr * 0.2) % 1;
-        var px = pts[0] * R + (pts[pts.length - 2] * R - pts[0] * R) * pulse;
-        var py = pts[1] * R + (pts[pts.length - 1] * R - pts[1] * R) * pulse;
-        ctx.fillStyle = rgba(color, 0.85);
+      ctx.fillStyle = rgba(color, 0.32);
+      for (var ni = 0; ni < pts.length; ni += 2) {
         ctx.beginPath();
-        ctx.arc(px, py, 2.1, 0, Math.PI * 2);
+        ctx.arc(pts[ni] * R, pts[ni + 1] * R, 1.15, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = rgba(color, 0.8);
-      ctx.beginPath();
-      ctx.arc(pts[0] * R, pts[1] * R, 1.6, 0, Math.PI * 2);
-      ctx.fill();
+      if (fx) {
+        var segs = (pts.length / 2) - 1;
+        var pulse = (t * 0.34 + tr * 0.19) % 1;
+        var seg = Math.min(segs - 1, Math.floor(pulse * segs));
+        var local = pulse * segs - seg;
+        var ax = pts[seg * 2] * R, ay = pts[seg * 2 + 1] * R;
+        var bx = pts[seg * 2 + 2] * R, by = pts[seg * 2 + 3] * R;
+        ctx.fillStyle = 'rgba(230,250,255,0.7)';
+        ctx.beginPath();
+        ctx.arc(ax + (bx - ax) * local, ay + (by - ay) * local, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
+    ctx.restore();
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.98, 0, Math.PI * 2);
+    ctx.clip();
+    var topGlow = ctx.createRadialGradient(0, -R * 0.7, 1, 0, -R * 0.66, R * 0.36);
+    topGlow.addColorStop(0, 'rgba(255,255,255,0.9)');
+    topGlow.addColorStop(0.4, rgba(color, 0.45));
+    topGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = topGlow;
+    ctx.beginPath();
+    ctx.ellipse(0, -R * 0.68, R * 0.34, R * 0.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+    var baseGlow = ctx.createRadialGradient(0, R * 0.78, 1, 0, R * 0.82, R * 0.42);
+    baseGlow.addColorStop(0, 'rgba(255,255,255,0.72)');
+    baseGlow.addColorStop(0.34, rgba(color, 0.8));
+    baseGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = baseGlow;
+    ctx.beginPath();
+    ctx.ellipse(0, R * 0.8, R * 0.4, R * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
     var blink = false;
@@ -2286,174 +2884,282 @@
       blink = Date.now() < S.blinkAt + 140;
       if (Date.now() > S.blinkAt + 140) S.blinkAt = Date.now() + 3000 + Math.floor(Math.random() * 3000);
     }
-    var glance = Math.sin(t * 0.7) * 2.2 + (phase === 'listening' ? 1.2 : 0);
-    var eyeKind = 'open';
-    if (expr === 'cuoi_lon' || expr === 'dong_y' || expr === 'cam_on') eyeKind = 'happy';
-    if (expr === 'suy_nghi' || expr === 'buon_ngu') eyeKind = 'sleep';
-    if (expr === 'buon' || expr === 'khoc') eyeKind = 'sad';
-    if (expr === 'ngac_nhien') eyeKind = 'round';
-    if (expr === 'yeu_thuong') eyeKind = 'heart';
-    if (expr === 'hung_phan') eyeKind = 'star';
-    var eyeY = -R * 0.06;
-    var eyeDx = R * 0.30;
-    if (eyeKind === 'heart') {
-      drawHeart(ctx, -eyeDx, eyeY, 1.15, '#ff4fbf');
-      drawHeart(ctx, eyeDx, eyeY, 1.15, '#ff4fbf');
-    } else if (eyeKind === 'star') {
-      drawStar(ctx, -eyeDx, eyeY, 11, '#ffe27a');
-      drawStar(ctx, eyeDx, eyeY, 11, '#ffe27a');
-    } else {
-      drawEye(ctx, -eyeDx, eyeY, eyeKind, blink && eyeKind === 'open', glance, expr === 'phan_no' ? '#ffe566' : color);
-      if (expr === 'tinh_nghich') drawEye(ctx, eyeDx, eyeY, 'closed', true, glance, color);
-      else drawEye(ctx, eyeDx, eyeY, eyeKind, blink && eyeKind === 'open', glance, expr === 'phan_no' ? '#ffe566' : color);
-    }
-    if (expr === 'tuc_gian' || expr === 'phan_no') {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 3;
+    var glance = Math.sin(t * 0.7) * (eyeR * 0.035) + (phase === 'listening' ? eyeR * 0.025 : 0) + pose.glance * eyeR * 0.18;
+    var eyeShift = pose.sadBrow * eyeR * 0.06 - pose.glance * eyeR * 0.08;
+    drawLiveEye(ctx, -eyeDx, eyeY + eyeShift, pose.eyeOpenL, pose, glance, blink && pose.eyeOpenL > 0.7, eyeR, color);
+    drawLiveEye(ctx, eyeDx, eyeY + eyeShift, pose.eyeOpenR, pose, glance, blink && pose.eyeOpenR > 0.7, eyeR, color);
+
+    if (pose.sadBrow > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.sadBrow;
+      ctx.strokeStyle = '#e7f6ff';
+      ctx.lineWidth = Math.max(3.2, eyeR * 0.15);
       ctx.lineCap = 'round';
+      ctx.shadowColor = '#bfe6ff';
+      ctx.shadowBlur = 8;
       ctx.beginPath();
-      ctx.moveTo(-eyeDx - 10, eyeY - 14);
-      ctx.lineTo(-eyeDx + 8, eyeY - 8);
-      ctx.moveTo(eyeDx + 10, eyeY - 14);
-      ctx.lineTo(eyeDx - 8, eyeY - 8);
+      ctx.moveTo(-eyeDx - eyeR * 0.9, eyeY - eyeR * 0.42);
+      ctx.quadraticCurveTo(-eyeDx - eyeR * 0.05, eyeY - eyeR * 1.08, -eyeDx + eyeR * 0.72, eyeY - eyeR * 0.55);
+      ctx.moveTo(eyeDx + eyeR * 0.9, eyeY - eyeR * 0.42);
+      ctx.quadraticCurveTo(eyeDx + eyeR * 0.05, eyeY - eyeR * 1.08, eyeDx - eyeR * 0.72, eyeY - eyeR * 0.55);
       ctx.stroke();
-    }
-    if (expr === 'tuc_gian') {
-      ctx.strokeStyle = '#ff6b6b';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(R * 0.42, -R * 0.42);
-      ctx.lineTo(R * 0.5, -R * 0.52);
-      ctx.lineTo(R * 0.46, -R * 0.58);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = 'rgba(255,120,170,0.85)';
-    for (var b = 0; b < 3; b++) {
-      ctx.save();
-      ctx.translate(-R * 0.42 + b * 4, R * 0.16);
-      ctx.rotate(-0.6);
-      ctx.fillRect(0, 0, 2.2, 7);
-      ctx.restore();
-      ctx.save();
-      ctx.translate(R * 0.34 + b * 4, R * 0.16);
-      ctx.rotate(-0.6);
-      ctx.fillRect(0, 0, 2.2, 7);
       ctx.restore();
     }
-
-    var mouthOpen = speak > 0.18 ? Math.min(1, speak) : 0;
-    ctx.fillStyle = expr === 'phan_no' ? '#ffd0d0' : '#ff8ec8';
-    ctx.strokeStyle = '#ff8ec8';
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = 'round';
-    if (expr === 'ngac_nhien' || expr === 'khoc' || mouthOpen > 0.25) {
+    if (pose.angryBrow > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.angryBrow;
+      var browDrop = (1 - pose.angryBrow) * eyeR * 0.4;
+      ctx.strokeStyle = '#fff6ee';
+      ctx.lineWidth = Math.max(5.4, eyeR * 0.3);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#ffffff';
+      ctx.shadowBlur = 8;
       ctx.beginPath();
-      ctx.ellipse(0, R * 0.22, 7, 5 + mouthOpen * 8, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (expr === 'buon' || expr === 'tuc_gian' || expr === 'phan_no') {
-      ctx.beginPath();
-      ctx.arc(0, R * 0.28, 8, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.moveTo(-eyeDx - eyeR * 1.2, eyeY - eyeR * 1.22 + browDrop);
+      ctx.lineTo(-eyeDx + eyeR * 0.78, eyeY - eyeR * 0.18 + browDrop);
+      ctx.moveTo(eyeDx + eyeR * 1.2, eyeY - eyeR * 1.22 + browDrop);
+      ctx.lineTo(eyeDx - eyeR * 0.78, eyeY - eyeR * 0.18 + browDrop);
       ctx.stroke();
-    } else if (expr === 'buon_ngu' || expr === 'suy_nghi') {
-      ctx.beginPath();
-      ctx.arc(0, R * 0.2, 3, 0, Math.PI * 2);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.arc(0, R * 0.16, 9, 0.15, Math.PI - 0.15);
-      ctx.stroke();
+      ctx.restore();
+    }
+    if (pose.vein > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.vein;
+      var vs = (0.35 + 0.65 * pose.vein) * D * 0.0054;
+      drawAngerVein(ctx, R * 0.56, -R * 0.7, vs);
+      ctx.restore();
     }
 
-    if (expr === 'buon' || expr === 'khoc') {
-      ctx.fillStyle = 'rgba(90,180,255,0.9)';
-      ctx.beginPath();
-      ctx.ellipse(-eyeDx, eyeY + 16, 3, expr === 'khoc' ? 16 : 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      if (expr === 'khoc') {
+    if (pose.blush > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.blush;
+      ctx.strokeStyle = 'rgba(255,112,176,0.98)';
+      ctx.lineWidth = Math.max(2.5, D * 0.012);
+      ctx.lineCap = 'round';
+      ctx.shadowColor = '#ff78b0';
+      ctx.shadowBlur = 7;
+      var blushW = D * 0.095;
+      for (var b = 0; b < 4; b++) {
+        var bx = eyeDx - blushW * 0.02 + b * (blushW * 0.24);
         ctx.beginPath();
-        ctx.ellipse(eyeDx, eyeY + 16, 3, 16, 0, 0, Math.PI * 2);
+        ctx.moveTo(-bx, eyeY + eyeR * 1.05);
+        ctx.lineTo(-bx + blushW * 0.22, eyeY + eyeR * 1.05 + blushW * 0.3);
+        ctx.moveTo(bx - blushW * 0.22, eyeY + eyeR * 1.05);
+        ctx.lineTo(bx, eyeY + eyeR * 1.05 + blushW * 0.3);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (pose.blushAngry > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= pose.blushAngry;
+      ctx.strokeStyle = 'rgba(255,80,100,0.92)';
+      ctx.lineWidth = Math.max(2.2, D * 0.011);
+      ctx.lineCap = 'round';
+      for (var ab = 0; ab < 3; ab++) {
+        var axb = eyeDx + ab * (D * 0.028);
+        ctx.beginPath();
+        ctx.moveTo(-axb, eyeY + eyeR * 0.98);
+        ctx.lineTo(-axb + D * 0.02, eyeY + eyeR * 1.24);
+        ctx.moveTo(axb - D * 0.02, eyeY + eyeR * 0.98);
+        ctx.lineTo(axb, eyeY + eyeR * 1.24);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawLiveMouth(ctx, R * 0.28, D * 0.19, pose, speak);
+
+    if (pose.tear > 0.02) {
+      var tearW = D * (0.034 + pose.tearWide * 0.09) * (0.4 + 0.6 * pose.tear);
+      var tearStart = eyeY + eyeR * 0.42;
+      var tearEnd = Math.min(R * 0.96, tearStart + (R * 0.34) + pose.tearWide * R * 0.78);
+      ctx.save();
+      ctx.globalAlpha *= pose.tear;
+      ctx.shadowColor = '#7ad4ff';
+      ctx.shadowBlur = 12;
+      function tearFall(tx, wide) {
+        var g = ctx.createLinearGradient(tx, tearStart, tx, tearEnd);
+        g.addColorStop(0, 'rgba(236,252,255,0.98)');
+        g.addColorStop(0.3, 'rgba(110,210,255,0.98)');
+        g.addColorStop(1, 'rgba(40,140,255,0.92)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(tx - wide * 0.42, tearStart);
+        ctx.quadraticCurveTo(tx - wide * 0.7, (tearStart + tearEnd) * 0.5, tx - wide * 0.38, tearEnd);
+        ctx.quadraticCurveTo(tx, tearEnd + wide * 0.35, tx + wide * 0.4, tearEnd);
+        ctx.quadraticCurveTo(tx + wide * 0.72, (tearStart + tearEnd) * 0.5, tx + wide * 0.38, tearStart);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(tx - wide * 0.12, tearStart + (tearEnd - tearStart) * 0.28, wide * 0.12, Math.max(2, (tearEnd - tearStart) * 0.16), 0, 0, Math.PI * 2);
         ctx.fill();
       }
-    }
-    if (expr === 'cuoi_lon' || expr === 'ngac_nhien' || expr === 'chao_ban' || expr === 'tinh_nghich') {
-      ctx.fillStyle = color;
-      ctx.font = '700 16px Inter, sans-serif';
-      ctx.fillText(expr === 'ngac_nhien' ? '!!' : '✦', R * 0.62, -R * 0.55);
-    }
-    if (expr === 'thac_mac') {
-      ctx.fillStyle = color;
-      ctx.font = '700 22px Inter, sans-serif';
-      ctx.fillText('?', R * 0.55, -R * 0.42);
-      drawGlove(ctx, R * 0.42, R * 0.42, 0.85, -0.4, 0);
-    }
-    if (expr === 'suy_nghi' || expr === 'cam_on') {
-      drawGlove(ctx, -R * 0.28, R * 0.48, 0.8, 0.5, 0);
-      drawGlove(ctx, R * 0.28, R * 0.48, 0.8, -0.5, 0);
-    }
-    if (expr === 'cam_on') drawHeart(ctx, 0, R * 0.42, 1.3, '#ff5ec8');
-    if (expr === 'dong_y') {
-      drawGlove(ctx, -R * 0.72, R * 0.15, 0.9, -0.2, 0);
-      drawGlove(ctx, R * 0.72, R * 0.15, 0.9, 0.2, 0);
-    }
-    if (expr === 'chao_ban') drawGlove(ctx, R * 0.78, -R * 0.05, 0.95, 0.3, Math.sin(t * 8) * 0.35);
-    if (expr === 'buon_ngu') {
-      ctx.fillStyle = rgba(color, 0.9);
-      ctx.font = '700 14px Inter, sans-serif';
-      ctx.fillText('Z', R * 0.55, -R * 0.48);
-      ctx.font = '700 10px Inter, sans-serif';
-      ctx.fillText('z', R * 0.7, -R * 0.62);
-    }
-    if (expr === 'yeu_thuong') {
-      drawHeart(ctx, -R * 0.7, -R * 0.45, 0.55, '#ff6ad5');
-      drawHeart(ctx, R * 0.72, -R * 0.28, 0.4, '#ff6ad5');
+      tearFall(-eyeDx, tearW);
+      tearFall(eyeDx, tearW);
+      if (pose.tearWide > 0.2) {
+        ctx.globalAlpha *= pose.tearWide;
+        ctx.fillStyle = 'rgba(120,210,255,0.92)';
+        ctx.beginPath();
+        ctx.ellipse(-eyeDx, tearEnd + R * 0.02, R * 0.28, R * 0.08, 0, 0, Math.PI * 2);
+        ctx.ellipse(eyeDx, tearEnd + R * 0.02, R * 0.28, R * 0.08, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(190,236,255,0.95)';
+        for (var sp = 0; sp < 10; sp++) {
+          var sx = -R * 0.62 + sp * R * 0.13;
+          var sy = Math.min(R * 0.98, tearEnd + R * 0.06) + (sp % 2) * R * 0.035;
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, D * 0.03, D * 0.016, (sp % 2) * 0.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
     }
 
-    ctx.save();
-    ctx.rotate(-0.42);
-    ctx.strokeStyle = rgba(color, 0.85 + listen * 0.15);
-    ctx.lineWidth = 3.4;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, R * 1.28, R * 0.38, 0, 0, Math.PI);
-    ctx.stroke();
-    if (fx) {
-      var streak = (t * 0.8) % 1;
-      var sa = streak * Math.PI;
-      ctx.fillStyle = '#fff';
-      ctx.beginPath();
-      ctx.arc(Math.cos(sa) * R * 1.28, Math.sin(sa) * R * 0.38, 3.2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
+    drawOrbit(ctx, R, color, true, t, fx);
 
     ctx.shadowColor = color;
-    ctx.shadowBlur = 16 + listen * 10;
-    ctx.strokeStyle = rgba(color, 0.95);
-    ctx.lineWidth = 3.2;
+    ctx.shadowBlur = 22 + listen * 10;
+    ctx.strokeStyle = rgba(color, 0.98);
+    ctx.lineWidth = Math.max(5.5, R * 0.058);
     ctx.beginPath();
     ctx.arc(0, 0, R, 0, Math.PI * 2);
     ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+    ctx.lineWidth = Math.max(1.6, R * 0.016);
     ctx.beginPath();
-    ctx.arc(0, 0, R * 0.98, -2.5, -0.7);
+    ctx.arc(0, 0, R * 0.955, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = rgba(color, 0.45);
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = 'rgba(255,255,255,0.96)';
+    ctx.lineWidth = Math.max(5.2, R * 0.052);
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.ellipse(0, -R * 0.62, R * 0.42, R * 0.12, 0, 0, Math.PI * 2);
+    ctx.arc(-R * 0.04, -R * 0.04, R * 0.82, -2.62, -1.22);
     ctx.stroke();
-    ctx.strokeStyle = rgba(color, 0.55);
+    ctx.strokeStyle = 'rgba(255,255,255,0.62)';
+    ctx.lineWidth = Math.max(2.2, R * 0.02);
     ctx.beginPath();
-    ctx.ellipse(0, R * 0.92, R * 0.34, R * 0.08, 0, 0, Math.PI * 2);
+    ctx.arc(-R * 0.18, -R * 0.22, R * 0.42, -2.35, -1.55);
     ctx.stroke();
 
-    if (mix < 1 && mixFrom && mixFrom !== expr) {
-      ctx.globalAlpha = 1 - mix;
+    var handH = D * 0.4;
+    var sym = D * 0.26;
+    function growProp(amount, px, py, draw) {
+      if (amount < 0.02) return;
+      ctx.save();
+      ctx.globalAlpha *= Math.min(1, amount);
+      var sc = 0.22 + 0.78 * Math.min(1, amount);
+      ctx.translate(px, py);
+      ctx.scale(sc, sc);
+      ctx.translate(-px, -py);
+      draw();
+      ctx.restore();
     }
+    growProp(pose.spark, 0, -R * 0.42, function () {
+      ctx.strokeStyle = rgba(color, 0.98);
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+      ctx.lineWidth = 3.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-R * 0.92, -R * 0.7); ctx.lineTo(-R * 1.12, -R * 0.96);
+      ctx.moveTo(-R * 1.02, -R * 0.5); ctx.lineTo(-R * 1.26, -R * 0.54);
+      ctx.moveTo(-R * 0.94, -R * 0.32); ctx.lineTo(-R * 1.16, -R * 0.2);
+      ctx.stroke();
+      var both = Math.max(0, Math.min(1, (pose.spark - 0.55) / 0.45));
+      ctx.save();
+      ctx.globalAlpha *= both;
+      ctx.beginPath();
+      ctx.moveTo(R * 0.92, -R * 0.7); ctx.lineTo(R * 1.12, -R * 0.96);
+      ctx.moveTo(R * 1.02, -R * 0.5); ctx.lineTo(R * 1.26, -R * 0.54);
+      ctx.moveTo(R * 0.94, -R * 0.32); ctx.lineTo(R * 1.16, -R * 0.2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha *= 1 - both;
+      ctx.beginPath();
+      ctx.moveTo(R * 0.78, -R * 0.78); ctx.lineTo(R * 0.98, -R * 1.0);
+      ctx.moveTo(R * 0.88, -R * 0.64); ctx.lineTo(R * 1.12, -R * 0.7);
+      ctx.moveTo(R * 0.82, -R * 0.5); ctx.lineTo(R * 1.04, -R * 0.44);
+      ctx.stroke();
+      ctx.restore();
+      ctx.shadowBlur = 0;
+    });
+    growProp(pose.bang, R * 0.72, -R * 0.78, function () {
+      glowText(ctx, '!!', R * 0.72, -R * 0.78, sym * 1.15, color);
+    });
+    growProp(pose.qmark, R * 0.7, -R * 0.74, function () {
+      glowText(ctx, '?', R * 0.7, -R * 0.74, sym * 1.4, color);
+    });
+    growProp(pose.handPoint, R * 0.08, R * 0.38, function () {
+      drawHand(ctx, R * 0.1, R * 0.42, handH * 1.36, -0.72, 'point', false);
+    });
+    growProp(pose.handPray, 0, R * 0.58, function () {
+      drawHand(ctx, -R * 0.12, R * 0.62, handH * 1.28, 0.18, 'pray', false);
+      drawHand(ctx, R * 0.12, R * 0.62, handH * 1.28, -0.18, 'pray', true);
+      ctx.fillStyle = 'rgba(255,220,140,0.95)';
+      ctx.shadowColor = '#ffe08a';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, R * 0.28, D * 0.018, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+    growProp(pose.handCup, 0, R * 0.48, function () {
+      drawHand(ctx, -R * 0.46, R * 0.62, handH * 1.22, 0.62, 'cup', false);
+      drawHand(ctx, R * 0.46, R * 0.62, handH * 1.22, -0.62, 'cup', true);
+      drawHeart(ctx, 0, R * 0.4, D * 0.0135, '#ff4fbf');
+      drawHeart(ctx, R * 0.7, -R * 0.72, D * 0.012, '#ff6ad5');
+    });
+    growProp(pose.handThumb, 0, R * 0.38, function () {
+      drawHand(ctx, -R * 1.04, R * 0.52, handH * 1.22, 0.02, 'thumb', true);
+      drawHand(ctx, R * 1.04, R * 0.52, handH * 1.22, -0.02, 'thumb', false);
+      ctx.strokeStyle = rgba(color, 0.98);
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(-R * 1.16, R * 0.04); ctx.lineTo(-R * 1.32, -R * 0.1);
+      ctx.moveTo(-R * 1.18, R * 0.18); ctx.lineTo(-R * 1.36, R * 0.14);
+      ctx.moveTo(R * 1.16, R * 0.04); ctx.lineTo(R * 1.32, -R * 0.1);
+      ctx.moveTo(R * 1.18, R * 0.18); ctx.lineTo(R * 1.36, R * 0.14);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    });
+    growProp(pose.handWave, R * 0.92, R * 0.02, function () {
+      drawHand(ctx, R * 1.02, R * 0.06, handH * 1.42, 0.16, 'open', false);
+      ctx.strokeStyle = rgba(color, 0.98);
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(R * 1.14, -R * 0.38, R * 0.12, -1.2, 0.35);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(R * 1.22, -R * 0.4, R * 0.2, -1.15, 0.28);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    });
+    growProp(pose.zzz, R * 0.78, -R * 0.78, function () {
+      glowText(ctx, 'Z', R * 0.58, -R * 0.56, sym * 1.2, color);
+      glowText(ctx, 'z', R * 0.82, -R * 0.8, sym * 0.82, color);
+      glowText(ctx, 'z', R * 1.02, -R * 1.0, sym * 0.54, color);
+    });
+    growProp(pose.loveHearts, 0, -R * 0.42, function () {
+      drawHeart(ctx, -R * 1.08, -R * 0.82, D * 0.012, '#ff6ad5');
+      drawHeart(ctx, R * 1.08, -R * 0.12, D * 0.01, '#ff6ad5');
+      drawHeart(ctx, R * 0.96, -R * 0.98, D * 0.008, '#ff8adf');
+    });
+    growProp(pose.sparkle, 0, -R * 0.5, function () {
+      drawStar4(ctx, -R * 0.86, -R * 0.64, sym * 0.48, '#ffe27a');
+      drawStar4(ctx, R * 0.88, -R * 0.44, sym * 0.34, '#ffe27a');
+      drawStar4(ctx, R * 0.7, -R * 0.8, sym * 0.2, '#fff1b0');
+    });
+
     ctx.restore();
     try {
       canvas.dataset.emotion = expr;
@@ -2464,6 +3170,7 @@
       canvas.dataset.core = String(Math.round(coreScale * 100));
     } catch (eD) {}
   }
+
 
   function paintOrb(ctx, canvas, css, dpr, phase, t, dt, levels) {
     if (!ctx || !canvas || !css) return;
@@ -2491,15 +3198,8 @@
     if (Date.now() - S.lastLiveAt > 60000 && currentEmotion() === 'vui_ve') setEmotion('buon_ngu', 'idle');
     var emo = S.emo || { name: 'vui_ve', from: 'vui_ve', at: 0 };
     var expr = currentEmotion();
-    var mix = Math.max(0, Math.min(1, (Date.now() - (emo.at || 0)) / 300));
-    if (mix < 1 && emo.from && emo.from !== expr) {
-      paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, canonEmo(emo.from), emo.from, 1);
-      ctx.globalAlpha = mix;
-      paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, expr, emo.from, 1);
-      ctx.globalAlpha = 1;
-    } else {
-      paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, expr, emo.from, mix);
-    }
+    var mix = Math.max(0, Math.min(1, (Date.now() - (emo.at || 0)) / MORPH_MS));
+    paintBubble(ctx, canvas, css, dpr, phase, t, levels, energy, expr, emo.from, mix);
   }
 
   function noteFrame(ms) {
