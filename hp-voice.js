@@ -514,8 +514,10 @@
     if (!skipPlaybackSession) setPlaybackSession();
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
+    if (window.__HP_AUDIO_CTX && window.__HP_AUDIO_CTX.state !== 'closed') audioCtx = window.__HP_AUDIO_CTX;
     if (!audioCtx) {
       try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
+      if (audioCtx) window.__HP_AUDIO_CTX = audioCtx;
     }
     return audioCtx;
   }
@@ -1319,11 +1321,9 @@
   });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
-      try { if (window.HPLive && HPLive.pauseForBackground) HPLive.pauseForBackground(); } catch (eP) {}
       haltForBackground();
     } else {
       clearMediaSession();
-      try { if (window.HPLive && HPLive.active && HPLive.active()) HPLive.resumeFromBackground(); } catch (eR) {}
     }
   });
   window.addEventListener('pagehide', haltForBackground);

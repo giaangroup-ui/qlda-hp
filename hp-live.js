@@ -193,7 +193,24 @@
   }
 
   function logEvent(type, detail) {
-    var row = { t: Date.now(), type: String(type || ''), detail: detail == null ? '' : detail };
+    var key = String(type || '') + '|' + safeLogDetail(detail);
+    var now = Date.now();
+    if (L.logSpam && L.logSpam.key === key && now - L.logSpam.at < 2000) {
+      L.logSpam.n++;
+      L.logSpam.at = now;
+      return;
+    }
+    if (L.logSpam && L.logSpam.n > 1) {
+      var prev = { t: now, type: 'log-repeat', detail: L.logSpam.key + ' x' + L.logSpam.n };
+      try {
+        var held = JSON.parse(localStorage.getItem(LOG_KEY) || '[]');
+        if (!Array.isArray(held)) held = [];
+        held.push(prev);
+        localStorage.setItem(LOG_KEY, JSON.stringify(held.slice(-LOG_MAX)));
+      } catch (eR) {}
+    }
+    L.logSpam = { key: key, at: now, n: 1 };
+    var row = { t: now, type: String(type || ''), detail: detail == null ? '' : detail };
     try {
       var list = [];
       try { list = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch (e) { list = []; }
@@ -311,14 +328,14 @@
   function ensureCtx() {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
+    if (window.__HP_AUDIO_CTX && window.__HP_AUDIO_CTX.state !== 'closed') L.ctx = window.__HP_AUDIO_CTX;
     if (L.ctx && L.ctx.state === 'closed') {
-      L.ctx = null;
-      L.playGain = null;
-      L.workletReady = false;
-      L.workletLoading = null;
+      logEvent('ctx-closed', 'keep-singleton');
+      return L.ctx;
     }
     if (!L.ctx) {
       try { L.ctx = new AC(); } catch (e) { L.ctx = null; }
+      if (L.ctx) window.__HP_AUDIO_CTX = L.ctx;
       logEvent('ctx-create', L.ctx ? ('rate ' + (L.ctx.sampleRate || '')) : 'fail');
     }
     if (L.ctx && !L.playGain) {
@@ -460,42 +477,105 @@
     return false;
   }
 
+  var Mic = {
+    stream: null,
+    pending: null,
+    endedOnce: false,
+    endedTimer: 0,
+    analyser: null,
+    source: null,
+    floor: 0,
+    floorN: 0,
+    floorAt: 0,
+    level: 0
+  };
+
+  function micTrackLive(stream) {
+    return streamLive(stream);
+  }
+
   function gumAudio() {
+    if (micTrackLive(Mic.stream)) return Promise.resolve(Mic.stream);
+    if (Mic.pending) return Mic.pending;
     var gum = null;
     try { if (typeof window.__HP_TEST_GUM === 'function') gum = window.__HP_TEST_GUM; } catch (e) {}
     if (!gum && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
       gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
     }
     if (!gum) return Promise.reject(new Error('no-getUserMedia'));
-    return gum({
+    logEvent('mic-prime', 'request');
+    Mic.pending = gum({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       video: false
+    }).then(function (stream) {
+      Mic.pending = null;
+      Mic.stream = stream;
+      Mic.endedOnce = false;
+      bindMicTracks(stream);
+      try { window.__HP_CAPTURE_LIVE = true; } catch (eC) {}
+      logEvent('mic-prime', 'capture-live');
+      return stream;
+    }).catch(function (err) {
+      Mic.pending = null;
+      throw err;
     });
+    return Mic.pending;
+  }
+
+  function bindMicTracks(stream) {
+    try {
+      var tracks = stream.getAudioTracks ? stream.getAudioTracks() : stream.getTracks();
+      for (var i = 0; i < tracks.length; i++) {
+        (function (tr) {
+          tr.onmute = function () { logEvent('mic-track', 'mute'); };
+          tr.onunmute = function () { logEvent('mic-track', 'unmute'); };
+          tr.onended = function () {
+            logEvent('mic-track', 'ended');
+            if (Mic.stream === stream) Mic.stream = null;
+            if (Mic.endedOnce) return;
+            Mic.endedOnce = true;
+            if (Mic.endedTimer) clearTimeout(Mic.endedTimer);
+            Mic.endedTimer = setTimeout(function () {
+              Mic.endedTimer = 0;
+              if (!micTrackLive(Mic.stream)) gumAudio().catch(function () {});
+            }, 400);
+          };
+        })(tracks[i]);
+      }
+    } catch (e) {}
+  }
+
+  function releaseMicTracks() {
+    var stream = Mic.stream;
+    Mic.stream = null;
+    Mic.pending = null;
+    if (!stream) return;
+    try {
+      var tr = stream.getTracks();
+      for (var i = 0; i < tr.length; i++) try { tr[i].stop(); } catch (e) {}
+    } catch (e2) {}
+    try { window.__HP_CAPTURE_LIVE = false; } catch (e3) {}
   }
 
   function primeMic() {
-    if (streamLive(L.captureStream)) return Promise.resolve(L.captureStream);
-    if (L.micPrime && streamLive(L.captureStream)) return L.micPrime;
-    if (L.micPrime && !L.captureStream) return L.micPrime;
-    L.micPrime = null;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return null;
-    try {
-      L.micPrime = gumAudio().then(function (stream) {
-        L.captureStream = stream;
-        L.micDenied = false;
-        try { window.__HP_CAPTURE_LIVE = true; } catch (eC) {}
-        logEvent('mic-prime', 'capture-live');
-        return stream;
-      }).catch(function (err) {
-        L.micPrime = null;
-        L.micDenied = true;
-        logEvent('mic-prime-fail', String(err && err.name ? err.name : err));
-        throw err;
-      });
-      logEvent('mic-prime', 'request');
-    } catch (e) {
-      logEvent('mic-prime-fail', String(e && e.name ? e.name : e));
+    if (micTrackLive(Mic.stream)) {
+      L.captureStream = Mic.stream;
+      return Promise.resolve(Mic.stream);
     }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      try { if (typeof window.__HP_TEST_GUM !== 'function') return null; } catch (e) { return null; }
+    }
+    L.micPrime = gumAudio().then(function (stream) {
+      L.captureStream = stream;
+      L.micStream = stream;
+      L.micDenied = false;
+      return stream;
+    }).catch(function (err) {
+      L.micPrime = null;
+      L.micDenied = true;
+      logEvent('mic-prime-fail', String(err && err.name ? err.name : err));
+      throw err;
+    });
     return L.micPrime;
   }
 
@@ -700,7 +780,7 @@
       return false;
     }
     if (gen !== L.micGen || !L.active || stale(session)) {
-      if (!reuse) {
+      if (!reuse && !micTrackLive(Mic.stream)) {
         try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (eStop) {}
       }
       logEvent('mic-stale', session);
@@ -804,7 +884,14 @@
             sum += s * s;
           }
           var raw = Math.sqrt(sum / buf.length);
-          L.analyserRms = (L.analyserRms || 0) * 0.45 + raw * 0.55;
+          if (!Mic.floorAt) Mic.floorAt = Date.now();
+          if (Date.now() - Mic.floorAt < 1000) {
+            Mic.floorN++;
+            Mic.floor += (raw - Mic.floor) / Mic.floorN;
+          }
+          var voiced = Math.max(0, raw - (Mic.floor || 0) * 1.15);
+          Mic.level = voiced;
+          L.analyserRms = (L.analyserRms || 0) * 0.45 + voiced * 0.55;
           if (L.analyserRms > L.micPeak) L.micPeak = L.analyserRms;
           if (micBlocked()) {
             L.echoFloor = (L.echoFloor || 0.01) * 0.92 + L.analyserRms * 0.08;
@@ -886,13 +973,7 @@
 
   function releaseCtx() {
     stopKeepAlive();
-    try { if (L.playGain) L.playGain.disconnect(); } catch (e) {}
-    L.playGain = null;
     try { if (L.ctx && L.ctx.state === 'running') L.ctx.suspend(); } catch (eS) {}
-    try { if (L.ctx && L.ctx.state !== 'closed') L.ctx.close(); } catch (eC) {}
-    L.ctx = null;
-    L.workletReady = false;
-    L.workletLoading = null;
   }
 
   function stopKeepAlive() {
@@ -936,13 +1017,8 @@
     L.proc = null;
     try { if (L.micSrc) L.micSrc.disconnect(); } catch (e3) {}
     L.micSrc = null;
-    try {
-      if (L.micStream) {
-        var tr = L.micStream.getTracks();
-        for (var i = 0; i < tr.length; i++) try { tr[i].stop(); } catch (e4) {}
-      }
-    } catch (e5) {}
-    L.micStream = null;
+    L.micStream = micTrackLive(Mic.stream) ? Mic.stream : null;
+    L.captureStream = L.micStream;
     if (!streamLive(L.captureStream)) {
       L.captureStream = null;
       L.micPrime = null;
@@ -994,18 +1070,24 @@
     noteAwakeActivity();
     var locked = false;
     try {
-      if (navigator.wakeLock && navigator.wakeLock.request) {
+      if (L.wake && L.wake.released === false) {
+        locked = true;
+      } else if (navigator.wakeLock && navigator.wakeLock.request) {
         L.wake = await navigator.wakeLock.request('screen');
         window.__HP_WAKELOCK = true;
         window.__HP_AWAKE = true;
         logEvent('wakelock ok', '');
         locked = true;
         try {
-          L.wake.addEventListener('release', function () {
-            window.__HP_WAKELOCK = false;
-            logEvent('wakelock fail', 'released');
-            if (conversationAwake() && !document.hidden) requestWake();
-          });
+          if (!L.wake._hpBound) {
+            L.wake._hpBound = true;
+            L.wake.addEventListener('release', function () {
+              window.__HP_WAKELOCK = false;
+              logEvent('wakelock fail', 'released');
+              L.wake = null;
+              if (conversationAwake() && !document.hidden) requestWake();
+            });
+          }
         } catch (e) {}
         emit({ state: 'wakelock', on: true });
       } else {
@@ -2156,6 +2238,7 @@
     reason: liveReason,
     unlockAudio: unlockAudio,
     primeMic: primeMic,
+    releaseMic: releaseMicTracks,
     captureThenUnlock: captureThenUnlock,
     captureLive: function () { return streamLive(L.captureStream) || streamLive(L.micStream); },
     audioContext: function () { return L.ctx; },
@@ -2170,7 +2253,7 @@
     halfDuplex: halfDuplex,
     micBlocked: micBlocked,
     levels: function () {
-      var mic = Math.max(L.analyserRms || 0, L.micRms || 0);
+      var mic = Math.max(L.analyserRms || 0, Mic.level || 0, L.micRms || 0);
       try { if (window.__HP_TEST_MIC_LEVEL != null) mic = +window.__HP_TEST_MIC_LEVEL || 0; } catch (eT) {}
       var out = 0;
       if (L.playing > 0) out = L.muted ? 0 : Math.max(0.12, Math.min(1, (L.outRms || 0.2) * 2.4));
