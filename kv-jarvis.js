@@ -161,6 +161,7 @@
 
   function unlockAudio() {
     try { hp() && hp().unlock && hp().unlock(); } catch (e) {}
+    try { window.HPLive && HPLive.unlockAudio && HPLive.unlockAudio(); } catch (eL) {}
     try { hp() && hp().listenMic && hp().listenMic(); } catch (e2) {}
   }
 
@@ -1448,6 +1449,33 @@
     });
   }
 
+  function watchLiveUpgrade() {
+    if (S.liveUpgrade) return;
+    var n = 0;
+    S.liveUpgrade = setInterval(function () {
+      n++;
+      if (!S.active || S.closing || S.live || n > 24) {
+        clearInterval(S.liveUpgrade);
+        S.liveUpgrade = 0;
+        return;
+      }
+      var on = false;
+      try { on = !!(window.HPLive && HPLive.enabled && HPLive.enabled()); } catch (e) {}
+      if (!on) return;
+      clearInterval(S.liveUpgrade);
+      S.liveUpgrade = 0;
+      stopRec();
+      stopAnalyser();
+      tryLiveApp().then(function (ok) {
+        if (!S.active || S.closing) return;
+        if (ok) {
+          setCaption('PI đang nghe…');
+          setPhase('listening');
+        } else startListenNow();
+      });
+    }, 250);
+  }
+
   function liveOn() {
     try { return !!(S.live && window.HPLive && HPLive.active && HPLive.active()); } catch (e) { return false; }
   }
@@ -2110,17 +2138,30 @@
     try { if (window.HPLive && HPLive.holdAwake) HPLive.holdAwake(); } catch (eW) {}
     var forceLegacy = false;
     try { forceLegacy = !!window.__HP_TEST_FORCE_LEGACY; } catch (eF) {}
-    try { if (window.HPLive && HPLive.enabled && !HPLive.enabled()) forceLegacy = true; } catch (eOn) { forceLegacy = true; }
     if (forceLegacy || !window.HPLive) {
+      try { if (window.HPLive && HPLive.logEngine) HPLive.logEngine('old', 'legacy-test'); } catch (eL) {}
       setCaption(Xung() + ' nói đi, em đang nghe.');
       setPhase('listening');
       startListenNow();
     } else {
-      S.liveWait = tryLiveApp().then(function (ok) {
+      S.liveWait = (async function () {
+        try {
+          if (window.__HP && typeof window.__HP.waitIdentity === 'function') await window.__HP.waitIdentity(4000);
+        } catch (eW) {}
+        if (!S.active || S.closing) return false;
+        var on = false;
+        try { on = !!(HPLive.enabled && HPLive.enabled()); } catch (eOn) { on = false; }
+        if (!on) {
+          try { HPLive.logEngine && HPLive.logEngine('old', HPLive.reason ? HPLive.reason() : 'not-admin'); } catch (eR) {}
+          return false;
+        }
+        return tryLiveApp();
+      })().then(function (ok) {
         if (!S.active || S.closing) return;
         if (!ok) {
           setCaption(Xung() + ' nói đi, em đang nghe.');
           startListenNow();
+          watchLiveUpgrade();
         } else {
           setCaption('PI đang nghe…');
           setStatus('PI đang nghe');

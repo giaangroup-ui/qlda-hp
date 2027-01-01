@@ -83,15 +83,44 @@
     micSink: null,
     micFrames: 0,
     silentFrames: 0,
-    replyHold: false
+    replyHold: false,
+    startPromise: null,
+    micPromise: null,
+    micFramesWindow: 0,
+    micRms: 0,
+    micStatAt: 0,
+    audioChunks: 0,
+    replyHoldAt: 0
   };
 
-  function liveEnabled() {
+  function stale(gen) {
+    return gen !== L.sessionGen;
+  }
+
+  function identityReadyNow() {
+    try {
+      if (window.__HP && typeof window.__HP.identityReady === 'function') return !!window.__HP.identityReady();
+    } catch (e) {}
+    return false;
+  }
+  function liveReason() {
     var pref = '';
     try { pref = localStorage.getItem('hp-pi-live-beta') || ''; } catch (e) {}
-    if (pref === '1') return true;
-    if (pref === '0') return false;
-    try { return !!(window.__HP && window.__HP.S && window.__HP.S.owner); } catch (e2) { return false; }
+    if (pref === '1') return 'opt-in';
+    if (pref === '0') return 'toggled-off';
+    if (!identityReadyNow()) return 'identity-pending';
+    try {
+      var S = window.__HP && window.__HP.S;
+      if (S && (S.owner || S.boss)) return S.owner ? 'owner' : 'boss';
+    } catch (e2) {}
+    return 'not-admin';
+  }
+  function liveEnabled() {
+    var why = liveReason();
+    return why === 'opt-in' || why === 'owner' || why === 'boss';
+  }
+  function logEngine(engine, reason) {
+    logEvent('engine', engine + ' (' + (reason || '') + ')');
   }
 
   function logEvent(type, detail) {
@@ -248,7 +277,10 @@
         }
         L.playEl.srcObject = L.playDest.stream;
         var p = L.playEl.play();
-        if (p && p.catch) p.catch(function () {});
+        if (p && p.catch) p.catch(function (err) {
+          logEvent('play-reject', String(err && (err.name || err.message) ? (err.name || err.message) : err));
+          hook('onNeedTap');
+        });
         logEvent('play-route', 'media-element');
         return;
       } catch (e) {
@@ -285,8 +317,31 @@
         Promise.resolve(ctx.resume()),
         new Promise(function (r) { setTimeout(r, 350); })
       ]);
-    } catch (e) {}
+    } catch (e) {
+      logEvent('ctx-resume-fail', String(e && (e.name || e.message) ? (e.name || e.message) : e));
+    }
+    logEvent('ctx-state', ctx.state || '');
     return ctx.state === 'running';
+  }
+
+  function unlockAudio() {
+    var ctx = ensureCtx();
+    logEvent('ctx-unlock', ctx ? ctx.state : 'none');
+    if (ctx && ctx.state !== 'running') {
+      try {
+        var p = ctx.resume();
+        if (p && p.catch) p.catch(function (err) { logEvent('ctx-resume-fail', String(err && err.name ? err.name : err)); });
+      } catch (e) {
+        logEvent('ctx-resume-fail', String(e && e.name ? e.name : e));
+      }
+    }
+    if (L.playEl) {
+      try {
+        var play = L.playEl.play();
+        if (play && play.catch) play.catch(function (err) { logEvent('play-reject', String(err && err.name ? err.name : err)); });
+      } catch (e2) {}
+    }
+    return !!(ctx && (ctx.state === 'running' || ctx.state === 'suspended'));
   }
 
   function setMicSession() {
@@ -353,10 +408,35 @@
     try { L.ws.send(JSON.stringify(obj)); return true; } catch (e) { return false; }
   }
 
+  function noteMic(bytes, silent) {
+    try {
+    var sum = 0;
+    var n = Math.floor(bytes.length / 2);
+    var view = new DataView(bytes.buffer, bytes.byteOffset, n * 2);
+    for (var i = 0; i < n; i++) {
+      var s = view.getInt16(i * 2, true) / 32768;
+      sum += s * s;
+    }
+    L.micRms = n ? Math.sqrt(sum / n) : 0;
+    L.micFramesWindow++;
+    if (!L.micStatAt) L.micStatAt = Date.now();
+    if (Date.now() - L.micStatAt >= 5000) {
+      logEvent('mic-5s', { frames: L.micFramesWindow, rms: Math.round(L.micRms * 1000) / 1000, silent: !!silent, hold: !!L.replyHold, playing: L.playing });
+      L.micFramesWindow = 0;
+      L.micStatAt = Date.now();
+    }
+    if (L.replyHold && L.replyHoldAt && Date.now() - L.replyHoldAt > 8000 && !L.playing) {
+      L.replyHold = false;
+      logEvent('half-duplex', 'replyHold-timeout');
+    }
+    } catch (eN) {}
+  }
+
   function sendPcm(buf) {
     if (!L.active || L.micOff || !L.ready) return;
     var bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
     if (!bytes.length) return;
+    noteMic(bytes, micBlocked());
     if (micBlocked()) {
       var silent = new Uint8Array(bytes.length);
       L.silentFrames++;
@@ -378,7 +458,14 @@
   }
 
   async function startMic() {
+    if (L.micPromise) return L.micPromise;
+    L.micPromise = startMicInner().finally(function () { L.micPromise = null; });
+    return L.micPromise;
+  }
+
+  async function startMicInner() {
     if (L.micOff) return false;
+    var session = L.sessionGen;
     if (L.micStream || L.worklet || L.proc) stopMic();
     var gen = ++L.micGen;
     logEvent('mic-start', L.mode);
@@ -398,12 +485,13 @@
       ]);
     } catch (e) {
       L.lastError = 'mic-denied';
-      logEvent('mic-denied', String(e && e.message ? e.message : e));
+      logEvent('mic-denied', String(e && e.name ? e.name : '') + ' ' + String(e && e.message ? e.message : e));
       hook('onMicDenied');
       return false;
     }
-    if (gen !== L.micGen || !L.active) {
+    if (gen !== L.micGen || !L.active || stale(session)) {
       try { stream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (eStop) {}
+      logEvent('mic-stale', session);
       return false;
     }
     L.micStream = stream;
@@ -418,6 +506,10 @@
         var url = URL.createObjectURL(blob);
         await ctx.audioWorklet.addModule(url);
         URL.revokeObjectURL(url);
+        if (stale(session) || gen !== L.micGen) {
+          logEvent('mic-stale', 'worklet');
+          return false;
+        }
         var node = new AudioWorkletNode(ctx, 'hp-live-cap');
         node.port.onmessage = function (ev) { if (gen === L.micGen) sendPcm(ev.data); };
         L.micSrc.connect(node);
@@ -429,7 +521,10 @@
         } catch (e3) {}
         L.worklet = node;
         usedWorklet = true;
-      } catch (e4) { usedWorklet = false; }
+      } catch (e4) {
+        usedWorklet = false;
+        logEvent('worklet-fail', String(e4 && (e4.name || e4.message) ? (e4.name || e4.message) : e4));
+      }
     }
     if (!usedWorklet && ctx.createScriptProcessor) {
       try {
@@ -540,7 +635,7 @@
       document.body.appendChild(v);
       L.noSleep = v;
       var p = v.play();
-      if (p && p.catch) p.catch(function () {});
+      if (p && p.catch) p.catch(function (err) { logEvent('nosleep-reject', String(err && err.name ? err.name : err)); });
       window.__HP_NOSLEEP = true;
       window.__HP_AWAKE = true;
     } catch (e2) {}
@@ -600,7 +695,12 @@
       if (!r.ok) throw new Error('token ' + r.status);
       var d = await r.json();
       if (!d || !d.token) throw new Error('token empty');
+      if (L._fetchGen && stale(L._fetchGen)) throw new Error('stale-token');
+      logEvent('token-ok', '');
       return d.token;
+    } catch (eTok) {
+      logEvent('token-fail', String(eTok && (eTok.name || eTok.message) ? (eTok.name || eTok.message) : eTok));
+      throw eTok;
     } finally {
       clearTimeout(timer);
     }
@@ -782,6 +882,8 @@
     if (L.greetSent) return;
     L.greetSent = true;
     L.replyHold = true;
+    L.replyHoldAt = Date.now();
+    logEvent('half-duplex', 'greeting-hold');
     var line = greetLine();
     cap(line);
     sendJson({
@@ -917,6 +1019,7 @@
     if (!msg) return;
     if (msg.setupComplete) {
       L.ready = true;
+      logEvent('setupComplete', L.mode);
       emit({ state: 'setup' });
       if (!L.switching) sendGreeting();
       else {
@@ -946,6 +1049,7 @@
     if (!sc) return;
     if (sc.interrupted) {
       logEvent('interrupted', L.mode);
+      logEvent('half-duplex', 'interrupted');
       flushPlayback();
       setPhase(L.micOff ? 'idle' : 'listening');
       emit({ state: 'interrupted' });
@@ -974,10 +1078,19 @@
       var data = part.inlineData || part.inline_data;
       if (data && data.data) {
         L.replyHold = true;
-        try { playPcm(bytesFromB64(data.data)); } catch (e) {}
+        L.replyHoldAt = Date.now();
+        L.audioChunks++;
+        if (L.audioChunks === 1 || L.audioChunks % 20 === 0) logEvent('audio-chunk', L.audioChunks);
+        try { playPcm(bytesFromB64(data.data)); } catch (e) { logEvent('play-fail', String(e && e.message ? e.message : e)); }
       }
     }
+    if (sc.modelTurn && !L._turnOpen) {
+      L._turnOpen = true;
+      logEvent('turn-start', L.mode);
+    }
     if (sc.turnComplete) {
+      L._turnOpen = false;
+      logEvent('turn-complete', { chunks: L.audioChunks, played: window.__HP_LIVE_PLAYED || 0 });
       if (L.inText) {
         hook('pushTurn', 'user', L.inText);
         var cmd = parseVoiceCmd(L.inText);
@@ -1024,9 +1137,15 @@
 
   function connectWs(token, model, voice, withLang) {
     return new Promise(function (resolve, reject) {
+      var gen = L.sessionGen;
+      if (stale(gen)) { reject(new Error('stale-ws')); return; }
       var url = WS_BASE + '?access_token=' + encodeURIComponent(token);
       var ws;
       try { ws = new WebSocket(url); } catch (e) { reject(e); return; }
+      if (L.ws && L.ws !== ws) {
+        try { L.ws.onopen = L.ws.onmessage = L.ws.onerror = L.ws.onclose = null; } catch (eOld) {}
+        try { L.ws.close(1000, 'replaced'); } catch (eClose) {}
+      }
       L.ws = ws;
       window.__HP_LIVE_WS = ws;
       var settled = false;
@@ -1037,6 +1156,10 @@
         reject(new Error('setup timeout'));
       }, SETUP_MS);
       ws.onopen = function () {
+        if (stale(gen) || L.ws !== ws) {
+          try { ws.close(1000, 'stale'); } catch (eS) {}
+          return;
+        }
         logEvent('ws-open', model);
         var payload = setupPayload(model, voice, withLang);
         window.__HP_LIVE_SETUP = payload;
@@ -1046,6 +1169,7 @@
       ws.onmessage = function (ev) {
         var data = ev && ev.data;
         function check(text) {
+          if (stale(gen) || L.ws !== ws) return;
           try {
             var msg = JSON.parse(text);
             if (msg.setupComplete && !settled) {
@@ -1060,9 +1184,10 @@
         else if (data && typeof data.text === 'function') data.text().then(check);
         else if (data instanceof ArrayBuffer) check(new TextDecoder().decode(data));
       };
-      ws.onerror = function () {};
+      ws.onerror = function () { logEvent('ws-error', model); };
       ws.onclose = function (ev) {
         logEvent('ws-close', { code: (ev && ev.code) || 0, reason: (ev && ev.reason) || '' });
+        if (stale(gen) || (L.ws && L.ws !== ws)) return;
         if (!settled) {
           settled = true;
           clearTimeout(timer);
@@ -1076,16 +1201,22 @@
 
   async function openSession(opt) {
     opt = opt || {};
+    var gen = L.sessionGen;
+    L._fetchGen = gen;
     var token = await fetchToken();
+    if (stale(gen)) throw new Error('stale-session');
     var models = [MODEL, MODEL_FALLBACK];
     var lastErr = null;
     for (var i = 0; i < models.length; i++) {
+      if (stale(gen)) throw new Error('stale-session');
       try {
         L.model = models[i];
         await connectWs(token, models[i], L.voice, L.langOk);
+        if (stale(gen)) throw new Error('stale-session');
         return true;
       } catch (e) {
         lastErr = e;
+        if (stale(gen)) throw e;
         closeWs();
         if (L.langOk) {
           L.langOk = false;
@@ -1218,11 +1349,25 @@
   }
 
   async function start(hooks) {
+    if (L.startPromise) {
+      logEvent('start-join', (hooks && hooks.mode) || L.mode);
+      return L.startPromise;
+    }
+    if (L.active && L.ready) {
+      logEvent('start-already', L.mode);
+      return true;
+    }
+    L.startPromise = startInner(hooks).finally(function () { L.startPromise = null; });
+    return L.startPromise;
+  }
+
+  async function startInner(hooks) {
     if (!liveEnabled()) {
-      L.fallbackReason = 'live-off';
-      logEvent('live-off', 'skip');
+      L.fallbackReason = liveReason();
+      logEngine('old', L.fallbackReason);
       return false;
     }
+    logEngine('live', liveReason());
     if (L.active || L.ws || L.micStream) {
       logEvent('start-replace', L.mode);
       stop();
@@ -1241,9 +1386,14 @@
     bindVisibility();
     setMicSession();
     try { hook('unlock'); } catch (e) {}
+    var gen = L.sessionGen;
     var ctxOk = await resumeCtx();
-    if (!ctxOk && hook('needGesture')) {
+    if (stale(gen)) { logEvent('start-stale', 'ctx'); return false; }
+    logEvent('ctx-state', L.ctx ? L.ctx.state : 'none');
+    if (!ctxOk) {
       L.fallbackReason = 'audio-locked';
+      logEvent('audio-locked', L.ctx ? L.ctx.state : 'none');
+      hook('onNeedTap');
       return false;
     }
     try {
@@ -1253,9 +1403,13 @@
       L.outText = '';
       L.inText = '';
       await openSession();
+      if (stale(gen)) { logEvent('start-stale', 'session'); return false; }
     } catch (e) {
+      if (stale(gen)) return false;
       L.active = false;
       L.fallbackReason = String(e && e.message ? e.message : e) || 'live-failed';
+      logEvent('start-fail', L.fallbackReason);
+      logEngine('old', L.fallbackReason);
       try { console.warn('PI Live fallback', L.fallbackReason); } catch (e2) {}
       closeWs();
       stopMic();
@@ -1264,7 +1418,9 @@
     }
     applyGain();
     await holdAwake();
-    if (!L.micOff) startMic();
+    if (stale(gen)) return false;
+    if (!L.micOff) await startMic();
+    if (stale(gen)) return false;
     setPhase('listening');
     emit({ state: 'start', voice: L.voice });
     return true;
@@ -1343,6 +1499,9 @@
     setupPayload: setupPayload,
     log: readLog,
     enabled: liveEnabled,
+    reason: liveReason,
+    unlockAudio: unlockAudio,
+    logEngine: logEngine,
     setEnabled: function (on) {
       try { localStorage.setItem('hp-pi-live-beta', on ? '1' : '0'); } catch (e) {}
       logEvent('live-pref', on ? 'on' : 'off');

@@ -58,6 +58,10 @@ async function boot(page, role, extra) {
             try { this.onmessage && this.onmessage({ data: JSON.stringify({ serverContent: { interrupted: true } }) }); } catch (e) {}
           }
         }
+        if (msg.realtimeInput && msg.realtimeInput.audio && window.__HP_FAKE_UTTER && !window.__HP_MODEL_SPEAKING) {
+          window.__HP_FAKE_UTTER = false;
+          msg.clientContent = { turns: [{ role: 'user', parts: [{ text: 'xin chào' }] }] };
+        }
         if (msg.clientContent) {
           window.__HP_MODEL_SPEAKING = true;
           setTimeout(() => {
@@ -158,6 +162,53 @@ test.describe('PI Live iPhone guards', () => {
     expect(snap.setups).toBe(0);
     expect(snap.live).toBeFalsy();
     expect(tokens).toBe(0);
+  });
+
+  test('five rapid Live starts open one socket and one mic, greeting plays, mic gets a reply', async ({ page, browserName }) => {
+    test.skip(browserName !== 'webkit', 'webkit');
+    await boot(page, 'owner', { half: true });
+    await page.evaluate(async () => {
+      const hooks = {
+        mode: 'app',
+        needGesture: () => false,
+        unlock: () => {},
+        history: () => [],
+        addr: () => ({ xung: 'anh', Xung: 'Anh', goi: 'anh' })
+      };
+      await Promise.all([1, 2, 3, 4, 5].map(() => window.HPLive.start(hooks)));
+    });
+    await page.waitForFunction(() => window.HPLive && HPLive.active() && HPLive.ready(), null, { timeout: 10000 });
+    await page.waitForFunction(() => (window.__HP_LIVE_PLAYED || 0) > 0, null, { timeout: 8000 });
+    const mid = await page.evaluate(() => ({
+      ws: window.__HP_WS_OPEN || 0,
+      setups: (window.__HP_LIVE_SETUPS || []).length,
+      played: window.__HP_LIVE_PLAYED || 0,
+      log: (HPLive.log() || []).map((x) => x.type)
+    }));
+    expect(mid.ws).toBe(1);
+    expect(mid.setups).toBe(1);
+    expect(mid.played).toBeGreaterThan(0);
+    expect(mid.log).toContain('setupComplete');
+    await page.evaluate(() => { window.__HP_FAKE_UTTER = true; });
+    await page.waitForFunction(() => (window.__HP_LIVE_PLAYED || 0) > 1, null, { timeout: 8000 });
+    const end = await page.evaluate(() => ({
+      ws: window.__HP_WS_OPEN || 0,
+      micStarts: (HPLive.log() || []).filter((x) => x.type === 'mic-start').length
+    }));
+    expect(end.ws).toBe(1);
+    expect(end.micStarts).toBe(1);
+  });
+
+  test('owner gate waits for delayed identity then starts Live', async ({ page, browserName }) => {
+    test.skip(browserName !== 'webkit', 'webkit');
+    await page.addInitScript(() => { window.__HP_TEST_DELAY_MS = 1200; });
+    await boot(page, 'owner', { half: true, gate: true });
+    await expect(page.locator('#gate-hint')).toContainText('Chạm để nói với PI');
+    await page.locator('#gate-hint').click();
+    await page.waitForFunction(() => window.HPLive && HPLive.active() && HPLive.mode() === 'gate', null, { timeout: 12000 });
+    const log = await page.evaluate(() => (HPLive.log() || []).map((x) => x.type + ' ' + x.detail).join('\n'));
+    expect(log).toMatch(/engine live/);
+    expect(await page.evaluate(() => HPLive.enabled())).toBeTruthy();
   });
 
   test('half-duplex echo does not interrupt or switch voice from PI speech', async ({ page, browserName }) => {
