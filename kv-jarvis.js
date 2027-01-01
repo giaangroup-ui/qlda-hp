@@ -2923,14 +2923,14 @@
       var fromGlass = glassFor(mixFrom || expr);
       var toGlass = glassFor(expr);
       ctx.save();
-      var halo = ctx.createRadialGradient(0, 0, R * 0.62, 0, 0, R * 1.34);
+      var halo = ctx.createRadialGradient(0, 0, R * 0.78, 0, 0, R * 1.22);
       halo.addColorStop(0, rgba(color, 0));
-      halo.addColorStop(0.62, rgba(color, 0.08));
-      halo.addColorStop(0.82, rgba(color, 0.34));
+      halo.addColorStop(0.7, rgba(color, 0.03));
+      halo.addColorStop(0.88, rgba(color, 0.12));
       halo.addColorStop(1, rgba(color, 0));
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(0, 0, R * 1.34, 0, Math.PI * 2);
+      ctx.arc(0, 0, R * 1.22, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
       if (kGlass >= 0.999 || fromGlass === toGlass) {
@@ -3045,24 +3045,6 @@
     // Ears sit on the upper rim and lean toward the viewer, above the glass.
     drawListenEar(ctx, -1, R, color, listenK, earTwitch);
     drawListenEar(ctx, 1, R, color, listenK, -earTwitch);
-
-    if (fx && PI.glass) {
-      var orbit = GLASS_META.orbit;
-      var osc = R / (GLASS_META.radius * GLASS_META.size);
-      ctx.save();
-      ctx.rotate(orbit.rot);
-      var streak = (t * 0.18) % 1;
-      var sa = streak * Math.PI * 2;
-      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 10;
-      ctx.lineWidth = Math.max(1.6, R * 0.028);
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, orbit.rx * GLASS_META.size * osc, orbit.ry * GLASS_META.size * osc, 0, sa, sa + 0.42);
-      ctx.stroke();
-      ctx.restore();
-    }
 
     var blink = false;
     if (!S.blinkAt) S.blinkAt = Date.now() + 4000;
