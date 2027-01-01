@@ -265,6 +265,7 @@ def fit_glow_glass(src: Path) -> dict:
         cx2 += shift_x
         cy2 += shift_y
     # Quality search so the luminous bubble stays under the ship budget.
+    arr = clean_glass_rim(arr)
     quality = 86
     path = OUT / "glass.webp"
     while quality >= 62:
@@ -387,6 +388,33 @@ def extract_face(src: Path) -> dict:
     (OUT / "face-meta.json").write_text(json.dumps(meta, indent=2) + "\n")
     print("face meta", meta)
     return meta
+
+
+def clean_ear_sprite(rgba: np.ndarray) -> np.ndarray:
+    """Drop the dark outline and lift the glass toward the lavender bubble."""
+    out = rgba.copy()
+    rgb = out[:, :, :3].astype(np.float32)
+    lum = rgb.max(axis=2)
+    alpha = out[:, :, 3].astype(np.float32)
+    alpha = np.where(lum < 56.0, alpha * smoothstep(16.0, 56.0, lum), alpha)
+    rgb = np.clip(rgb * 1.22 + 26.0, 0, 255)
+    out[:, :, :3] = rgb.astype(np.uint8)
+    out[:, :, 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+    return out
+
+
+def clean_glass_rim(rgba: np.ndarray) -> np.ndarray:
+    """Fade the dark outer ring so the bubble blooms instead of sitting on a disc."""
+    out = rgba.copy()
+    h, w = out.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.sqrt((xx - w / 2) ** 2 + (yy - h / 2) ** 2)
+    lum = out[:, :, :3].max(axis=2).astype(np.float32)
+    alpha = out[:, :, 3].astype(np.float32)
+    rim = dist > w * 0.455
+    alpha = np.where(rim & (lum < 90.0), alpha * smoothstep(28.0, 90.0, lum), alpha)
+    out[:, :, 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+    return out
 
 
 def tint_lavender(rgba: np.ndarray) -> np.ndarray:
@@ -599,6 +627,7 @@ def extract_ears(src: Path) -> dict:
             )
         arr = np.array(im)
         ax, ay = ear_anchor(arr[:, :, 3])
+        arr = clean_ear_sprite(arr)
         save_webp(arr, OUT / f"ear-{name}.webp", quality=86)
         meta[name] = {
             "w": int(arr.shape[1]),

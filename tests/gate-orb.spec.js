@@ -174,7 +174,7 @@ test.describe('gate orb', () => {
     await page.locator('#gate-orb').click();
     await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 10000 });
     await expect(page.locator('#gate-hint')).toBeVisible();
-    await expect(page.locator('#gate-hint')).toContainText(/Chạm 3 lần để vào app|Chạm để trò chuyện với PI/);
+    await expect(page.locator('#gate-hint')).toContainText(/Chạm 3 lần để vào app/);
     await page.waitForTimeout(500);
     await page.locator('#gate-orb').click();
     await expect(page.locator('#gate')).toBeVisible();

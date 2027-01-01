@@ -2339,17 +2339,17 @@
     else if (expr === 'cam_on') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.handCup = 1; p.mouthSmile = 0.9; p.mouthOpen = 0.22; }
     else if (expr === 'buon_ngu') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 0; p.lidSleep = 1; p.mouthSmile = 0; p.mouthOpen = 0; p.mouthSmall = 1; p.zzz = 1; p.blush = 0.55; }
     else if (expr === 'chao_ban') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 1; p.handWave = 1; p.mouthSmile = 0.88; p.mouthOpen = 0.28; }
-    else if (expr === 'e_then') { p.lookDown = 1; p.shy = 1; p.blush = 1; p.hideDrops = 1; p.mouthSmile = 0.42; p.mouthOpen = 0.08; p.mouthSmall = 0.35; p.glance = -0.2; }
-    else if (expr === 'xau_ho') { p.blush = 1; p.sweat = 1; p.mouthSmile = 0.28; p.mouthOpen = 0.1; p.lookDown = 0.45; p.lidSad = 0.25; }
-    else if (expr === 'lo_lang') { p.worryBrow = 1; p.sadBrow = 0.35; p.mouthSmile = 0; p.mouthOpen = 0.12; p.mouthSmall = 0.7; p.blush = 0.25; p.pupilSmall = 0.35; }
-    else if (expr === 'so_hai') { p.pupilSmall = 1; p.eyeRound = 0.7; p.worryBrow = 0.8; p.mouthSmile = 0; p.mouthOpen = 0.55; p.mouthSmall = 0.2; p.sweat = 0.7; p.blush = 0.1; }
+    else if (expr === 'e_then') { p.lookDown = 1; p.shy = 1; p.blush = 1; p.hideDrops = 1; p.mouthSmile = 0.2; p.mouthOpen = 0.04; p.mouthSmall = 0.85; p.glance = -0.85; }
+    else if (expr === 'xau_ho') { p.blush = 1; p.sweat = 1; p.mouthSmile = 0.34; p.mouthOpen = 0.08; p.mouthSmirk = 0.8; p.lookDown = 0.35; p.glance = 0.4; }
+    else if (expr === 'lo_lang') { p.worryBrow = 1; p.sadBrow = 0.2; p.mouthSmile = 0; p.mouthOpen = 0.16; p.mouthSmall = 0.2; p.mouthFrown = 0.35; p.blush = 0.2; p.sweat = 1; p.pupilSmall = 0.25; }
+    else if (expr === 'so_hai') { p.pupilSmall = 1; p.eyeRound = 1; p.worryBrow = 1; p.mouthSmile = 0; p.mouthOpen = 0.7; p.mouthSmall = 0.15; p.sweat = 1; p.blush = 0.05; }
     else if (expr === 'chong_mat') { p.spiral = 1; p.mouthSmile = 0; p.mouthOpen = 0.28; p.mouthSmall = 0.4; p.blush = 0.3; }
     else if (expr === 'hon') { p.winkL = 1; p.eyeOpenL = 0; p.lidHappy = 1; p.kiss = 1; p.mouthSmile = 0.2; p.mouthOpen = 0.05; p.mouthSmall = 1; p.blush = 1; p.loveHearts = 0.7; }
-    else if (expr === 'le_luoi') { p.tongue = 1; p.mouthSmile = 0.7; p.mouthOpen = 0.62; p.eyeOpenR = 0.15; p.lidHappy = 1; p.mouthSmirk = 0.6; }
+    else if (expr === 'le_luoi') { p.tongue = 1; p.mouthSmile = 0.45; p.mouthOpen = 0.78; p.eyeOpenR = 0.02; p.lidHappy = 1; p.mouthSmirk = 0.85; p.winkL = 0; }
     else if (expr === 'ngau') { p.glasses = 1; p.mouthSmirk = 1; p.mouthSmile = 0.35; p.mouthOpen = 0.04; p.chinUp = 0.35; }
     else if (expr === 'tu_hao') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 1; p.proud = 1; p.chinUp = 1; p.sparkle = 1; p.mouthSmile = 0.8; p.mouthOpen = 0.16; }
-    else if (expr === 'met_moi') { p.tired = 1; p.eyeOpenL = 0.38; p.eyeOpenR = 0.38; p.lidSleep = 0.7; p.sigh = 1; p.mouthSmile = 0; p.mouthOpen = 0.22; p.mouthSmall = 0.45; p.blush = 0.2; }
-    else if (expr === 'khoc_vui') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 1; p.tear = 0.85; p.mouthSmile = 1; p.mouthOpen = 0.42; p.blush = 0.8; }
+    else if (expr === 'met_moi') { p.tired = 1; p.eyeOpenL = 0.42; p.eyeOpenR = 0.42; p.lidSleep = 1; p.sigh = 1; p.mouthSmile = 0; p.mouthOpen = 0.28; p.mouthSmall = 0.2; p.blush = 0.15; }
+    else if (expr === 'khoc_vui') { p.eyeOpenL = 0; p.eyeOpenR = 0; p.lidHappy = 1; p.tear = 1; p.tearWide = 0.15; p.mouthSmile = 1; p.mouthOpen = 0.42; p.blush = 0.9; }
     else if (expr === 'ngac_nhien_vui') { p.star = 1; p.sparkle = 1; p.eyeRound = 0.45; p.mouthSmile = 0.7; p.mouthOpen = 0.7; p.bang = 0.35; }
     return p;
   }
@@ -2655,16 +2655,19 @@
   function drawStarGlint(ctx, x, y, s, alpha) {
     if (alpha < 0.04 || s < 0.6) return;
     ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = Math.max(0.7, s * 0.18);
-    ctx.lineCap = 'round';
+    ctx.globalAlpha *= alpha * 0.85;
+    var glow = ctx.createRadialGradient(x, y, 0, x, y, s * 1.35);
+    glow.addColorStop(0, 'rgba(255,255,255,0.95)');
+    glow.addColorStop(0.35, 'rgba(255,236,255,0.45)');
+    glow.addColorStop(1, 'rgba(255,220,255,0)');
+    ctx.fillStyle = glow;
     ctx.beginPath();
-    ctx.moveTo(x - s, y);
-    ctx.lineTo(x + s, y);
     ctx.moveTo(x, y - s);
-    ctx.lineTo(x, y + s);
-    ctx.stroke();
+    ctx.quadraticCurveTo(x + s * 0.16, y - s * 0.16, x + s, y);
+    ctx.quadraticCurveTo(x + s * 0.16, y + s * 0.16, x, y + s);
+    ctx.quadraticCurveTo(x - s * 0.16, y + s * 0.16, x - s, y);
+    ctx.quadraticCurveTo(x - s * 0.16, y - s * 0.16, x, y - s);
+    ctx.fill();
     ctx.restore();
   }
   function ensureSparkles() {
@@ -2734,9 +2737,9 @@
     if (pupilSmall > 0.05) {
       ctx.save();
       ctx.globalAlpha = pupilSmall;
-      ctx.fillStyle = 'rgba(6, 8, 28, 0.72)';
+      ctx.fillStyle = 'rgba(6, 8, 28, 0.88)';
       ctx.beginPath();
-      ctx.ellipse(0, dh * 0.02, dw * 0.16, dh * 0.18, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, dh * 0.02, dw * 0.10, dh * 0.12, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,0.9)';
       ctx.beginPath();
@@ -3097,9 +3100,9 @@
       x = Math.sin(t * 9) * 0.004;
       rot = Math.sin(t * 3.2) * 0.03;
     } else if (expr === 'so_hai') {
-      x = Math.sin(t * 28) * 0.006;
-      y = Math.cos(t * 24) * 0.004;
-      sy = 0.97;
+      x = Math.sin(t * 34) * 0.012;
+      y = Math.cos(t * 30) * 0.008;
+      sy = 0.965;
     } else if (expr === 'chong_mat') {
       rot = Math.sin(t * 4.4) * 0.08;
       x = Math.sin(t * 3.1) * 0.012;
@@ -3149,12 +3152,12 @@
     var raw = Math.max(0, perk);
     var up = Math.min(1.18, raw);
     // Folded rest lies on the upper shoulder, with the tip hanging down the side.
-    var rest = 2.08;
+    var rest = 2.48;
     var upright = 0.46;
     var sad = expr === 'buon' || expr === 'khoc' || expr === 'buon_ngu' || expr === 'met_moi' || expr === 'lo_lang';
     var angry = expr === 'tuc_gian' || expr === 'phan_no';
     var alert = expr === 'ngac_nhien' || expr === 'hung_phan' || expr === 'so_hai' || expr === 'ngac_nhien_vui';
-    if (sad) rest = 2.12;
+    if (sad) rest = 2.16;
     if (angry) {
       rest = 0.72;
       upright = 0.22;
@@ -3188,16 +3191,16 @@
     if (!img || alpha < 0.02) return;
     var px = (R * 0.98) / EAR_META.upLen;
     ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.scale(1.22, 1);
+    ctx.globalAlpha *= alpha * 0.9;
+    ctx.scale(1.16, 1);
     ctx.drawImage(img, -meta.ax * px, -meta.ay * px, meta.w * px, meta.h * px);
     ctx.restore();
   }
   function drawBunnyEar(ctx, side, R, expr, perk, listen, t) {
     var pose = bunnyEarPose(side, expr, perk, listen, t);
-    var root = side * 0.36;
+    var root = side * 0.58;
     ctx.save();
-    ctx.translate(Math.sin(root) * R * 0.76, -Math.cos(root) * R * 0.98);
+    ctx.translate(Math.sin(root) * R * 0.84, -Math.cos(root) * R * 0.90);
     ctx.rotate(pose.rot);
     if (side < 0) ctx.scale(-1, 1);
     drawBunnySprite(ctx, earFor(expr, 'fold'), EAR_META.fold, R, pose.fold);
@@ -3449,7 +3452,7 @@
       ctx.beginPath();
       ctx.arc(x, y, s.r * (0.7 + tw * 0.6), 0, Math.PI * 2);
       ctx.fill();
-      if (s.glint && tw > 0.72) drawStarGlint(ctx, x, y, 3 + tw * 4, (tw - 0.72) / 0.28);
+      if (s.glint && tw > 0.72 && s.y < 0.62) drawStarGlint(ctx, x, y, 3.2 + tw * 3.2, (tw - 0.72) / 0.28);
     }
     ctx.globalAlpha = 1;
   }
@@ -3559,10 +3562,9 @@
       var fromGlass = glassFor(mixFrom || expr);
       var toGlass = glassFor(expr);
       ctx.save();
-      var halo = ctx.createRadialGradient(0, 0, R * 0.78, 0, 0, R * 1.22);
+      var halo = ctx.createRadialGradient(0, 0, R * 0.92, 0, 0, R * 1.38);
       halo.addColorStop(0, rgba(color, 0));
-      halo.addColorStop(0.7, rgba(color, 0.03));
-      halo.addColorStop(0.88, rgba(color, 0.12));
+      halo.addColorStop(0.55, rgba(color, 0.10));
       halo.addColorStop(1, rgba(color, 0));
       ctx.fillStyle = halo;
       ctx.beginPath();
@@ -3713,7 +3715,7 @@
     if (pose.blush > 0.02 || pose.blushAngry > 0.02) {
       ctx.save();
       var blushA = Math.max(pose.blush, pose.blushAngry);
-      ctx.globalAlpha *= blushA * (pose.shy > 0.4 ? 1 : 0.92);
+      ctx.globalAlpha *= Math.min(1, blushA * (pose.shy > 0.4 || pose.sweat > 0.5 ? 1.15 : 0.92));
       var blushCol = pose.blushAngry > pose.blush ? '255,110,130' : '255,126,176';
       for (var sideB = -1; sideB <= 1; sideB += 2) {
         var bg = ctx.createRadialGradient(sideB * eyeDx, eyeY + eyeR * 0.78, eyeR * 0.04, sideB * eyeDx * 0.98, eyeY + eyeR * 0.86, eyeR * 0.62);
@@ -3722,7 +3724,8 @@
         bg.addColorStop(1, 'rgba(' + blushCol + ',0)');
         ctx.fillStyle = bg;
         ctx.beginPath();
-        ctx.ellipse(sideB * eyeDx * 0.98, eyeY + eyeR * 0.86, eyeR * 0.62, eyeR * 0.34, 0, 0, Math.PI * 2);
+        var blushScale = pose.shy > 0.4 || expr === 'xau_ho' ? 1.35 : 1;
+        ctx.ellipse(sideB * eyeDx * 0.98, eyeY + eyeR * 0.86, eyeR * 0.62 * blushScale, eyeR * 0.34 * blushScale, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -3732,20 +3735,22 @@
       ctx.globalAlpha *= pose.sweat;
       ctx.fillStyle = 'rgba(186, 230, 255, 0.95)';
       ctx.beginPath();
-      ctx.moveTo(eyeDx + eyeR * 0.85, eyeY - eyeR * 0.55);
-      ctx.quadraticCurveTo(eyeDx + eyeR * 1.15, eyeY - eyeR * 0.05, eyeDx + eyeR * 0.82, eyeY + eyeR * 0.12);
-      ctx.quadraticCurveTo(eyeDx + eyeR * 0.55, eyeY - eyeR * 0.08, eyeDx + eyeR * 0.85, eyeY - eyeR * 0.55);
+      ctx.moveTo(eyeDx + eyeR * 0.95, eyeY - eyeR * 0.72);
+      ctx.quadraticCurveTo(eyeDx + eyeR * 1.38, eyeY - eyeR * 0.02, eyeDx + eyeR * 0.92, eyeY + eyeR * 0.28);
+      ctx.quadraticCurveTo(eyeDx + eyeR * 0.52, eyeY - eyeR * 0.02, eyeDx + eyeR * 0.95, eyeY - eyeR * 0.72);
       ctx.fill();
       ctx.restore();
     }
     if (pose.sigh > 0.02) {
       ctx.save();
       ctx.globalAlpha *= pose.sigh * (0.45 + 0.35 * (0.5 + 0.5 * Math.sin(t * 2.2)));
-      ctx.strokeStyle = 'rgba(236, 226, 255, 0.8)';
-      ctx.lineWidth = 1.6;
+      var puff = ctx.createRadialGradient(R * 0.42, eyeY + eyeR * 1.35, 1, R * 0.48, eyeY + eyeR * 1.42, R * 0.16);
+      puff.addColorStop(0, 'rgba(255,255,255,0.85)');
+      puff.addColorStop(1, 'rgba(230,220,255,0)');
+      ctx.fillStyle = puff;
       ctx.beginPath();
-      ctx.arc(eyeDx * 0.15, eyeY + eyeR * 1.55, R * 0.08, 0.2, 1.4);
-      ctx.stroke();
+      ctx.ellipse(R * 0.46, eyeY + eyeR * 1.4, R * 0.14, R * 0.07, 0.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -3755,19 +3760,23 @@
       var smileOpen = Math.max(pose.mouthOpen, speak > 0.08 ? Math.min(1, speak) : 0);
       ctx.save();
       ctx.globalAlpha *= Math.min(1, pose.mouthSmile);
-      var mw = D * 0.078;
-      var mh = D * (0.028 + smileOpen * 0.055);
-      var my = R * 0.34 - pose.chinUp * R * 0.04;
-      ctx.fillStyle = '#c43a78';
+      var mw = D * 0.11;
+      var mh = D * (0.046 + smileOpen * 0.07);
+      var my = R * 0.33 - pose.chinUp * R * 0.04;
+      ctx.fillStyle = '#b83272';
       ctx.beginPath();
-      ctx.moveTo(-mw, my);
-      ctx.quadraticCurveTo(0, my - mh * 0.35, mw, my);
-      ctx.quadraticCurveTo(mw * 0.72, my + mh, 0, my + mh * 1.05);
-      ctx.quadraticCurveTo(-mw * 0.72, my + mh, -mw, my);
+      ctx.moveTo(-mw, my + mh * 0.08);
+      ctx.quadraticCurveTo(0, my - mh * 0.42, mw, my + mh * 0.08);
+      ctx.quadraticCurveTo(mw * 0.78, my + mh * 1.12, 0, my + mh * 1.18);
+      ctx.quadraticCurveTo(-mw * 0.78, my + mh * 1.12, -mw, my + mh * 0.08);
       ctx.fill();
-      ctx.fillStyle = '#ff9ec4';
+      ctx.fillStyle = '#ff9ec8';
       ctx.beginPath();
-      ctx.ellipse(0, my + mh * 0.42, mw * 0.38, mh * 0.28, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, my + mh * 0.58, mw * 0.42, mh * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.ellipse(-mw * 0.28, my + mh * 0.18, mw * 0.16, mh * 0.1, -0.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -3781,7 +3790,7 @@
       ctx.shadowColor = '#7ad4ff';
       ctx.shadowBlur = 12;
       function tearDrop(tx) {
-        var drop = D * 0.028 * (0.7 + 0.3 * pose.tear);
+        var drop = D * (pose.lidHappy > 0.5 ? 0.046 : 0.028) * (0.7 + 0.3 * pose.tear);
         var g = ctx.createRadialGradient(tx - drop * 0.2, tearStart + drop * 0.7, drop * 0.1, tx, tearStart + drop, drop * 1.3);
         g.addColorStop(0, 'rgba(255,255,255,0.98)');
         g.addColorStop(0.35, 'rgba(150,226,255,0.98)');
@@ -3836,7 +3845,31 @@
       }
       ctx.restore();
     }
-
+    if (pose.shy > 0.4 || (pose.worryBrow > 0.4 && pose.sweat > 0.4)) {
+      ctx.save();
+      ctx.strokeStyle = '#c43a78';
+      ctx.lineWidth = Math.max(2.2, D * 0.012);
+      ctx.lineCap = 'round';
+      var wy = R * 0.36;
+      ctx.beginPath();
+      ctx.moveTo(-D * 0.045, wy);
+      ctx.quadraticCurveTo(-D * 0.02, wy + D * 0.018, 0, wy);
+      ctx.quadraticCurveTo(D * 0.02, wy - D * 0.018, D * 0.045, wy + D * 0.006);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (pose.tongue > 0.4) {
+      ctx.save();
+      ctx.fillStyle = '#ff8eb8';
+      ctx.beginPath();
+      ctx.ellipse(D * 0.01, R * 0.46, D * 0.045, D * 0.07, 0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd0e6';
+      ctx.beginPath();
+      ctx.ellipse(0, R * 0.43, D * 0.02, D * 0.028, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     var handH = D * 0.4;
     var sym = D * 0.26;

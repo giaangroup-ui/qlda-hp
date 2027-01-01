@@ -304,7 +304,7 @@ test.describe('PI Live iOS audit', () => {
     await boot(page, 'owner', { gate: true, autoplay: true, denyMic: true });
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => window.HPGate.greeted())).toBeFalsy();
-    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
+    await expect(page.locator('#gate-hint')).toBeHidden();
     expect(await page.locator('#gate button').count()).toBeGreaterThanOrEqual(0);
     await page.locator('#gate').click({ position: { x: 18, y: 18 } });
     await page.evaluate(() => {

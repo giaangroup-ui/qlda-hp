@@ -81,7 +81,7 @@ for (const theme of ['dark', 'light']) {
         const slice = labeled.slice(r * 6, r * 6 + 6);
         while (slice.length < 6) {
           const blank = path.join('/tmp', `bubble-blank-${r}-${slice.length}.png`);
-          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x435', '-frames:v', '1', '-update', '1', blank]);
+          execFileSync('ffmpeg', ['-y', '-i', labeled[0], '-vf', 'drawbox=x=0:y=0:w=iw:h=ih:color=0x05070c:t=fill', '-frames:v', '1', '-update', '1', blank]);
           slice.push(blank);
         }
         rows.push(slice);
