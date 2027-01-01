@@ -191,14 +191,12 @@
     if (!el) return;
     if (text) el.textContent = text;
     el.hidden = !on;
-    if (on && text && /Chạm để nói với PI|Chạm để trò chuyện/.test(text)) el.classList.add('gate-talk');
-    else el.classList.remove('gate-talk');
+    el.classList.remove('gate-talk');
   }
 
   function showTalkButton() {
     G.needGesture = true;
-    hint(true, 'Chạm để nói với PI');
-    cap('Chạm để nói với PI', true);
+    hint(true, 'Chạm để trò chuyện với PI');
     setPhase('idle');
   }
 

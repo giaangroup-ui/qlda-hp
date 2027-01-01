@@ -179,7 +179,7 @@ test.describe('PI Gemini Live', () => {
     test.skip(browserName !== 'chromium', 'chromium');
     await page.setViewportSize({ width: 390, height: 844 });
     await bootLive(page, 'owner');
-    await expect(page.locator('#gate-hint')).toContainText('Chạm để nói với PI');
+    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
     await startPi(page);
     await expect(page.locator('#gate-cap')).toContainText(/Alooo! PI đây!/i);
     const sent = await page.evaluate(() => window.__HP_LIVE_SENT || []);
