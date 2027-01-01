@@ -68,7 +68,7 @@ async function boot(page, role, theme, browserName, extra) {
       window.AudioContext = FakeAC;
       window.webkitAudioContext = FakeAC;
       if (navigator.mediaDevices) {
-        navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio' }], getAudioTracks: () => [{ stop() {} }] });
+        navigator.mediaDevices.getUserMedia = window.__HP_TEST_GUM = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }] });
       }
     } catch (e) {}
     window.__HP_PUSH_CALLS = [];
@@ -633,6 +633,9 @@ async function bootGatePi(page, role, theme, browserName, extra) {
     }
     window.SpeechRecognition = FakeSR;
     window.webkitSpeechRecognition = FakeSR;
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia = window.__HP_TEST_GUM = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }] });
+    }
     window.__HP_TTS_CALLS = [];
     window.__HP_AI_CALLS = [];
     const origFetch = window.fetch.bind(window);
@@ -717,13 +720,8 @@ test.describe('PI gate voice agent', () => {
     await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
     await bootGatePi(page, 'owner', 'light', browserName, { needGesture: true });
     await expect(page.locator('#gate')).toBeVisible();
-    await expect(page.locator('#gate-hint')).toBeVisible();
-    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
-    expect(await page.evaluate(() => window.HPGate.greeted())).toBeFalsy();
-    await page.locator('#gate').click({ position: { x: 24, y: 24 } });
-    await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 10000 });
-    await expect(page.locator('#gate-cap')).toContainText(/Alooo! PI đây!/i);
-    await expect(page.locator('#gate-cap')).toContainText(/Anh/);
+    await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 12000 });
+    await page.waitForFunction(() => /Alooo! PI đây!/i.test(HPGate.lastSay() || '') && /Anh/.test(HPGate.lastSay() || ''), null, { timeout: 8000 });
     await expect(page.locator('#gate')).toBeVisible();
     await page.evaluate(() => {
       const c = document.getElementById('gate-orb');
@@ -779,7 +777,7 @@ test.describe('PI gate voice agent', () => {
     await page.evaluate(() => window.HPGate.hear('PI doi giong co be'));
     await page.waitForFunction(() => window.HPVoice.piStyle() === 'child', null, { timeout: 8000 });
     expect(await page.evaluate(() => window.HPVoice.piParams().voice)).toBe('trecon');
-    await expect(page.locator('#gate-cap')).toContainText(/giọng cô bé/i);
+    await page.waitForFunction(() => /giọng cô bé/i.test(HPGate.lastSay() || ''), null, { timeout: 8000 });
     await page.waitForFunction(() => (window.__HP_TTS_CALLS || []).some((c) => c && c.voice === 'trecon'), null, { timeout: 8000 });
     await page.evaluate(() => window.HPGate.hear('PI noi giong truong thanh'));
     await page.waitForFunction(() => window.HPVoice.piStyle() === 'mature', null, { timeout: 8000 });
@@ -811,7 +809,7 @@ test.describe('PI gate voice agent', () => {
   test('context persists across reload', async ({ page, browserName }) => {
     await bootGatePi(page, 'thi', 'light', browserName, { needGesture: true, keepChat: true });
     await ensurePiStarted(page);
-    await expect(page.locator('#gate-cap')).toContainText(/nói tiếp chuyện lúc nãy/i);
+    await page.waitForFunction(() => /nói tiếp chuyện lúc nãy/i.test(HPGate.lastSay() || ''), null, { timeout: 8000 });
     const stored = await page.evaluate(() => localStorage.getItem('hp-pi-chat-uid-thi') || '');
     expect(stored).toMatch(/PCCC/);
     await page.evaluate(() => window.HPGate.hear('Nhắc lại chuyện lúc nãy giúp PI'));
@@ -841,7 +839,7 @@ test.describe('PI gate voice agent', () => {
       await page.setViewportSize({ width: 1280, height: 800 });
       await bootGatePi(page, 'owner', 'light', browserName, { needGesture: true });
       await ensurePiStarted(page);
-      await page.waitForFunction(() => window.HPGate.phase() === 'speaking' || /Alooo/.test((document.getElementById('gate-cap') || {}).textContent || ''), null, { timeout: 10000 });
+      await page.waitForFunction(() => window.HPGate.phase() === 'speaking' || /Alooo/.test(HPGate.lastSay() || ''), null, { timeout: 10000 });
       await page.screenshot({ path: path.join(ART, 'gate-pi-speaking-desktop.png') });
     }
   });

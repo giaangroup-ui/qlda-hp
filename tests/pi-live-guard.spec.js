@@ -117,8 +117,10 @@ async function boot(page, role, extra) {
     window.AudioContext = FakeAC;
     window.webkitAudioContext = FakeAC;
     if (navigator.mediaDevices) {
-      const gum = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', enabled: true, muted: false, readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', enabled: true, muted: false, readyState: 'live' }] });
-      try { Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: gum }); } catch (e) { navigator.mediaDevices.getUserMedia = gum; }
+      const gum = async () => { window.__HP_CAPTURE_LIVE = true; return { getTracks: () => [{ stop() {}, kind: 'audio', enabled: true, muted: false, readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', enabled: true, muted: false, readyState: 'live' }] }; };
+      window.__HP_TEST_GUM = gum;
+      try { Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, writable: true, value: gum }); } catch (e) {}
+      try { navigator.mediaDevices.getUserMedia = gum; } catch (e2) {}
     }
   }, { role, pcm: PCM, half: extra.half !== false, gate: !!extra.gate });
 
@@ -233,8 +235,6 @@ test.describe('PI Live iPhone guards', () => {
     test.skip(browserName !== 'webkit', 'webkit');
     await page.addInitScript(() => { window.__HP_TEST_DELAY_MS = 1200; });
     await boot(page, 'owner', { half: true, gate: true });
-    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
-    await page.locator('#gate').click({ position: { x: 24, y: 24 } });
     await page.waitForFunction(() => window.HPLive && HPLive.active() && HPLive.mode() === 'gate', null, { timeout: 12000 });
     const log = await page.evaluate(() => (HPLive.log() || []).map((x) => x.type + ' ' + x.detail).join('\n'));
     expect(log).toMatch(/engine live/);

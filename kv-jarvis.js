@@ -159,10 +159,20 @@
     return false;
   }
 
+  function livePreferred() {
+    try { return !!(window.HPLive && HPLive.enabled && HPLive.enabled() && !(HPLive.gaveUp && HPLive.gaveUp())); } catch (e) { return false; }
+  }
+
   function unlockAudio() {
-    try { hp() && hp().unlock && hp().unlock(); } catch (e) {}
     try { window.HPLive && HPLive.unlockAudio && HPLive.unlockAudio(); } catch (eL) {}
-    try { hp() && hp().listenMic && hp().listenMic(); } catch (e2) {}
+    try {
+      if (livePreferred()) {
+        hp() && hp().listenMic && hp().listenMic();
+      } else {
+        hp() && hp().unlock && hp().unlock();
+        hp() && hp().listenMic && hp().listenMic();
+      }
+    } catch (e) {}
   }
 
   function injectCss() {
@@ -1023,6 +1033,7 @@
 
   function startAnalyser() {
     if (exclusiveMic()) return;
+    try { if (window.HPLive && HPLive.active && HPLive.active()) return; } catch (eL) {}
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
     stopAnalyser();
     S.usedGum = true;
@@ -1245,6 +1256,7 @@
 
   function startRec() {
     if (!S.active || S.closing) return;
+    try { if (liveOn() || (window.HPLive && HPLive.active && HPLive.active())) return; } catch (eLive) {}
     stopWake();
     armMic();
     var Ctor = SR();
@@ -1370,6 +1382,7 @@
 
   function startListenNow() {
     if (S.recDelay) { clearTimeout(S.recDelay); S.recDelay = 0; }
+    try { if (liveOn() || (window.HPLive && HPLive.active && HPLive.active())) return; } catch (eLive) {}
     try { hp() && hp().stop && hp().stop(); } catch (e) {}
     armMic();
     S.emptyEnds = 0;
@@ -1454,13 +1467,13 @@
     var n = 0;
     S.liveUpgrade = setInterval(function () {
       n++;
-      if (!S.active || S.closing || S.live || n > 24) {
+      if (!S.active || S.closing || S.live || S.liveGaveUp || n > 24) {
         clearInterval(S.liveUpgrade);
         S.liveUpgrade = 0;
         return;
       }
       var on = false;
-      try { on = !!(window.HPLive && HPLive.enabled && HPLive.enabled()); } catch (e) {}
+      try { on = !!(window.HPLive && HPLive.enabled && HPLive.enabled() && !(HPLive.gaveUp && HPLive.gaveUp())); } catch (e) {}
       if (!on) return;
       clearInterval(S.liveUpgrade);
       S.liveUpgrade = 0;
@@ -1534,6 +1547,7 @@
       onLiveLost: function () {
         if (!S.active || S.closing) return;
         S.live = false;
+        S.liveGaveUp = true;
         try { stopLiveApp(); } catch (e) {}
         setCaption(Xung() + ' nói đi, em đang nghe.');
         startListenNow();
@@ -1549,14 +1563,12 @@
 
   async function tryLiveApp() {
     if (!window.HPLive || typeof HPLive.start !== 'function') return false;
-    try { if (window.__HP_TEST_FORCE_LEGACY) return false; } catch (e) {}
+    try { if (window.__HP_TEST_FORCE_LEGACY || S.liveGaveUp) return false; } catch (e) {}
+    try { if (HPLive.gaveUp && HPLive.gaveUp()) return false; } catch (eG) { return false; }
     try { if (HPLive.enabled && !HPLive.enabled()) return false; } catch (eOn) { return false; }
     var ok = false;
     try {
-      ok = await Promise.race([
-        HPLive.start(appLiveHooks()),
-        new Promise(function (resolve) { setTimeout(function () { resolve(false); }, 4500); })
-      ]);
+      ok = await HPLive.start(appLiveHooks());
     } catch (e2) { ok = false; }
     if (!ok) {
       try { if (HPLive.active && HPLive.active()) HPLive.stop(); } catch (eS) {}
@@ -1926,7 +1938,7 @@
     ctx.restore();
   }
 
-  function paintOrb(ctx, canvas, css, dpr, phase, t, dt) {
+  function paintOrb(ctx, canvas, css, dpr, phase, t, dt, levels) {
     if (!ctx || !canvas || !css) return;
     var raw = 0.16;
     if (phase === 'listening') raw = listenLevel(t);
@@ -1935,6 +1947,13 @@
       var cadence = 0.55 + 0.45 * Math.abs(Math.sin(t * 7.4) * Math.sin(t * 3.1));
       raw = Math.max(speakLevel(), 0.28 + cadence * 0.42);
     } else raw = 0.18 + 0.08 * Math.sin(t * 1.6);
+    if (levels) {
+      var micLv = Math.min(1, Math.max(0, (+levels.mic || 0) * 3.2));
+      var outLv = Math.min(1, Math.max(0, +levels.out || 0));
+      if (phase === 'listening') raw = Math.max(raw * 0.55, 0.2 + micLv * 0.55);
+      else if (phase === 'speaking') raw = Math.max(raw * 0.62, 0.26 + outLv * 0.5);
+      else raw = Math.max(raw, 0.16 + micLv * 0.2 + outLv * 0.18);
+    }
 
     var vis = S.vis;
     vis.energy = spring(vis.energy, raw, 7.2, dt);
@@ -2113,6 +2132,7 @@
       return;
     }
     S.active = true;
+    try { if (window.HPLive && HPLive.captureThenUnlock) HPLive.captureThenUnlock(); } catch (eCap) {}
     unlockAudio();
     try { hp() && hp().stop && hp().stop(); } catch (e) {}
     S.closing = false;
@@ -2248,6 +2268,7 @@
         pauseForBackground();
       } else {
         refreshHomeUi();
+        try { if (window.HPLive && HPLive.captureThenUnlock) HPLive.captureThenUnlock(); } catch (eC) {}
         if (liveOn()) {
           try { HPLive.resumeFromBackground(); } catch (eR) {}
         } else if (S.active && S.phase === 'paused') {
@@ -2307,7 +2328,7 @@
     launch: launchFromHome,
     syncHome: refreshHomeUi,
     refreshHome: refreshHomeUi,
-    paintOrb: function (canvas, phase) {
+    paintOrb: function (canvas, phase, levels) {
       if (!canvas) return;
       var css = canvas.clientWidth || canvas.width || 280;
       var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
@@ -2320,7 +2341,7 @@
       var ctx = canvas.getContext('2d', { alpha: true });
       if (!S.t0) S.t0 = now();
       var t = (now() - S.t0) / 1000;
-      paintOrb(ctx, canvas, css, dpr, phase || 'idle', t, 0.016);
+      paintOrb(ctx, canvas, css, dpr, phase || 'idle', t, 0.016, levels);
     }
   };
   window.openKV = function () { launchFromHome(); };

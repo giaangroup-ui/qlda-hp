@@ -71,12 +71,24 @@ async function bootInApp(page, role, extra) {
         return src;
       }
       createMediaStreamSource() { return { connect() { return this; }, disconnect() {} }; }
-      createScriptProcessor() { return { connect() {}, disconnect() {}, set onaudioprocess(fn) {} }; }
+      createAnalyser() { return { fftSize: 512, getByteTimeDomainData(a) { if (a) a.fill(132); }, connect() {}, disconnect() {} }; }
+      createScriptProcessor() {
+        const proc = { connect() {}, disconnect() {}, onaudioprocess: null };
+        proc._timer = setInterval(() => {
+          if (!proc.onaudioprocess) return;
+          const data = new Float32Array(4096);
+          for (let i = 0; i < data.length; i++) data[i] = 0.004;
+          proc.onaudioprocess({ inputBuffer: { getChannelData() { return data; } } });
+        }, 40);
+        const origDisc = proc.disconnect;
+        proc.disconnect = function () { clearInterval(proc._timer); origDisc.call(proc); };
+        return proc;
+      }
     };
     window.AudioContext = FakeAC;
     window.webkitAudioContext = FakeAC;
     if (navigator.mediaDevices) {
-      navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio' }], getAudioTracks: () => [{ stop() {} }] });
+      navigator.mediaDevices.getUserMedia = window.__HP_TEST_GUM = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }] });
     }
     const origPlay = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {

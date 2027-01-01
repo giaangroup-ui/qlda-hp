@@ -58,8 +58,11 @@ async function bootGate(page, role, theme, extra) {
       abort() { this.stop(); }
     }
     if (!opt.noSR) {
-      window.SpeechRecognition = FakeSR;
-      window.webkitSpeechRecognition = FakeSR;
+    window.SpeechRecognition = FakeSR;
+    window.webkitSpeechRecognition = FakeSR;
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia = window.__HP_TEST_GUM = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }] });
+    }
     } else {
       window.SpeechRecognition = undefined;
       window.webkitSpeechRecognition = undefined;
@@ -127,9 +130,8 @@ test.describe('gate orb', () => {
     test.skip(browserName !== 'chromium', 'chromium');
     await page.setViewportSize({ width: 1280, height: 800 });
     await bootGate(page, 'thi', 'light');
-    await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible();
-    await expect(page.locator('#gate-cap')).toContainText(/PI đây|Alooo|trò chuyện/i);
+    await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
+    await page.waitForFunction(() => /PI đây|Alooo|trò chuyện/i.test(HPGate.lastSay() || ''), null, { timeout: 8000 });
     await page.waitForFunction(() => (window.__HP_TTS_CALLS || []).length > 0, null, { timeout: 8000 });
     const calls = await page.evaluate(() => window.__HP_TTS_CALLS || []);
     expect(calls.join(' ')).toMatch(/PI đây|Alooo|trò chuyện/i);
@@ -138,8 +140,7 @@ test.describe('gate orb', () => {
   test('saying OK enters the app', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'chromium');
     await bootGate(page, 'owner', 'light');
-    await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible();
+    await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
     await hear(page, 'OK');
     await expect(page.locator('#gate')).toBeHidden({ timeout: 8000 });
   });
@@ -151,7 +152,7 @@ test.describe('gate orb', () => {
     await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 8000 });
     await hear(page, 'Hôm nay trời đẹp quá');
     await expect(page.locator('#gate')).toBeVisible();
-    await expect(page.locator('#gate-cap')).toContainText(/nghe|OK|vào app/i, { timeout: 8000 });
+    await page.waitForFunction(() => /nghe|OK|vào app/i.test(HPGate.lastSay() || ''), null, { timeout: 8000 });
     await expect(page.locator('#gate')).toBeVisible();
   });
 
@@ -193,8 +194,7 @@ test.describe('gate orb', () => {
     await page.waitForTimeout(900);
     fs.mkdirSync(ART, { recursive: true });
     await page.screenshot({ path: path.join(ART, 'gate-orb-iphone.png') });
-    await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible();
+    await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
     await page.screenshot({ path: path.join(ART, 'gate-orb-iphone-talking.png') });
   });
 });

@@ -175,15 +175,7 @@
   }
 
   function cap(text, on) {
-    var el = $('gate-cap');
-    if (!el) return;
-    if (!on || !text) {
-      el.hidden = true;
-      el.textContent = '';
-      return;
-    }
-    el.hidden = false;
-    el.textContent = text;
+    if (on && text) G.lastSay = String(text);
   }
 
   function hint(on, text) {
@@ -212,11 +204,27 @@
     try { window.HPTetMusic && HPTetMusic.sync && HPTetMusic.sync(); } catch (e) {}
   }
 
+  function gateLevels() {
+    var mic = 0;
+    var out = 0;
+    try {
+      if (liveOn() && window.HPLive && HPLive.levels) {
+        var lv = HPLive.levels() || {};
+        mic = +lv.mic || 0;
+        out = +lv.out || 0;
+      }
+    } catch (e) {}
+    try {
+      if (!liveOn() && window.HPVoice && HPVoice.energy) out = Math.max(out, HPVoice.energy() || 0);
+    } catch (e2) {}
+    return { mic: mic, out: out };
+  }
+
   function paint() {
     var cv = $('gate-orb');
     if (!cv || !visible()) return;
     try {
-      if (window.KV_VOICE_SESSION && KV_VOICE_SESSION.paintOrb) KV_VOICE_SESSION.paintOrb(cv, G.phase === 'idle' ? 'idle' : G.phase);
+      if (window.KV_VOICE_SESSION && KV_VOICE_SESSION.paintOrb) KV_VOICE_SESSION.paintOrb(cv, G.phase === 'idle' ? 'idle' : G.phase, gateLevels());
     } catch (e) {}
   }
 
@@ -417,7 +425,13 @@
         if (!visible() || G.entered || G.ended) return;
         G.engine = 'legacy';
         G.liveGaveUp = true;
-        startListen();
+        stopListen();
+        if (!G.greeted) {
+          greet();
+          return;
+        }
+        G.started = true;
+        if (!G.micOff && !muted()) startListen();
       }
     };
   }
@@ -426,6 +440,7 @@
     if (!window.HPLive || typeof HPLive.start !== 'function') return false;
     try {
       if (window.__HP_TEST_FORCE_LEGACY || G.liveGaveUp) return false;
+      if (HPLive.gaveUp && HPLive.gaveUp()) return false;
       if (HPLive.enabled && !HPLive.enabled()) return false;
     } catch (e) {}
     var ok = false;
@@ -456,13 +471,13 @@
     var n = 0;
     G.upgradeWatch = setInterval(function () {
       n++;
-      if (!visible() || G.entered || G.engine === 'live' || n > 24) {
+      if (!visible() || G.entered || G.engine === 'live' || G.liveGaveUp || n > 24) {
         clearInterval(G.upgradeWatch);
         G.upgradeWatch = 0;
         return;
       }
       var on = false;
-      try { on = !!(window.HPLive && HPLive.enabled && HPLive.enabled()); } catch (e) {}
+      try { on = !!(window.HPLive && HPLive.enabled && HPLive.enabled() && !(HPLive.gaveUp && HPLive.gaveUp())); } catch (e) {}
       if (!on || !G.gestureSeen) return;
       clearInterval(G.upgradeWatch);
       G.upgradeWatch = 0;
@@ -473,8 +488,8 @@
     }, 250);
   }
 
-  function stopLive() {
-    try { if (window.HPLive && HPLive.stop) HPLive.stop(); } catch (e) {}
+  function stopLive(keepMic) {
+    try { if (window.HPLive && HPLive.stop) HPLive.stop(keepMic ? { keepMic: true } : undefined); } catch (e) {}
     if (G.engine === 'live') G.engine = 'legacy';
   }
 
@@ -688,7 +703,7 @@
     G.entered = true;
     stopListen();
     stopBargeWatch();
-    stopLive();
+    stopLive(true);
     try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
     stopPaint();
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
@@ -764,6 +779,7 @@
       setPhase(G.micOff ? 'idle' : 'listening');
       return;
     }
+    try { if (window.HPLive && HPLive.active && HPLive.active()) return; } catch (eLive) {}
     stopListen();
     stopBargeWatch();
     var Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -872,10 +888,41 @@
     try { await G.greetWait; } finally { G.greetWait = null; }
   }
 
+  function livePreferred() {
+    try { return !!(window.HPLive && HPLive.enabled && HPLive.enabled() && !(HPLive.gaveUp && HPLive.gaveUp())); } catch (e) { return false; }
+  }
+
   function unlock() {
-    try { window.HPVoice && HPVoice.unlock && HPVoice.unlock(); } catch (e) {}
-    try { window.HPLive && HPLive.unlockAudio && HPLive.unlockAudio(); } catch (eL) {}
+    try {
+      if (window.HPLive && HPLive.captureThenUnlock) HPLive.captureThenUnlock();
+      else if (window.HPLive && HPLive.unlockAudio) HPLive.unlockAudio();
+    } catch (eL) {}
+    try {
+      if (livePreferred()) {
+        window.HPVoice && HPVoice.listenMic && HPVoice.listenMic();
+      } else {
+        window.HPVoice && HPVoice.unlock && HPVoice.unlock();
+      }
+    } catch (e) {}
     markUnlocked();
+  }
+
+  async function unlockCaptureFirst() {
+    var cap = { capture: false, running: false, denied: false, state: 'none' };
+    try {
+      if (window.HPLive && typeof HPLive.captureThenUnlock === 'function') {
+        cap = await HPLive.captureThenUnlock();
+      } else {
+        unlock();
+        cap.running = true;
+      }
+    } catch (e) {}
+    try {
+      if (livePreferred()) window.HPVoice && HPVoice.listenMic && HPVoice.listenMic();
+      else if (cap.running) window.HPVoice && HPVoice.unlock && HPVoice.unlock();
+    } catch (e2) {}
+    if (cap.capture || cap.running) markUnlocked();
+    return cap;
   }
 
   function showGestureHint() {
@@ -913,10 +960,6 @@
       if (fromGesture) G.gestureSeen = true;
       await waitIdentity(4000);
       if (!visible() || G.entered) return;
-      if (!fromGesture && isIOS && !audioUnlocked()) {
-        showTalkButton();
-        return;
-      }
       var pack = loadChat();
       G.chat = pack.turns.slice(-HIST_MAX);
       G.chatAt = pack.t || 0;
@@ -957,38 +1000,23 @@
 
   async function tryAutoStart() {
     if (!visible() || G.entered || G.greeted) return;
-    try {
-      if (window.__HP_TEST_GATE_GESTURE) {
-        showGestureHint();
-        return;
-      }
-    } catch (e) {}
-    var perm = await micPermission();
-    if (perm === 'denied') {
+    var cap = await unlockCaptureFirst();
+    if (!visible() || G.entered || G.greeted) return;
+    if (cap.capture || cap.running) {
+      G.gestureSeen = true;
+      G.needGesture = false;
+      hint(false);
+      try {
+        await startConversation(true);
+      } catch (e3) {}
+      return;
+    }
+    if (cap.denied && !cap.running) {
       G.micDenied = true;
-      hint(true, 'Chạm 3 lần để vào app');
+      showTalkButton();
       return;
     }
-    if (isIOS && !audioUnlocked()) {
-      showGestureHint();
-      return;
-    }
-    unlock();
-    try {
-      await startConversation(false);
-      if (!visible() || G.entered) return;
-      if (!G.greeted) showGestureHint();
-      else if (G.phase === 'idle' && !muted() && !G.micDenied) {
-        var spoke = false;
-        try { spoke = !!(window.HPVoice && HPVoice.speaking && HPVoice.speaking()); } catch (e2) {}
-        if (!spoke && G.lastSay && !G.rec) {
-          /* autoplay may have been blocked after greet text */
-        }
-      }
-    } catch (e3) {
-      showGestureHint();
-    }
-    if (visible() && !G.greeted) showGestureHint();
+    if (!cap.running) showTalkButton();
   }
 
   function setMicOff(on) {
@@ -1044,16 +1072,19 @@
     var end = $('gate-end');
     if (mic) {
       mic.setAttribute('aria-pressed', G.micOff ? 'false' : 'true');
-      mic.textContent = G.micOff ? 'Mic tắt' : 'Mic';
       mic.classList.toggle('off', G.micOff);
+      mic.classList.toggle('on', !G.micOff && (G.phase === 'listening' || G.phase === 'speaking'));
     }
     if (mu) {
       var m = muted();
       mu.setAttribute('aria-pressed', m ? 'true' : 'false');
-      mu.textContent = m ? 'Im' : 'Tiếng';
       mu.classList.toggle('off', m);
+      mu.classList.toggle('on', !m && G.phase === 'speaking');
     }
-    if (end) end.classList.toggle('off', G.ended);
+    if (end) {
+      end.classList.toggle('off', G.ended);
+      end.classList.toggle('on', !G.ended && G.started);
+    }
   }
 
   function bindControls() {
@@ -1161,11 +1192,9 @@
       startConversation(true);
       return;
     }
-    if (G.needGesture) {
-      unlock();
-      try { window.HPTetMusic && HPTetMusic.unlock && HPTetMusic.unlock(); } catch (e2) {}
-      startConversation(true);
-    }
+    unlock();
+    try { window.HPTetMusic && HPTetMusic.unlock && HPTetMusic.unlock(); } catch (e2) {}
+    if (G.needGesture || !G.started) startConversation(true);
   }
 
   function bindOrb() {
@@ -1216,7 +1245,7 @@
     var pack = loadChat();
     G.chat = pack.turns.slice(-HIST_MAX);
     G.chatAt = pack.t || 0;
-    hint(G.srMissing, G.srMissing ? 'Chạm 3 lần để vào app' : 'Chạm để trò chuyện với PI');
+    hint(false);
     g.hidden = false;
     document.documentElement.classList.add('gate-open');
     bindOrb();
@@ -1266,8 +1295,15 @@
 
   document.addEventListener('visibilitychange', function () {
     if (!visible() || G.entered || G.ended) return;
-    if (!liveOn()) return;
     if (document.hidden) return;
-    try { HPLive.resumeFromBackground(); } catch (e) {}
+    unlockCaptureFirst().then(function (cap) {
+      if (!visible() || G.entered || G.ended) return;
+      if (liveOn()) {
+        try { HPLive.resumeFromBackground(); } catch (e) {}
+        return;
+      }
+      if (!G.greeted && (cap.capture || cap.running)) tryAutoStart();
+      else if (G.started && !G.micOff) startConversation(true);
+    });
   });
 })();
