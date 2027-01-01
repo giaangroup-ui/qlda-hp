@@ -1929,9 +1929,9 @@
   }
 
   function detailQ() {
-    var q = S.detailQ || 3;
-    if (q < 1) q = 1;
-    if (q > 3) q = 3;
+    var q = S.detailQ == null ? 1 : S.detailQ;
+    if (q < 0.5) q = 0.5;
+    if (q > 1) q = 1;
     return q;
   }
 
@@ -2095,14 +2095,6 @@
         ctx.stroke();
       }
     }
-    var dots = 5;
-    for (var d = 0; d < dots; d++) {
-      var da = (d / dots) * Math.PI * 2 + t * 0.4;
-      ctx.beginPath();
-      ctx.fillStyle = hsla(pal.h3, 95, 70, 0.7 + energy * 0.25);
-      ctx.arc(Math.cos(da) * radius, Math.sin(da) * radius, 1.7 + energy * 1.1, 0, Math.PI * 2);
-      ctx.fill();
-    }
     ctx.restore();
   }
 
@@ -2188,85 +2180,89 @@
     ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
 
-    var auraR = Math.min(R * (2.35 + vis.breath * 0.35), maxR);
-    var aura = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, auraR);
-    aura.addColorStop(0, hsla(pal.h1, pal.sat, 62, 0.34 + energy * 0.22));
-    aura.addColorStop(0.28, hsla(pal.h2, pal.sat, 52, 0.18 + energy * 0.12));
-    aura.addColorStop(0.58, hsla(pal.h3, 80, 48, 0.08 + energy * 0.08));
-    aura.addColorStop(0.82, hsla(pal.h3, 70, 40, 0.02));
-    aura.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = aura;
+    var q = detailQ();
+    var wireR = R * (1.02 + energy * 0.06);
+    var bloomR = Math.min(R * (1.55 + energy * 0.35), maxR * 0.72);
+    var bloom = ctx.createRadialGradient(0, 0, R * 0.04, 0, 0, bloomR);
+    bloom.addColorStop(0, hsla(pal.h1, pal.sat, 70, 0.22 + energy * 0.28));
+    bloom.addColorStop(0.35, hsla(pal.h2, pal.sat, 55, 0.08 + energy * 0.1));
+    bloom.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bloom;
     ctx.beginPath();
-    ctx.arc(0, 0, auraR, 0, Math.PI * 2);
+    ctx.arc(0, 0, bloomR, 0, Math.PI * 2);
     ctx.fill();
 
-    var nodes = fibNodes();
-    var proj = [];
-    for (var i = 0; i < nodes.length; i++) {
-      var rp = rot3(nodes[i], vis.rotX, vis.rotY);
-      var pr = project(rp, R * 1.02);
-      pr.i = i;
-      proj.push(pr);
-    }
-    proj.sort(function (a, b) { return a.z - b.z; });
-
+    var latN = Math.max(4, Math.round(7 * q));
+    var lonN = Math.max(6, Math.round(12 * q));
+    var segN = Math.max(24, Math.round(48 * q));
     ctx.lineWidth = 0.7;
-    var lineStep = detailQ() >= 3 ? 1 : detailQ() === 2 ? 2 : 3;
-    for (var c = 0; c < proj.length; c += lineStep) {
-      var aN = proj[c];
-      if (aN.z < -0.15) continue;
-      var bN = proj[(c + 7) % proj.length];
-      var dx = aN.x - bN.x, dy = aN.y - bN.y;
-      if (dx * dx + dy * dy > (R * 0.55) * (R * 0.55)) continue;
-      ctx.beginPath();
-      ctx.moveTo(aN.x, aN.y);
-      ctx.lineTo(bN.x, bN.y);
-      ctx.strokeStyle = hsla(pal.h1, 90, 70, 0.08 + energy * 0.16);
-      ctx.stroke();
-    }
-
-    for (var n = 0; n < proj.length; n++) {
-      var p = proj[n];
-      var depth = (p.z + 1) * 0.5;
-      var spark = energy > 0.55 && (n % 11 === 0) ? energy * 2.4 : 0;
-      if (emoName === 'happy' && n % 7 === 0) spark += 1.6 + Math.abs(Math.sin(t * 9 + n));
-      var rad = (0.85 + depth * 1.55 + energy * 0.7 + spark) * p.s;
-      if (emoName === 'happy') {
-        var out = 1 + 0.08 * Math.abs(Math.sin(t * 6 + n));
-        p = { x: p.x * out, y: p.y * out, s: p.s, z: p.z };
+    ctx.lineCap = 'round';
+    for (var latI = 1; latI < latN; latI++) {
+      var lat = -Math.PI / 2 + (latI / latN) * Math.PI;
+      var prev = null;
+      for (var s = 0; s <= segN; s++) {
+        var lon = (s / segN) * Math.PI * 2 + vis.rotY;
+        var cl = Math.cos(lat), sl = Math.sin(lat);
+        var raw = { x: cl * Math.cos(lon), y: sl, z: cl * Math.sin(lon) };
+        var pr = project(rot3(raw, vis.rotX, 0), wireR);
+        if (prev) {
+          var depth = (prev.z + pr.z) * 0.25 + 0.5;
+          ctx.strokeStyle = hsla(pal.h1, pal.sat, 68, 0.16 + depth * (0.48 + energy * 0.28));
+          ctx.beginPath();
+          ctx.moveTo(prev.x, prev.y);
+          ctx.lineTo(pr.x, pr.y);
+          ctx.stroke();
+        }
+        prev = pr;
       }
-      var alpha = 0.18 + depth * 0.62 + energy * 0.2;
-      ctx.beginPath();
-      ctx.fillStyle = hsla(n % 5 === 0 ? pal.h3 : pal.h1, 96, 68 + depth * 18, alpha);
-      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-      ctx.fill();
+    }
+    for (var lonI = 0; lonI < lonN; lonI++) {
+      var lon0 = (lonI / lonN) * Math.PI * 2 + vis.rotY;
+      var prevL = null;
+      for (var m = 0; m <= segN; m++) {
+        var lat2 = -Math.PI / 2 + (m / segN) * Math.PI;
+        var cl2 = Math.cos(lat2), sl2 = Math.sin(lat2);
+        var raw2 = { x: cl2 * Math.cos(lon0), y: sl2, z: cl2 * Math.sin(lon0) };
+        var pr2 = project(rot3(raw2, vis.rotX, 0), wireR);
+        if (prevL) {
+          var depth2 = (prevL.z + pr2.z) * 0.25 + 0.5;
+          ctx.strokeStyle = hsla(pal.h2, pal.sat, 72, 0.14 + depth2 * (0.44 + energy * 0.25));
+          ctx.beginPath();
+          ctx.moveTo(prevL.x, prevL.y);
+          ctx.lineTo(pr2.x, pr2.y);
+          ctx.stroke();
+        }
+        prevL = pr2;
+      }
     }
 
-    var q = detailQ();
-    var shells = (phase === 'thinking' || emoName === 'thinking' ? 4 : 3) * q;
-    var samples = 112 * q;
-    for (var sh = 0; sh < shells; sh++) {
-      var cad = phase === 'speaking' ? 0.8 : phase === 'listening' ? 0.55 : 0.2;
-      var pts = plasmaPts(samples, R * (1.08 + sh * (0.22 / Math.max(1, shells - 1))), t, energy, sh + 1, cad);
-      strokeClosed(ctx, pts);
-      ctx.strokeStyle = hsla(sh % 2 ? pal.h2 : pal.h1, pal.sat, 64, 0.22 + energy * 0.38);
-      ctx.lineWidth = 1.15 + energy * 1.15;
-      ctx.stroke();
+    var sparkN = Math.max(8, Math.round(18 * q));
+    for (var pk = 0; pk < sparkN; pk++) {
+      var orbit = R * (1.18 + (pk % 5) * 0.07);
+      var pa = t * (0.25 + (pk % 4) * 0.08) * (pk % 2 ? -1 : 1) + pk * 1.7;
+      var px = Math.cos(pa) * orbit;
+      var py = Math.sin(pa * 0.92) * orbit * 0.72;
+      var prad = 0.7 + (pk % 3) * 0.35;
+      ctx.beginPath();
+      ctx.fillStyle = hsla(pk % 4 === 0 ? pal.h3 : pal.h1, 90, 78, 0.35 + energy * 0.4);
+      ctx.arc(px, py, prad, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     var ringTight = phase === 'thinking' || emoName === 'thinking' ? 0.92 : emoName === 'angry' ? 0.86 : 1;
     var ringSpin = emoName === 'angry' ? 1.8 + pokeN * 0.25 : emoName === 'sad' ? 0.45 : emoName === 'thinking' ? 0.7 : 1;
-    var ringCount = 3 * q;
+    var ringCount = Math.max(2, Math.round(3 * q));
     for (var rg = 0; rg < ringCount; rg++) {
       var ru = ringCount === 1 ? 0 : rg / (ringCount - 1);
-      var rr = Math.min(R * (1.42 + ru * 0.42) * ringTight, maxR * (0.78 + ru * 0.14));
-      drawHudRing(ctx, rr, t, vis.ringSpeed * ringSpin * (1 - ru * 0.4), rg % 2 ? -1 : 1, energy, pal, 5 + (rg % 4) * 2, Math.round((36 + ru * 24) * q));
+      var rr = Math.min(R * (1.48 + ru * 0.38) * ringTight, maxR * (0.78 + ru * 0.12));
+      drawHudRing(ctx, rr, t, vis.ringSpeed * ringSpin * (1 - ru * 0.35), rg % 2 ? -1 : 1, energy, pal, 6 + rg, Math.round((42 + ru * 18) * Math.max(q, 0.75)));
     }
     if (emoName === 'angry') {
       ctx.strokeStyle = 'rgba(255,42,42,0.85)';
       ctx.lineWidth = 1.4;
-      for (var sp = 0; sp < 16 * q; sp++) {
-        var sa = (sp / (16 * q)) * Math.PI * 2 + t * 3;
+      var spikeN = Math.max(8, Math.round(16 * q));
+      for (var sp = 0; sp < spikeN; sp++) {
+        var sa = (sp / spikeN) * Math.PI * 2 + t * 3;
         var s0 = R * 1.05;
         var s1 = R * (1.28 + 0.12 * Math.abs(Math.sin(t * 14 + sp)));
         ctx.beginPath();
@@ -2276,12 +2272,12 @@
       }
     }
     var bands = (levels && levels.bands) || null;
-    var specN = 48 * q;
-    var specR = Math.min(R * 1.22, maxR * 0.72);
-    ctx.lineWidth = 2.2;
+    var specN = Math.max(24, Math.round(48 * q));
+    var specR = Math.min(R * 1.28, maxR * 0.7);
+    ctx.lineWidth = 1.15;
     for (var sb = 0; sb < specN; sb++) {
       var bv = bands && bands.length ? Math.min(1, bands[sb % bands.length] * bandGain) : energy * (0.35 + 0.65 * Math.abs(Math.sin(t * 6 + sb)));
-      var bh = 4 + Math.min(1, bands && bands.length ? bv : bv * 3.2) * (phase === 'speaking' || phase === 'listening' ? 22 : 8) * (0.45 + energy);
+      var bh = 2 + Math.min(1, bands && bands.length ? bv : bv * 3.2) * (phase === 'speaking' || phase === 'listening' ? 16 : 6) * (0.35 + energy);
       var ang = (sb / specN) * Math.PI * 2 + t * (phase === 'thinking' ? 1.4 : 0.15);
       var warm = phase === 'speaking';
       var specHue = emoName === 'angry' ? 0 : emoName === 'happy' ? 36 : emoName === 'sad' ? 222 : emoName === 'thinking' ? 280 : emoName === 'surprised' ? 190 : (warm ? 38 : 186);
@@ -2304,16 +2300,33 @@
       ctx.arc(0, 0, maxR, 0, Math.PI * 2);
       ctx.fill();
     }
-    ctx.fillStyle = hsla(emoName === 'angry' ? 0 : phase === 'speaking' ? 36 : 188, 90, 70, 0.55);
+    var scanY = ((t * 28) % (maxR * 2)) - maxR;
+    var scan = ctx.createLinearGradient(0, scanY - 10, 0, scanY + 10);
+    scan.addColorStop(0, 'rgba(255,255,255,0)');
+    scan.addColorStop(0.5, hsla(pal.h1, 80, 80, 0.08 + energy * 0.06));
+    scan.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = scan;
+    ctx.fillRect(-maxR, scanY - 10, maxR * 2, 20);
+
+    ctx.fillStyle = hsla(emoName === 'angry' ? 0 : pal.h1, 80, 78, 0.7);
     ctx.font = '600 9px Inter, sans-serif';
     ctx.fillText('PI', -7, Math.min(R * 1.95, maxR * 0.96));
 
-    var coreR = R * (0.42 + energy * 0.16);
-    var core = ctx.createRadialGradient(-coreR * 0.18, -coreR * 0.22, coreR * 0.04, 0, 0, coreR);
-    core.addColorStop(0, 'rgba(255,255,255,0.96)');
-    core.addColorStop(0.22, hsla(pal.h1, 100, 78, 0.92));
-    core.addColorStop(0.55, hsla(pal.h2, 90, 58, 0.7));
-    core.addColorStop(1, hsla(pal.h3, 80, 42, 0.08));
+    var flicker = 0.94 + 0.06 * Math.sin(t * 17.0) * Math.sin(t * 8.4);
+    var coreR = R * (0.26 + energy * 0.14) * flicker;
+    var halo = ctx.createRadialGradient(0, 0, coreR * 0.2, 0, 0, coreR * 2.1);
+    halo.addColorStop(0, hsla(pal.h1, 100, 78, 0.55 + energy * 0.3));
+    halo.addColorStop(0.45, hsla(pal.h2, 90, 60, 0.16 + energy * 0.12));
+    halo.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(0, 0, coreR * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+    var core = ctx.createRadialGradient(-coreR * 0.16, -coreR * 0.2, coreR * 0.02, 0, 0, coreR);
+    core.addColorStop(0, 'rgba(255,255,255,0.98)');
+    core.addColorStop(0.28, hsla(pal.h1, 100, 82, 0.95));
+    core.addColorStop(0.7, hsla(pal.h2, 92, 58, 0.55));
+    core.addColorStop(1, hsla(pal.h3, 80, 46, 0.02));
     ctx.fillStyle = core;
     ctx.beginPath();
     ctx.arc(0, 0, coreR, 0, Math.PI * 2);
@@ -2325,8 +2338,8 @@
   function noteFrame(ms) {
     S.frameMs = S.frameMs ? S.frameMs * 0.85 + ms * 0.15 : ms;
     S.frameN = (S.frameN || 0) + 1;
-    if (S.frameN > 24 && S.frameMs > 20 && detailQ() > 1) {
-      S.detailQ = detailQ() - 1;
+    if (S.frameN > 24 && S.frameMs > 20 && detailQ() > 0.5) {
+      S.detailQ = 0.5;
       S.nodes = null;
       S.frameN = 0;
       S.frameMs = 16;
