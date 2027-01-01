@@ -259,9 +259,9 @@
       'html[data-theme=dark] #kv-jarvis-quick-in{background:rgba(255,255,255,.06);color:#e8f7ff}',
       '#kv-goi-pi,#kv-wake-btn{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid rgba(230,245,200,.45);background:transparent;color:#fff;font:700 13px Inter,system-ui,sans-serif;white-space:nowrap;flex:none;z-index:81;position:relative}',
       '#kv-goi-pi[aria-pressed=true],#kv-wake-btn[aria-pressed=true]{background:#c8f169;color:#0b3a31;border-color:#c8f169}',
-      '#kv-mini-orb,#kv-jarvis-mini{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(154px + env(safe-area-inset-bottom,0px));z-index:80;width:72px;height:72px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55));pointer-events:auto}',
+      '#kv-mini-orb,#kv-jarvis-mini{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(154px + env(safe-area-inset-bottom,0px));z-index:80;width:72px;height:98px;padding:0;border:0;border-radius:28px;background:transparent;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 12px rgba(0,245,255,.55));pointer-events:auto}',
       '#kv-mini-orb[hidden],#kv-jarvis-mini[hidden]{display:none!important}',
-      '#kv-mini-orb canvas,#kv-jarvis-mini canvas{display:block;width:72px;height:72px;pointer-events:none}',
+      '#kv-mini-orb canvas,#kv-jarvis-mini canvas{display:block;width:72px;height:98px;pointer-events:none}',
       '@media(min-width:960px){#kv-mini-orb,#kv-jarvis-mini{bottom:108px;right:24px}}',
       '@media (orientation:landscape){',
       '#kv-jarvis-stage{grid-template-columns:minmax(220px,26%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top orb" "chat orb" "dock dock"}',
@@ -604,9 +604,9 @@
     if (!S.cssSize || S.cssSize < 140) S.cssSize = Math.max(140, measured || 180);
     S.dpr = Math.min(window.devicePixelRatio || 1, 2);
     S.canvas.style.width = S.cssSize + 'px';
-    S.canvas.style.height = S.cssSize + 'px';
+    S.canvas.style.height = Math.round(S.cssSize * EAR_CANVAS) + 'px';
     var bw = Math.max(2, Math.round(S.cssSize * S.dpr));
-    var bh = Math.max(2, Math.round(S.cssSize * S.dpr));
+    var bh = Math.max(2, Math.round(S.cssSize * EAR_CANVAS * S.dpr));
     if (S.canvas.width !== bw || S.canvas.height !== bh) {
       S.canvas.width = bw;
       S.canvas.height = bh;
@@ -614,7 +614,7 @@
     }
     if (wrap) {
       wrap.style.width = S.cssSize + 'px';
-      wrap.style.height = S.cssSize + 'px';
+      wrap.style.height = Math.round(S.cssSize * EAR_CANVAS) + 'px';
     }
   }
 
@@ -623,11 +623,12 @@
     S.miniSize = 72;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     S.mini.style.width = S.miniSize + 'px';
-    S.mini.style.height = S.miniSize + 'px';
+    S.mini.style.height = Math.round(S.miniSize * EAR_CANVAS) + 'px';
     var bw = Math.max(2, Math.round(S.miniSize * dpr));
-    if (S.mini.width !== bw || S.mini.height !== bw) {
+    var bh = Math.max(2, Math.round(S.miniSize * EAR_CANVAS * dpr));
+    if (S.mini.width !== bw || S.mini.height !== bh) {
       S.mini.width = bw;
-      S.mini.height = bw;
+      S.mini.height = bh;
       S.miniCtx = S.mini.getContext('2d', { alpha: true });
     }
   }
@@ -1995,7 +1996,13 @@
     dong_y: { h: 142, s: 1.16, l: 1.14 }, cam_on: { h: 326, s: 1.16, l: 1.14 }, buon_ngu: { h: 222, s: 0.96, l: 1.16 },
     chao_ban: null
   };
-  var PI = { glass: null, props: {}, tints: {}, started: false, ready: false, left: 0 };
+  var EAR_META = {
+    up: { w: 202, h: 512, ax: 102.98, ay: 504 },
+    fold: { w: 250, h: 512, ax: 108.11, ay: 503 },
+    upLen: 496
+  };
+  var EAR_CANVAS = 1.36;
+  var PI = { glass: null, props: {}, ears: {}, tints: {}, earTints: {}, started: false, ready: false, left: 0 };
 
   function hslToRgbBytes(h, s, l) {
     h = ((h % 360) + 360) % 360;
@@ -2046,14 +2053,51 @@
     if (!PI.tints[key]) PI.tints[key] = tintGlassImage(spec);
     return PI.tints[key];
   }
+  function tintEarImage(img, spec) {
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth || img.width;
+    c.height = img.naturalHeight || img.height;
+    var g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    var im = g.getImageData(0, 0, c.width, c.height);
+    var d = im.data;
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 6) continue;
+      var r = d[i], gg = d[i + 1], b = d[i + 2];
+      var max = Math.max(r, gg, b), min = Math.min(r, gg, b);
+      var l = (max + min) / 510;
+      var sat = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
+      // Pink inner stays pinkish. Glass rim and highlights follow the emotion tint.
+      if (r > gg + 18 && r > 90 && b > gg - 8) continue;
+      if (sat < 0.08 || l > 0.96) continue;
+      var rgb = hslToRgbBytes(spec.h, Math.max(0, Math.min(1, sat * spec.s)), Math.max(0, Math.min(1, l * spec.l)));
+      rgb[0] = Math.min(255, Math.round(rgb[0] * 1.08 + 8));
+      rgb[1] = Math.min(255, Math.round(rgb[1] * 1.08 + 8));
+      rgb[2] = Math.min(255, Math.round(rgb[2] * 1.08 + 8));
+      d[i] = rgb[0];
+      d[i + 1] = rgb[1];
+      d[i + 2] = rgb[2];
+    }
+    g.putImageData(im, 0, 0);
+    return c;
+  }
+  function earFor(expr, kind) {
+    var img = PI.ears[kind];
+    if (!img) return null;
+    var spec = EMO_TINT[canonEmo(expr)];
+    if (!spec) return img;
+    var key = kind + ':' + spec.h + ':' + spec.s + ':' + spec.l;
+    if (!PI.earTints[key]) PI.earTints[key] = tintEarImage(img, spec);
+    return PI.earTints[key];
+  }
   function loadPiAssets() {
     if (PI.started) return;
     PI.started = true;
     var names = ['thumb', 'wave', 'point', 'pray', 'heart', 'fire'];
-    PI.left = 1 + names.length;
+    PI.left = 3 + names.length;
     function done() {
       PI.left--;
-      if (PI.left <= 0) PI.ready = !!(PI.glass && PI.props.thumb && PI.props.fire);
+      if (PI.left <= 0) PI.ready = !!(PI.glass && PI.ears.up && PI.ears.fold && PI.props.thumb && PI.props.fire);
     }
     function load(src, assign) {
       var img = new Image();
@@ -2062,6 +2106,8 @@
       img.src = src;
     }
     load('assets/pi/glass.webp', function (img) { PI.glass = img; });
+    load('assets/pi/ear-up.webp', function (img) { PI.ears.up = img; });
+    load('assets/pi/ear-fold.webp', function (img) { PI.ears.fold = img; });
     names.forEach(function (name) {
       load('assets/pi/prop-' + name + '.webp', function (img) { PI.props[name] = img; });
     });
@@ -2749,6 +2795,38 @@
     ear.shown = Math.max(0, Math.min(1.24, shown));
     return ear.shown;
   }
+  function earPerk(canvas, phase) {
+    var nowMs = Date.now();
+    if (!canvas._piBunny) canvas._piBunny = { phase: '', listenAt: 0, endAt: 0, shown: 0 };
+    var ear = canvas._piBunny;
+    if (phase === 'listening') {
+      if (ear.phase !== 'listening') ear.listenAt = nowMs;
+      ear.phase = 'listening';
+      ear.endAt = 0;
+      var up = springPop(nowMs - ear.listenAt, 250);
+      ear.shown = Math.max(0, Math.min(1.18, up));
+      return ear.shown;
+    }
+    if (ear.phase === 'listening') {
+      ear.endAt = nowMs;
+      ear.phase = phase;
+    } else {
+      ear.phase = phase;
+    }
+    if (!ear.endAt) {
+      ear.shown = 0;
+      return 0;
+    }
+    var held = nowMs - ear.endAt;
+    if (held < 600) {
+      ear.shown = Math.max(ear.shown, 1);
+      return ear.shown;
+    }
+    var flop = Math.min(1, (held - 600) / 560);
+    var ease = flop * flop * (3 - 2 * flop);
+    ear.shown = Math.max(0, 1 - ease);
+    return ear.shown;
+  }
   function jellyPose(expr, phase, t, energy, css, listenK) {
     var sy = 1;
     var rot = 0;
@@ -2830,40 +2908,68 @@
     x = Math.max(-0.03, Math.min(0.03, x));
     return { sx: sx, sy: syOut, rot: rot, x: x * css, y: y * css, skew: skew };
   }
-  function drawListenEar(ctx, side, R, color, pop, twitch) {
-    if (pop < 0.02) return;
-    var grow = Math.min(1.22, pop);
+  function bunnyEarPose(side, expr, perk, listen, t) {
+    var raw = Math.max(0, perk);
+    var up = Math.min(1.18, raw);
+    // Folded rest lies on the upper shoulder, with the tip hanging down the side.
+    var rest = 1.88;
+    var upright = 0.46;
+    var sad = expr === 'buon' || expr === 'khoc' || expr === 'buon_ngu';
+    var angry = expr === 'tuc_gian' || expr === 'phan_no';
+    var alert = expr === 'ngac_nhien' || expr === 'hung_phan';
+    if (sad) rest = 2.12;
+    if (angry) {
+      rest = 0.72;
+      upright = 0.22;
+    }
+    if (alert) {
+      rest = 0.12;
+      upright = 0.08;
+      up = Math.max(up, 0.92);
+    }
+    if (expr === 'tinh_nghich' && raw < 0.45) {
+      if (side < 0) {
+        rest = 0.18;
+        up = 0.9;
+      } else {
+        rest = 1.88;
+        up = 0.04;
+      }
+    }
+    var rot = side * (rest + (upright - rest) * up);
+    if (expr === 'thac_mac' && side > 0) rot += 0.28 * (1 - Math.min(1, raw) * 0.45);
+    var swayAmp = angry ? 0.012 : 0.055;
+    rot += Math.sin(t * 1.7 + side * 0.8) * swayAmp * (1 - Math.min(1, raw) * 0.65);
+    if (raw > 0.35) rot += side * Math.sin(t * 21) * (0.018 + listen * 0.11);
+    var fold = 1 - Math.max(0, Math.min(1, raw));
+    // Extra droop is the rest pose. Listening still springs the upright sprite.
+    if (sad && raw < 0.28) fold = Math.max(fold, 0.92);
+    if (alert && raw < 0.2) fold = 0.08;
+    return { rot: rot, fold: fold, up: 1 - fold };
+  }
+  function drawBunnySprite(ctx, img, meta, R, alpha) {
+    if (!img || alpha < 0.02) return;
+    var px = (R * 0.98) / EAR_META.upLen;
     ctx.save();
-    ctx.globalAlpha *= Math.min(1, 0.25 + grow);
-    ctx.translate(side * R * (0.7 + 0.14 * grow), -R * (0.62 + 0.12 * grow));
-    ctx.rotate(side * (-0.22 - 0.24 * Math.min(1, grow)) + side * twitch);
-    ctx.scale(grow * (1.08 + 0.18 * Math.min(1, grow)), grow * (1.12 + 0.22 * Math.min(1, grow)));
-    ctx.beginPath();
-    ctx.moveTo(side * R * 0.01, R * 0.2);
-    ctx.bezierCurveTo(side * R * 0.18, R * 0.04, side * R * 0.22, -R * 0.26, side * R * 0.03, -R * 0.46);
-    ctx.bezierCurveTo(-side * R * 0.14, -R * 0.38, -side * R * 0.22, -R * 0.08, -side * R * 0.02, R * 0.18);
-    ctx.closePath();
-    var fill = ctx.createRadialGradient(0, -R * 0.1, R * 0.02, 0, -R * 0.08, R * 0.3);
-    fill.addColorStop(0, 'rgba(255,255,255,0.62)');
-    fill.addColorStop(0.42, rgba(color, 0.62));
-    fill.addColorStop(1, rgba(color, 0.16));
-    ctx.fillStyle = fill;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = Math.max(10, R * 0.16);
-    ctx.fill();
-    ctx.lineWidth = Math.max(1.5, R * 0.02);
-    ctx.strokeStyle = rgba(color, 0.96);
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.ellipse(side * R * 0.01, -R * 0.1, R * 0.055, R * 0.13, side * 0.28, 0, Math.PI * 2);
-    ctx.fillStyle = rgba(color, 0.38);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(-side * R * 0.035, -R * 0.2, R * 0.022, R * 0.048, side * 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.62)';
-    ctx.fill();
+    ctx.globalAlpha *= alpha;
+    ctx.scale(1.22, 1);
+    ctx.drawImage(img, -meta.ax * px, -meta.ay * px, meta.w * px, meta.h * px);
     ctx.restore();
+  }
+  function drawBunnyEar(ctx, side, R, expr, perk, listen, t) {
+    var pose = bunnyEarPose(side, expr, perk, listen, t);
+    var root = side * 0.36;
+    ctx.save();
+    ctx.translate(Math.sin(root) * R * 0.76, -Math.cos(root) * R * 0.98);
+    ctx.rotate(pose.rot);
+    if (side < 0) ctx.scale(-1, 1);
+    drawBunnySprite(ctx, earFor(expr, 'fold'), EAR_META.fold, R, pose.fold);
+    drawBunnySprite(ctx, earFor(expr, 'up'), EAR_META.up, R, pose.up);
+    ctx.restore();
+  }
+  function drawBunnyEars(ctx, R, expr, perk, listen, t) {
+    drawBunnyEar(ctx, -1, R, expr, perk, listen, t);
+    drawBunnyEar(ctx, 1, R, expr, perk, listen, t);
   }
 
   function drawHudRings(ctx, R, color, t, phase, listen, speak, expr, fx) {
@@ -2967,6 +3073,7 @@
     var speak = phase === 'speaking' ? energy : 0;
     var fx = S.fx == null ? 1 : S.fx;
     var listenK = listenPop(canvas, phase);
+    var perk = earPerk(canvas, phase);
     var jelly = jellyPose(expr, phase, t, energy, css, listenK);
     var R = css * 0.318;
     var D = R * 2;
@@ -2974,14 +3081,19 @@
     var eyeDx = D * 0.158;
     var eyeY = -R + D * 0.45;
     var bob = Math.sin(t * 1.6) * css * 0.005;
-    var earTwitch = listenK > 0.05 ? Math.sin(t * 18) * (0.04 + listen * 0.16) : 0;
+    var cssH = css;
+    try { cssH = canvas.clientHeight || css; } catch (eH) {}
+    var cy = cssH > css + 2 ? cssH - css * 0.5 : css / 2;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (ctx.globalAlpha >= 1) ctx.clearRect(0, 0, css, css);
+    if (ctx.globalAlpha >= 1) ctx.clearRect(0, 0, css, cssH);
     ctx.save();
-    ctx.translate(css / 2 + jelly.x, css / 2 + bob + jelly.y);
+    ctx.translate(css / 2 + jelly.x, cy + bob + jelly.y);
     ctx.rotate(jelly.rot);
     ctx.transform(1, 0, jelly.skew, 1, 0, 0);
     ctx.scale(jelly.sx, jelly.sy);
+
+    // Ears sit behind the glass rim so the bases hide under the top edge.
+    drawBunnyEars(ctx, R, expr, perk, listen, t);
 
     if (pose.fire > 0.02) {
       ctx.save();
@@ -3139,19 +3251,24 @@
     // Rings stay circular, outside the glass and above the fire. They follow the bubble centre only.
     ctx.restore();
     ctx.save();
-    ctx.translate(css / 2 + jelly.x, css / 2 + bob + jelly.y);
+    ctx.translate(css / 2 + jelly.x, cy + bob + jelly.y);
     drawHudRings(ctx, R, color, t, phase, listen, speak, expr, fx);
     ctx.restore();
 
     ctx.save();
-    ctx.translate(css / 2 + jelly.x, css / 2 + bob + jelly.y);
+    ctx.translate(css / 2 + jelly.x, cy + bob + jelly.y);
     ctx.rotate(jelly.rot);
     ctx.transform(1, 0, jelly.skew, 1, 0, 0);
     ctx.scale(jelly.sx, jelly.sy);
 
-    // Ears sit on the upper rim and lean toward the viewer, above the rings.
-    drawListenEar(ctx, -1, R, color, listenK, earTwitch);
-    drawListenEar(ctx, 1, R, color, listenK, -earTwitch);
+    // Shafts sit among the HUD rings. The glass already covers the bases.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(-css, -cssH, css * 2, cssH * 2);
+    ctx.arc(0, 0, R * 0.955, 0, Math.PI * 2, true);
+    ctx.clip('evenodd');
+    drawBunnyEars(ctx, R, expr, perk, listen, t);
+    ctx.restore();
 
     var blink = false;
     if (!S.blinkAt) S.blinkAt = Date.now() + 4000;
@@ -3763,9 +3880,10 @@
     paintOrb: function (canvas, phase, levels) {
       if (!canvas) return;
       var css = canvas.clientWidth || canvas.width || 280;
+      var cssH = canvas.clientHeight || Math.round(css * EAR_CANVAS);
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       var bw = Math.max(2, Math.round(css * dpr));
-      var bh = Math.max(2, Math.round(css * dpr));
+      var bh = Math.max(2, Math.round(cssH * dpr));
       if (canvas.width !== bw || canvas.height !== bh) {
         canvas.width = bw;
         canvas.height = bh;

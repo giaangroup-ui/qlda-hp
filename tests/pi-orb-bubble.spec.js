@@ -49,7 +49,7 @@ for (const theme of ['dark', 'light']) {
           c = document.createElement('canvas');
           c.id = 'bubble-preview';
           c.style.width = '320px';
-          c.style.height = '320px';
+          c.style.height = '435px';
           c.style.background = '#05070c';
           c.style.position = 'fixed';
           c.style.left = '20px';
@@ -93,7 +93,7 @@ for (const theme of ['dark', 'light']) {
           const raw = path.join('/tmp', `bubble-morph-${tag}-${i}-raw.png`);
           const frame = path.join('/tmp', `bubble-morph-${tag}-${i}.png`);
           fs.writeFileSync(raw, Buffer.from(data.split(',')[1], 'base64'));
-          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x320', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
+          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x435', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
           return frame;
         });
       }
@@ -119,7 +119,7 @@ for (const theme of ['dark', 'light']) {
           const raw = path.join('/tmp', `bubble-morph-${tag}-${i}-raw.png`);
           const frame = path.join('/tmp', `bubble-morph-${tag}-${i}.png`);
           fs.writeFileSync(raw, Buffer.from(data.split(',')[1], 'base64'));
-          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x320', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
+          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x435', '-i', raw, '-filter_complex', 'overlay=0:0', '-frames:v', '1', '-update', '1', frame]);
           return frame;
         });
       }
