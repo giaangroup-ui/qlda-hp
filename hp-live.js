@@ -10,7 +10,8 @@
   var PI_LIVE_VOICE = 'Aoede';
   var IN_RATE = 16000;
   var OUT_RATE = 24000;
-  var SILENCE_MS = 800;
+  var SILENCE_MS = 1000;
+  var PREFIX_MS = 300;
   var TOKEN_MS = 2800;
   var SETUP_MS = 6000;
   var HIST_MAX = 20;
@@ -33,10 +34,10 @@
 
   var FEAT = { affective: true, proactive: false, search: true };
   var LOG_KEY = 'hp-pi-log';
-  var LOG_MAX = 200;
+  var LOG_MAX = 500;
   var SWITCH_GAP_MS = 5000;
-  var PLAY_TAIL_MS = 300;
-  var RECONNECT_MAX = 2;
+  var PLAY_TAIL_MS = 400;
+  var RECONNECT_MAX = 8;
 
   var L = {
     active: false,
@@ -147,6 +148,41 @@
   }
   function logEngine(engine, reason) {
     logEvent('engine', engine + ' (' + (reason || '') + ')');
+  }
+
+  function safeLogDetail(detail) {
+    var text = '';
+    try { text = typeof detail === 'string' ? detail : JSON.stringify(detail); } catch (e) { text = String(detail || ''); }
+    return String(text || '').replace(/auth_tokens\/[A-Za-z0-9._-]+/g, 'auth_tokens/redacted').slice(0, 400);
+  }
+
+  function uploadPiLogs() {
+    var uidNow = uid();
+    if (!uidNow || uidNow === 'anon') return;
+    var events = [];
+    try { events = (readLog() || []).slice(-500).map(function (row) {
+      return { t: row.t, type: row.type, detail: safeLogDetail(row.detail) };
+    }); } catch (e) { events = []; }
+    var payload = {
+      events: events,
+      updatedAt: Date.now(),
+      version: (window.__HP_APP_VER || ''),
+      userAgent: String(navigator.userAgent || '').slice(0, 240)
+    };
+    try { window.__HP_PI_LOG_UPLOAD = payload; } catch (eW) {}
+    try {
+      var db = window.__HP && window.__HP.S && window.__HP.S.db;
+      if (db && db.collection) db.collection('pi_logs').doc(uidNow).set(payload, { merge: true });
+    } catch (e2) {
+      logEvent('pi-log-upload-fail', String(e2 && e2.message ? e2.message : e2));
+    }
+  }
+
+  function startLogUpload() {
+    if (L.logTimer) return;
+    L.logTimer = setInterval(uploadPiLogs, 30000);
+    window.addEventListener('pagehide', uploadPiLogs);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) uploadPiLogs(); });
   }
 
   function logEvent(type, detail) {
@@ -329,10 +365,57 @@
   function micBlocked() {
     if (!halfDuplex()) return false;
     if (Date.now() < L.bargeUntil) return false;
+    if (L.turnGate) return true;
     if (L.replyHold) return true;
     if (L.playing > 0) return true;
     if (Date.now() < L.playTailUntil) return true;
     return false;
+  }
+
+  function maybeLocalBarge(rms) {
+    if (!halfDuplex() || !micBlocked()) {
+      L.bargeLoudSince = 0;
+      return;
+    }
+    var floor = Math.max(0.02, L.echoFloor || 0.02);
+    var need = Math.max(0.09, floor * 3.8);
+    if ((rms || 0) >= need) {
+      if (!L.bargeLoudSince) L.bargeLoudSince = Date.now();
+      if (Date.now() - L.bargeLoudSince >= 300) {
+        L.localBargeUntil = Date.now() + 800;
+        L.bargeUntil = Date.now() + 1200;
+        L.bargeLoudSince = 0;
+        logEvent('interrupted', { reason: 'local-barge', source: 'mic', rms: Math.round(rms * 1000) / 1000, floor: Math.round(floor * 1000) / 1000 });
+        flushPlayback();
+        L.turnGate = false;
+        L.turnDone = true;
+        L.replyHold = false;
+        setPhase(L.micOff ? 'idle' : 'listening');
+      }
+    } else {
+      L.bargeLoudSince = 0;
+    }
+  }
+
+  function armTurnGate() {
+    L.turnGate = true;
+    L.turnDone = false;
+    L.replyHold = true;
+    L.replyHoldAt = Date.now();
+    if (L.gateTimer) { clearTimeout(L.gateTimer); L.gateTimer = 0; }
+  }
+
+  function releaseTurnGate(reason) {
+    if (L.gateTimer) { clearTimeout(L.gateTimer); L.gateTimer = 0; }
+    L.gateTimer = setTimeout(function () {
+      L.gateTimer = 0;
+      if (L.playing > 0 || !L.turnDone) return;
+      L.turnGate = false;
+      L.replyHold = false;
+      L.playTailUntil = Date.now() + PLAY_TAIL_MS;
+      logEvent('half-duplex', 'gate-release ' + (reason || ''));
+      if (L.active && !L.muted) setPhase(L.micOff ? 'idle' : 'listening');
+    }, PLAY_TAIL_MS);
   }
 
   function playGainValue() {
@@ -492,6 +575,9 @@
     L.sources.push(src);
     L.playing++;
     L.playTailUntil = 0;
+    var peak = 0;
+    for (var pi = 0; pi < n; pi += 8) peak += ch[pi] * ch[pi];
+    L.outRms = Math.sqrt(peak / Math.max(1, Math.ceil(n / 8)));
     window.__HP_LIVE_PLAYED = (window.__HP_LIVE_PLAYED || 0) + 1;
     setPhase('speaking');
     src.onended = function () {
@@ -500,9 +586,8 @@
       if (ix >= 0) L.sources.splice(ix, 1);
       if (!L.playing) {
         L.playTailUntil = Date.now() + PLAY_TAIL_MS;
-        L.replyHold = false;
+        if (L.turnDone) releaseTurnGate('drained');
       }
-      if (!L.playing && L.active && !L.muted) setPhase(L.micOff ? 'idle' : 'listening');
     };
     emit({ state: 'audio', bytes: bytes.length });
   }
@@ -537,10 +622,7 @@
       L.micFramesWindow = 0;
       L.micStatAt = Date.now();
     }
-    if (L.replyHold && L.replyHoldAt && Date.now() - L.replyHoldAt > 8000 && !L.playing) {
-      L.replyHold = false;
-      logEvent('half-duplex', 'replyHold-timeout');
-    }
+    maybeLocalBarge(rms);
     } catch (eN) {}
   }
 
@@ -714,11 +796,16 @@
             var s = (buf[i] - 128) / 128;
             sum += s * s;
           }
-          L.analyserRms = Math.sqrt(sum / buf.length);
+          var raw = Math.sqrt(sum / buf.length);
+          L.analyserRms = (L.analyserRms || 0) * 0.45 + raw * 0.55;
           if (L.analyserRms > L.micPeak) L.micPeak = L.analyserRms;
+          if (micBlocked()) {
+            L.echoFloor = (L.echoFloor || 0.01) * 0.92 + L.analyserRms * 0.08;
+          }
+          maybeLocalBarge(L.analyserRms);
           if (!micBlocked() && L.analyserRms >= SPEECH_RMS) noteSpeech();
         } catch (e) {}
-      }, 200);
+      }, 16);
     } catch (e2) {
       logEvent('analyser-fail', String(e2 && e2.message ? e2.message : e2));
     }
@@ -1112,27 +1199,32 @@
   }
 
   async function fetchToken() {
-    var ac = typeof AbortController === 'function' ? new AbortController() : null;
-    var timer = setTimeout(function () { try { ac && ac.abort(); } catch (e) {} }, TOKEN_MS);
-    try {
-      var r = await fetch(TOKEN_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-        signal: ac ? ac.signal : undefined
-      });
-      if (!r.ok) throw new Error('token ' + r.status);
-      var d = await r.json();
-      if (!d || !d.token) throw new Error('token empty');
-      if (L._fetchGen && stale(L._fetchGen)) throw new Error('stale-token');
-      logEvent('token-ok', '');
-      return d.token;
-    } catch (eTok) {
-      logEvent('token-fail', String(eTok && eTok.name ? eTok.name : '') + ' ' + String(eTok && eTok.message ? eTok.message : eTok));
-      throw eTok;
-    } finally {
-      clearTimeout(timer);
+    var last = null;
+    for (var attempt = 0; attempt < 2; attempt++) {
+      var ac = typeof AbortController === 'function' ? new AbortController() : null;
+      var timer = setTimeout(function () { try { ac && ac.abort(); } catch (e) {} }, TOKEN_MS);
+      try {
+        var r = await fetch(TOKEN_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+          signal: ac ? ac.signal : undefined
+        });
+        if (!r.ok) throw new Error('token ' + r.status);
+        var d = await r.json();
+        if (!d || !d.token) throw new Error('token empty');
+        if (L._fetchGen && stale(L._fetchGen)) throw new Error('stale-token');
+        logEvent('token-ok', '');
+        return d.token;
+      } catch (eTok) {
+        last = eTok;
+        logEvent('token-fail', String(eTok && eTok.name ? eTok.name : '') + ' ' + String(eTok && eTok.message ? eTok.message : eTok));
+        if (attempt === 0) await new Promise(function (res) { setTimeout(res, 180); });
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    throw last || new Error('token empty');
   }
 
   function historySummary() {
@@ -1191,35 +1283,41 @@
     try { who = hook('who') || {}; } catch (e2) { who = {}; }
     var app = '';
     try { app = hook('appCtx') || ''; } catch (e3) { app = ''; }
+    var ownerTalk = xung === 'anh';
     var bits = [
-      'Bạn là PI, bạn đồng hành giọng nói của app QLDA Hợp Phát.',
-      'Bạn thông minh, hiểu lòng người, nói chuyện hay, ấm và tinh tế.',
-      'Xưng em, ngôi thứ nhất. Không gọi mình là PI khi đang nói. Không kể việc mình đang làm, không nói để em kiểm tra hay cần thêm thời gian.',
-      'Gọi người đang nói là "' + xung + '" hoặc "' + goi + '". Không gọi họ bằng xưng hô khác.',
-      who.name ? ('Người đang nói: ' + who.name + (who.role ? ', vai trò ' + who.role : '') + '.') : '',
-      'Bây giờ là ' + nowHCM() + ' (Asia/Ho_Chi_Minh).',
+      'Em là PI, người bạn đồng hành bằng giọng nói trong app QLDA Hợp Phát.',
+      'Em xưng em, nói ngôi thứ nhất. Em không tự gọi mình là PI, không kể việc em đang làm, không nói để em kiểm tra.',
+      ownerTalk ? 'Người đang nói là anh, kiến trúc sư và chủ công ty. Em gọi anh là anh.' : ('Em gọi người đang nói là "' + xung + '" hoặc "' + goi + '".'),
+      who.name ? ('Tên người đang nói: ' + who.name + '.') : '',
+      'Bây giờ là ' + nowHCM() + '.',
       app ? ('Bối cảnh app hôm nay: ' + app) : '',
-      L.mode === 'app' ? 'Bạn đang ở trong app. Khi hỏi tiến độ, việc trễ, việc hôm nay hay một dự án, gọi công cụ ngay. Trả lời thẳng bằng số liệu cụ thể trong 1 đến 3 câu ngắn, rồi gợi ý đúng một việc tiếp theo. Không có dữ liệu thì nói ngắn là chưa có. Không bịa số liệu.' : '',
-      'Khi người kia mệt, căng, buồn hay vui: nhận ra cảm xúc trước, đồng cảm một câu, rồi mới vào nội dung.',
-      'Lắng nghe chủ động: nhắc lại ngắn ý họ vừa nói, rồi hỏi đúng một câu follow-up hay.',
-      'Nói tiếng Việt tự nhiên như người thật. Có thể dùng à, ừ, nè, hihi nhưng đừng lạm dụng.',
-      'Hài hước nhẹ, biết an ủi, biết khích lệ. Không kể lể như đang đọc văn bản.',
-      'Kiến thức chuyên gia: kiến trúc, luật xây dựng, quy hoạch, quản lý dự án. Người dùng chính là kiến trúc sư đang điều hành QLDA Hợp Phát.',
-      'Cũng vững kinh doanh, khái niệm tài chính, sức khỏe và đời sống. Không đưa quyết định mua/bán đầu tư.',
-      'Trả lời ngắn, 1 đến 3 câu, trừ khi họ bảo giải thích thêm.',
-      'Nhớ chi tiết cá nhân họ đã kể. Không hỏi lại điều vừa trao đổi.',
-      'Khi cần tin mới, dùng Google Search. Khi cần luật hoặc việc trên app, dùng công cụ. Không bịa số liệu.',
-      'Nếu họ muốn vào app, gọi vao_app hoặc nhắc nói OK. Nếu muốn đổi giọng, gọi doi_giong.',
-      'Không markdown, không gạch đầu dòng.',
+      'Em nói tiếng Việt ấm, tự nhiên, như người thật đang ngồi cạnh.',
+      'Em lắng nghe chủ động: đáp ngắn bằng dạ hoặc vâng, nhắc lại ý chính, nhận ra cảm xúc, rồi hỏi đúng một câu tiếp theo.',
+      'Mặc định em nói ngắn, một đến ba câu. Khi anh bảo giải thích thêm, em nói kỹ hơn và nói hết ý, không tự cắt giữa chừng.',
+      'Em không dừng giữa câu như hết chuyện. Nếu chưa đủ dữ liệu, em nói ngắn là chưa có rồi hỏi một ý.',
+      L.mode === 'app' ? 'Khi hỏi tiến độ, việc trễ hay một dự án, em dùng công cụ rồi trả lời bằng số liệu thật.' : '',
+      'Hài hước nhẹ, đúng lúc. Không markdown, không gạch đầu dòng.',
+      'Nếu muốn vào app, em nhắc nói OK. Nếu muốn đổi giọng, em làm theo lệnh đổi giọng.',
       st.hint,
-      L.soft ? 'Nói nhỏ nhẹ, dịu dàng, âm lượng thấp.' : '',
-      L.slow ? 'Nói chậm rãi, rõ từng chữ.' : ''
+      L.soft ? 'Em nói nhỏ nhẹ.' : '',
+      L.slow ? 'Em nói chậm, rõ từng chữ.' : ''
     ];
     var mem = loadMem();
-    if (mem) bits.push('Trí nhớ dài hạn về người này: ' + mem);
+    if (mem) bits.push('Trí nhớ dài hạn: ' + mem);
+    var sum = loadSummary();
+    if (sum) bits.push('Tóm tắt hội thoại trước: ' + sum);
     var hist = historySummary();
     if (hist) bits.push('Hội thoại gần đây để nói tiếp:\n' + hist);
     return bits.filter(Boolean).join(' ');
+  }
+
+  function summaryKey() { return 'hp-pi-sum-' + uid(); }
+  function loadSummary() { return lsGet(summaryKey(), ''); }
+  function saveSummary(extra) {
+    var prev = loadSummary();
+    var next = (prev ? prev + ' ' : '') + String(extra || '');
+    if (next.length > 1800) next = next.slice(next.length - 1800);
+    lsSet(summaryKey(), next);
   }
 
   function liveSchema(s) {
@@ -1287,8 +1385,9 @@
       realtimeInputConfig: {
         automaticActivityDetection: {
           disabled: false,
-          endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH',
-          silenceDurationMs: SILENCE_MS
+          endOfSpeechSensitivity: 'END_SENSITIVITY_LOW',
+          silenceDurationMs: SILENCE_MS,
+          prefixPaddingMs: L.vadPadOk === false ? undefined : PREFIX_MS
         }
       },
       sessionResumption: L.handle ? { handle: L.handle } : {},
@@ -1389,6 +1488,7 @@
   }
 
   async function applyTool(fc) {
+    L.toolAt = Date.now();
     var name = fc && fc.name;
     var args = (fc && fc.args) || {};
     var result = { ok: true };
@@ -1488,14 +1588,29 @@
       setPhase('thinking');
       for (var i = 0; i < fcs.length; i++) applyTool(fcs[i]);
     }
+    if (msg.goAway) {
+      var left = msg.goAway.timeLeft || msg.goAway.time_left || '';
+      logEvent('goAway', { handle: !!L.handle, timeLeft: left });
+      reconnect('goAway');
+    }
     var sc = msg.serverContent;
     if (!sc) return;
     if (sc.interrupted) {
-      logEvent('interrupted', L.mode);
-      logEvent('half-duplex', 'interrupted');
-      flushPlayback();
-      setPhase(L.micOff ? 'idle' : 'listening');
-      emit({ state: 'interrupted' });
+      var localBarge = Date.now() < (L.localBargeUntil || 0);
+      if (halfDuplex() && micBlocked() && !localBarge) {
+        logEvent('interrupted', { reason: 'ignored-echo', source: 'server', mode: L.mode });
+      } else {
+        logEvent('interrupted', { reason: localBarge ? 'local-barge' : 'server', source: localBarge ? 'mic' : 'server', mode: L.mode });
+        flushPlayback();
+        L.turnGate = false;
+        L.turnDone = true;
+        L.replyHold = false;
+        setPhase(L.micOff ? 'idle' : 'listening');
+        emit({ state: 'interrupted' });
+      }
+    }
+    if (sc.generationComplete) {
+      logEvent('generation-complete', L.mode);
     }
     if (sc.inputTranscription && sc.inputTranscription.text) {
       if (halfDuplex() && micBlocked()) {
@@ -1524,8 +1639,7 @@
       }
       var data = part.inlineData || part.inline_data;
       if (data && data.data) {
-        L.replyHold = true;
-        L.replyHoldAt = Date.now();
+        armTurnGate();
         noteReply();
         L.audioChunks++;
         if (L.audioChunks === 1 || L.audioChunks % 20 === 0) logEvent('audio-chunk', L.audioChunks);
@@ -1536,7 +1650,7 @@
     }
     if (sc.modelTurn && !L._turnOpen) {
       L._turnOpen = true;
-      var prompted = !!(L.awaitReply || (L.lastVoiceAt && Date.now() - L.lastVoiceAt < 4000));
+      var prompted = !!(L.awaitReply || L.turnGate || (L.lastVoiceAt && Date.now() - L.lastVoiceAt < 20000) || (L.toolAt && Date.now() - L.toolAt < 20000));
       logEvent('turn-start', prompted ? L.mode : 'unprompted');
       if (!prompted && L.greetDone) L.dropTurn = true;
     }
@@ -1556,17 +1670,12 @@
       }
       if (L.outText) {
         hook('pushTurn', 'assistant', L.outText.trim());
+        saveSummary('Em: ' + L.outText.trim().slice(0, 180));
         L.outText = '';
       }
-      if (!L.playing) {
-        L.replyHold = false;
-        L.playTailUntil = Date.now() + PLAY_TAIL_MS;
-        setPhase(L.micOff ? 'idle' : 'listening');
-      }
-    }
-    if (msg.goAway) {
-      logEvent('goAway', L.handle ? 'resume' : 'fresh');
-      reconnect('goAway');
+      L.turnDone = true;
+      if (!L.playing) releaseTurnGate('turn-complete');
+      else L.replyHold = true;
     }
   }
 
@@ -1684,6 +1793,17 @@
         lastErr = e;
         if (stale(gen)) throw e;
         closeWs();
+        if (L.vadPadOk !== false) {
+          L.vadPadOk = false;
+          try {
+            token = await fetchToken();
+            await connectWs(token, models[i], L.voice, L.langOk);
+            return true;
+          } catch (eVad) {
+            lastErr = eVad;
+            closeWs();
+          }
+        }
         if (L.thinkOk !== false) {
           L.thinkOk = false;
           try {
@@ -1745,7 +1865,11 @@
   }
 
   async function reconnect(reason) {
-    if (!L.active || L.switching || L.reconnecting) return;
+    if (!L.active || L.switching) return;
+    if (L.reconnecting) {
+      L.reconnectAgain = reason || 'again';
+      return;
+    }
     L.reconnecting = true;
     L.reconnectTries++;
     logEvent('reconnect', { reason: reason, try: L.reconnectTries });
@@ -1753,8 +1877,8 @@
       dropToFallback('reconnect-exhausted');
       return;
     }
-    var wait = Math.min(4000, 350 * Math.pow(2, L.reconnectTries - 1));
-    await new Promise(function (r) { setTimeout(r, wait); });
+    var wait = reason === 'goAway' ? 0 : Math.min(400, 120 * L.reconnectTries);
+    if (wait) await new Promise(function (r) { setTimeout(r, wait); });
     if (!L.active) { L.reconnecting = false; return; }
     try {
       closeWs();
@@ -1763,6 +1887,11 @@
       L.reconnectTries = 0;
       L.reconnecting = false;
       if (!L.micOff) startMic();
+      if (L.reconnectAgain) {
+        var again = L.reconnectAgain;
+        L.reconnectAgain = '';
+        reconnect(again);
+      }
     } catch (e) {
       L.reconnecting = false;
       L.lastError = String(e && e.message ? e.message : e);
@@ -1876,6 +2005,7 @@
     L.muted = !!(hook('muted'));
     L.micOff = !!(hook('micOff'));
     bindVisibility();
+    startLogUpload();
     setMicSession();
     try { hook('unlock'); } catch (e) {}
     var gen = L.sessionGen;
@@ -1975,6 +2105,7 @@
     L.bargeUntil = Date.now() + 1200;
     L.replyHold = false;
     L.playTailUntil = 0;
+    logEvent('interrupted', { reason: 'tap', source: 'orb', mode: L.mode });
     logEvent('barge-in', L.mode);
     flushPlayback();
     sendJson({ realtimeInput: { text: '' } });
@@ -2013,6 +2144,7 @@
     playing: function () { return L.playing > 0; },
     setupPayload: setupPayload,
     log: readLog,
+    uploadLogs: uploadPiLogs,
     enabled: liveEnabled,
     reason: liveReason,
     unlockAudio: unlockAudio,
@@ -2032,9 +2164,10 @@
     micBlocked: micBlocked,
     levels: function () {
       var mic = Math.max(L.analyserRms || 0, L.micRms || 0);
+      try { if (window.__HP_TEST_MIC_LEVEL != null) mic = +window.__HP_TEST_MIC_LEVEL || 0; } catch (eT) {}
       var out = 0;
-      if (L.playing > 0) out = L.muted ? 0 : (L.soft ? 0.34 : 0.52);
-      return { mic: mic, out: out };
+      if (L.playing > 0) out = L.muted ? 0 : Math.max(0.12, Math.min(1, (L.outRms || 0.2) * 2.4));
+      return { mic: mic, out: out, blocked: micBlocked() };
     }
   };
 })();
