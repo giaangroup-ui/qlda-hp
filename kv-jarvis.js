@@ -2008,24 +2008,24 @@
   function paintOrb(ctx, canvas, css, dpr, phase, t, dt, levels) {
     if (!ctx || !canvas || !css) return;
     var raw = 0.16;
-    if (phase === 'listening') raw = listenLevel(t);
-    else if (phase === 'thinking') raw = 0.48 + 0.16 * Math.sin(t * 3.2);
-    else if (phase === 'speaking') {
-      var cadence = 0.55 + 0.45 * Math.abs(Math.sin(t * 7.4) * Math.sin(t * 3.1));
-      raw = Math.max(speakLevel(), 0.28 + cadence * 0.42);
-    } else raw = 0.18 + 0.08 * Math.sin(t * 1.6);
+    if (phase === 'listening') raw = 0.16;
+    else if (phase === 'thinking') raw = 0.36 + 0.08 * Math.sin(t * 2.2);
+    else if (phase === 'speaking') raw = 0.22;
+    else raw = 0.14 + 0.05 * Math.sin(t * 1.15);
     if (levels) {
-      var micLv = Math.min(1, Math.max(0, (+levels.mic || 0) * 3.2));
+      var micLv = Math.min(1, Math.max(0, (+levels.mic || 0) * 4.2));
       var outLv = Math.min(1, Math.max(0, +levels.out || 0));
-      if (phase === 'listening') raw = Math.max(raw * 0.55, 0.2 + micLv * 0.55);
-      else if (phase === 'speaking') raw = Math.max(raw * 0.62, 0.26 + outLv * 0.5);
-      else raw = Math.max(raw, 0.16 + micLv * 0.2 + outLv * 0.18);
+      if (phase === 'listening') raw = 0.14 + micLv * 0.82;
+      else if (phase === 'speaking') raw = 0.18 + outLv * 0.78;
+      else raw = Math.max(raw, 0.14 + micLv * 0.25);
+    } else if (phase === 'listening') {
+      raw = listenLevel(t);
     }
 
     var vis = S.vis;
     vis.energy = spring(vis.energy, raw, 7.2, dt);
     vis.breath = spring(vis.breath, 0.18 + vis.energy * 0.55 + 0.08 * Math.sin(t * 1.35), 4.4, dt);
-    var hueTarget = phase === 'thinking' ? 18 : phase === 'speaking' ? 8 * Math.sin(t * 0.7) : phase === 'listening' ? -6 : 0;
+    var hueTarget = phase === 'thinking' ? 18 : phase === 'speaking' ? 42 : phase === 'listening' ? -28 : 0;
     vis.hueShift = spring(vis.hueShift, hueTarget, 3.2, dt);
     vis.rotX = spring(vis.rotX, 0.34 + 0.08 * Math.sin(t * 0.37), 2.4, dt);
     var spin = phase === 'thinking' ? 0.95 : phase === 'listening' ? 0.46 + vis.energy * 0.55 : phase === 'speaking' ? 0.38 + vis.energy * 0.3 : 0.22;
@@ -2033,6 +2033,7 @@
     vis.ringSpeed = spring(vis.ringSpeed, phase === 'thinking' ? 1.15 : phase === 'speaking' ? 0.72 : phase === 'listening' ? 0.58 : 0.34, 3.6, dt);
 
     var energy = vis.energy;
+    try { canvas.dataset.amp = String(Math.round(energy * 100)); canvas.dataset.phase = phase; } catch (eAmp) {}
     var pal = phasePalette(phase, vis.hueShift);
     var maxR = css * 0.5 * 0.90;
     var R = Math.min(css * 0.205 * (1 + vis.breath * 0.18), maxR * 0.42);
@@ -2134,7 +2135,9 @@
       if (S.active && S.canvas) {
         if (!S.cssSize || S.canvas.width < 4) resizeCanvas();
         if (!S.ctx) S.ctx = S.canvas.getContext('2d', { alpha: true });
-        paintOrb(S.ctx, S.canvas, S.cssSize, S.dpr, S.phase, t, dt);
+        var liveLv = null;
+        try { if (liveOn() && window.HPLive && HPLive.levels) liveLv = HPLive.levels(); } catch (eLv) {}
+        paintOrb(S.ctx, S.canvas, S.cssSize, S.dpr, S.phase, t, dt, liveLv);
       }
       var miniBtn = document.getElementById('kv-mini-orb') || document.getElementById('kv-jarvis-mini');
       if (miniBtn && !miniBtn.hidden && S.mini && S.miniCtx) {

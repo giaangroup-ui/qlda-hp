@@ -31,6 +31,10 @@ function liveAsk(tok) {
           },
           systemInstruction: { parts: [{ text: 'Bạn là PI. Xưng em. Không gọi mình là PI. Trả lời 1 đến 3 câu. Khi hỏi việc trễ, gọi công cụ tinh_hinh_du_an. Dữ liệu mẫu: dự án Hợp Phát tiến độ 62%, 1 việc trễ Nộp hồ sơ của Châu Thi Thi hạn 2026-12-20.' }] },
           outputAudioTranscription: {},
+          inputAudioTranscription: {},
+          realtimeInputConfig: { automaticActivityDetection: { disabled: false, endOfSpeechSensitivity: 'END_SENSITIVITY_LOW', silenceDurationMs: 1000, prefixPaddingMs: 300 } },
+          sessionResumption: {},
+          contextWindowCompression: { slidingWindow: {} },
           tools: [{ functionDeclarations: [{ name: 'tinh_hinh_du_an', description: 'Tình hình dự án và việc trễ', parameters: { type: 'OBJECT', properties: { cau_hoi: { type: 'STRING' } } } }] }]
         }
       }));

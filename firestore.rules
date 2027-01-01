@@ -194,6 +194,16 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && u == request.auth.uid);
     }
 
+    // Nhật ký PI: chỉ người đã đăng nhập ghi đúng tài liệu uid của mình. Quản trị đọc. Không chứa âm thanh.
+    match /pi_logs/{u} {
+      allow read: if isAdmin() || (signedIn() && u == request.auth.uid);
+      allow create, update: if signedIn() && u == request.auth.uid
+        && request.resource.data.keys().hasOnly(['events', 'updatedAt', 'version', 'userAgent'])
+        && request.resource.data.events is list
+        && request.resource.data.events.size() <= 500;
+      allow delete: if isAdmin();
+    }
+
     // Đang online và chuông gọi.
     match /presence/{u} {
       allow read: if isMember();
