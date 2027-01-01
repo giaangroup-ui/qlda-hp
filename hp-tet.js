@@ -101,6 +101,7 @@
     var dense = cinematicScene() ? 3.15 : 2.7;
     n = Math.round(n * dense);
     if (overlayLow()) n = Math.max(28, Math.round(n * 0.38));
+    if (gateOpen()) n = Math.max(10, Math.round(n * 0.28));
     if (state.density < 1) n = Math.max(36, Math.round(n * state.density));
     return n;
   }
@@ -515,11 +516,12 @@
     if (Math.abs(sx) < 0.14) sx = sx < 0 ? -0.14 : 0.14;
     var sy = 0.92 + 0.08 * Math.abs(flip);
     var scale = 0.5 * p.r / (cinematicScene() ? 54 : 72); // cánh nhỏ còn 1/2 theo yêu cầu 31/12
+    if (gateOpen()) scale *= 0.62;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rot);
     ctx.scale(sx * scale, sy * scale);
-    ctx.globalAlpha = p.a;
+    ctx.globalAlpha = gateOpen() ? p.a * 0.38 : p.a;
     ctx.drawImage(spr, -spr.width / 2, -spr.height / 2, spr.width, spr.height);
     if (flip < 0) {
       ctx.globalCompositeOperation = 'source-atop';

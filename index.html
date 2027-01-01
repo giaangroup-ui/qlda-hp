@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2027-01-01.21';</script>
+<script>window.__HP_APP_VER='2027-01-01.22';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#fff7fa">
@@ -15,7 +15,7 @@ window.HP_THEME='tet2027';
  if(!off&&(on||season)) document.documentElement.classList.add('tet2027');
 }catch(e){}})();
 </script>
-<link rel="manifest" href="manifest.webmanifest?v=2027-01-01.21">
+<link rel="manifest" href="manifest.webmanifest?v=2027-01-01.22">
 <link rel="preload" as="image" href="assets/tet/petal-1.webp">
 <link rel="preload" as="image" href="assets/tet/petal-2.webp">
 <link rel="preload" as="image" href="assets/tet/petal-3.webp">
@@ -26,6 +26,7 @@ window.HP_THEME='tet2027';
 <link rel="preload" as="image" href="assets/tet/petal-8.webp">
 <link rel="preload" as="image" href="assets/tet/bg-portrait.webp">
 <link rel="preload" as="image" href="assets/tet/bg-landscape.webp">
+<link rel="preload" as="image" href="assets/pi/space-bg.webp">
 <link rel="icon" href="app-icons/pi-favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="app-icons/pi-apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -36,12 +37,12 @@ window.HP_THEME='tet2027';
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2027-01-01.21"></script>
-<script src="app-shim.js?v=2027-01-01.21"></script>
-<script src="hp-voice.js?v=2027-01-01.21"></script>
-<script src="kv-jarvis.js?v=2027-01-01.21"></script>
-<script src="hp-live.js?v=2027-01-01.21"></script>
-<script src="hp-gate.js?v=2027-01-01.21"></script>
+<script src="firebase-config.js?v=2027-01-01.22"></script>
+<script src="app-shim.js?v=2027-01-01.22"></script>
+<script src="hp-voice.js?v=2027-01-01.22"></script>
+<script src="kv-jarvis.js?v=2027-01-01.22"></script>
+<script src="hp-live.js?v=2027-01-01.22"></script>
+<script src="hp-gate.js?v=2027-01-01.22"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -956,7 +957,8 @@ html.tet2027 .fin .fb i+i,html.tet2027 .bar3 i+i{background:var(--g2)}
 html.tet2027 .fin .fb i,html.tet2027 .bar3 i{background:#f6d98a}
 html.tet2027 .stage{background:radial-gradient(120% 80% at 50% 0%,#be185d 0%,#9f1239 55%,#6b1234 100%)}
 .gate-orb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:100vh;min-height:100dvh;padding:24px 20px calc(78px + env(safe-area-inset-bottom,0px))}
-#gate-orb{width:min(92vw,52vh,560px);height:calc(min(92vw,52vh,560px) * 1.36);display:block;background:transparent;border:0;box-shadow:none;outline:none;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gate-orb{width:min(92vw,52vh,560px);height:calc(min(92vw,52vh,560px) * 1.72);display:block;background:transparent;border:0;box-shadow:none;outline:none;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#gate-stars{position:fixed;inset:0;z-index:1;pointer-events:none;width:100%;height:100%}
 #gate-orb.squish{transform:scale(.92);transition:transform .12s ease}
 .gate-hint{margin:0;font:500 12px/1.3 Inter,sans-serif;color:rgba(255,244,234,.42);letter-spacing:.01em;background:transparent;border:0;padding:0}
 .gate-hint[hidden]{display:none!important}
@@ -971,33 +973,37 @@ html.tet2027 #tet-music-btn{display:inline-flex}
 html.tet2027[data-theme=dark] #tet-music-btn{border-color:rgba(246,217,138,.4);background:rgba(255,255,255,.08);color:#fff7ea}
 @media(prefers-color-scheme:dark){html.tet2027:not([data-theme=light]) #tet-music-btn{border-color:rgba(246,217,138,.4);background:rgba(255,255,255,.08);color:#fff7ea}}
 #tet-music-btn[aria-pressed=false]{opacity:.55}
-html.gate-open #tet-petals-front,html.hp-sleeping #tet-petals-front{z-index:250;opacity:.96}
+html.gate-open #tet-rays{opacity:.12}
+html.gate-open #tet-petals,html.gate-open #tet-petals-front,html.hp-sleeping #tet-petals-front{opacity:.28}
+html.gate-open #tet-petals-front,html.hp-sleeping #tet-petals-front{z-index:250;opacity:.22}
 html.gate-open #tet-bg,html.gate-open.tet2027 #tet-bg,html.gate-open.tet2027[data-theme=light] #tet-bg,html.gate-open.tet2027[data-theme=dark] #tet-bg{
- background-color:#5a1f3d!important;
- background-image:url(assets/tet/bg-portrait.webp)!important;
+ background-color:#070614!important;
+ background-image:url(assets/pi/space-bg.webp)!important;
  background-size:cover!important;
- background-position:center!important;
+ background-position:center 42%!important;
  background-repeat:no-repeat!important;
- animation:tet-bg-breathe 18s ease-in-out infinite alternate}
+ animation:space-bg-drift 28s ease-in-out infinite alternate}
 @media (orientation:landscape), (min-width:900px){
  html.gate-open #tet-bg,html.gate-open.tet2027 #tet-bg,html.gate-open.tet2027[data-theme=light] #tet-bg,html.gate-open.tet2027[data-theme=dark] #tet-bg{
-  background-image:url(assets/tet/bg-landscape.webp)!important}
+  background-image:url(assets/pi/space-bg.webp)!important;
+  background-position:center 48%!important}
 }
-@keyframes tet-bg-breathe{from{transform:scale(1)}to{transform:scale(1.035)}}
+@keyframes space-bg-drift{from{transform:scale(1.04) translate3d(-1.2%,0.4%,0)}to{transform:scale(1.08) translate3d(1.4%,-0.8%,0)}}
 @media(prefers-reduced-motion:reduce){html.gate-open #tet-bg{animation:none!important}}
-html.gate-open,html.gate-open body{background:#1f0d18!important}
+html.gate-open,html.gate-open body{background:#070614!important}
 html.gate-open .gate,html.tet2027.gate-open .gate,html.tet2027[data-theme=light].gate-open .gate,html.tet2027[data-theme=dark].gate-open .gate{
- background-color:#5a1f3d!important;
- background-image:url(assets/tet/bg-portrait.webp)!important;
+ background-color:#070614!important;
+ background-image:url(assets/pi/space-bg.webp)!important;
  background-size:cover!important;
- background-position:center!important;
+ background-position:center 42%!important;
  background-repeat:no-repeat!important;
  color:#fff7ea!important}
 @media (orientation:landscape), (min-width:900px){
  html.gate-open .gate,html.tet2027.gate-open .gate,html.tet2027[data-theme=light].gate-open .gate,html.tet2027[data-theme=dark].gate-open .gate{
-  background-image:url(assets/tet/bg-landscape.webp)!important}
+  background-image:url(assets/pi/space-bg.webp)!important;
+  background-position:center 48%!important}
 }
-html.gate-open .gate .gbgx{background:radial-gradient(ellipse 46% 38% at 50% 48%,rgba(18,6,12,.58),rgba(18,6,12,.22) 52%,transparent 74%)!important;filter:none!important;animation:none!important}
+html.gate-open .gate .gbgx{background:radial-gradient(ellipse 52% 34% at 50% 78%,rgba(255,170,230,.16),transparent 70%)!important;filter:none!important;animation:none!important}
 html.gate-open .gate-ctl button{color:rgba(255,244,234,.92)}
 html.tet2027 .gate{background:transparent;color:#3f1224}
 html.tet2027 .gate .gbgx{background:
@@ -1279,6 +1285,7 @@ html.tet2027[data-theme=dark] .btn.line{border-color:rgba(246,217,138,.4);color:
 <div class="toast" id="toast" hidden role="status"><span id="toast-t">Đã lưu</span><button id="undo">Hoàn tác</button></div>
 <div class="gate" id="gate" role="dialog" aria-modal="true" aria-label="Cổng chào QLDA Hợp Phát" hidden>
  <div class="gbgx" aria-hidden="true"></div>
+ <canvas id="gate-stars" aria-hidden="true"></canvas>
  <div class="gin gate-orb-wrap">
   <canvas id="gate-orb" width="320" height="320" aria-label="PI, trợ lý giọng nói"></canvas>
   <p class="gate-hint" id="gate-hint" hidden>Chạm để trò chuyện với PI</p>
@@ -3040,8 +3047,8 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-tet.js?v=2027-01-01.21"></script>
-<script src="hp-tet-music.js?v=2027-01-01.21"></script>
-<script src="hp-extra.js?v=2027-01-01.21"></script>
+<script src="hp-tet.js?v=2027-01-01.22"></script>
+<script src="hp-tet-music.js?v=2027-01-01.22"></script>
+<script src="hp-extra.js?v=2027-01-01.22"></script>
 </body>
 </html>

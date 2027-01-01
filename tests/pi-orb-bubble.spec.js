@@ -11,7 +11,10 @@ const IDS = [
   'vui_ve', 'cuoi_lon', 'yeu_thuong', 'hung_phan',
   'buon', 'khoc', 'tuc_gian', 'phan_no',
   'ngac_nhien', 'thac_mac', 'suy_nghi', 'tinh_nghich',
-  'dong_y', 'cam_on', 'buon_ngu', 'chao_ban'
+  'dong_y', 'cam_on', 'buon_ngu', 'chao_ban',
+  'e_then', 'xau_ho', 'lo_lang', 'so_hai',
+  'chong_mat', 'hon', 'le_luoi', 'ngau',
+  'tu_hao', 'met_moi', 'khoc_vui', 'ngac_nhien_vui'
 ];
 
 async function boot(page, theme) {
@@ -68,7 +71,27 @@ for (const theme of ['dark', 'light']) {
       files.push(file);
     }
     if (browserName === 'webkit' && theme === 'dark') {
-      execFileSync('ffmpeg', ['-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3]hstack=4[r0];[4][5][6][7]hstack=4[r1];[8][9][10][11]hstack=4[r2];[12][13][14][15]hstack=4[r3];[r0][r1][r2][r3]vstack=4', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-sheet.png')]);
+      const labeled = files.map((file, i) => {
+        const out = path.join('/tmp', `bubble-label-${i}.png`);
+        execFileSync('ffmpeg', ['-y', '-i', file, '-vf', `drawtext=text='${IDS[i]}':x=8:y=8:fontsize=16:fontcolor=white:box=1:boxcolor=black@0.45`, '-frames:v', '1', '-update', '1', out]);
+        return out;
+      });
+      const rows = [];
+      for (let r = 0; r < 5; r++) {
+        const slice = labeled.slice(r * 6, r * 6 + 6);
+        while (slice.length < 6) {
+          const blank = path.join('/tmp', `bubble-blank-${r}-${slice.length}.png`);
+          execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'color=0x05070c:s=320x435', '-frames:v', '1', '-update', '1', blank]);
+          slice.push(blank);
+        }
+        rows.push(slice);
+      }
+      const rowFiles = rows.map((slice, r) => {
+        const out = path.join('/tmp', `bubble-row-${r}.png`);
+        execFileSync('ffmpeg', ['-y', ...slice.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3][4][5]hstack=6', '-frames:v', '1', '-update', '1', out]);
+        return out;
+      });
+      execFileSync('ffmpeg', ['-y', ...rowFiles.flatMap((f) => ['-i', f]), '-filter_complex', '[0][1][2][3][4]vstack=5', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-sheet.png')]);
       const refPath = path.join(__dirname, '..', 'docs', 'ref', 'orb-emotions-ref.png');
       if (fs.existsSync(refPath)) {
         execFileSync('ffmpeg', ['-y', '-i', refPath, '-i', path.join(ART, 'orb-bubble-sheet.png'), '-filter_complex', '[0]scale=1120:1120[ref];[1]scale=1120:1120[ours];[ref][ours]hstack', '-frames:v', '1', '-update', '1', path.join(ART, 'orb-bubble-compare.png')]);

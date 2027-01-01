@@ -1435,7 +1435,7 @@
       'Mặc định em nói ngắn, một đến ba câu. Khi anh bảo giải thích thêm, em nói kỹ hơn và nói hết ý, không tự cắt giữa chừng.',
       'Nếu câu trả lời cần tra cứu hoặc sẽ mất hơn một giây, em đáp ngay một tiếng ngắn như Dạ hoặc Vâng anh, rồi mới trả lời. Không nói câu chờ khi trả lời được ngay.',
       'Em trả lời gọn, rõ, rồi gợi ý một việc hữu ích. Hóm hỉnh vừa phải, tôn trọng, không độc thoại dài nếu không được hỏi.',
-      'Khi cảm xúc đổi, em gọi công cụ bieu_cam với một mã: vui_ve, cuoi_lon, yeu_thuong, hung_phan, buon, khoc, tuc_gian, phan_no, ngac_nhien, thac_mac, suy_nghi, tinh_nghich, dong_y, cam_on, buon_ngu, chao_ban. Bị trêu thì tuc_gian. Bị chọc nhiều thì phan_no. Được khen thì cuoi_lon hoặc hung_phan. Nghe yêu thì yeu_thuong. Cảm ơn thì cam_on. Đồng ý thì dong_y. Bất ngờ thì ngac_nhien. Hỏi lại thì thac_mac. Đang nghĩ thì suy_nghi. Buồn thì buon. Khóc thì khoc. Buồn ngủ thì buon_ngu. Chào thì chao_ban. Bình thường thì vui_ve.',
+      'Khi cảm xúc đổi, em gọi công cụ bieu_cam với một mã: vui_ve, cuoi_lon, yeu_thuong, hung_phan, buon, khoc, tuc_gian, phan_no, ngac_nhien, thac_mac, suy_nghi, tinh_nghich, dong_y, cam_on, buon_ngu, chao_ban, e_then, xau_ho, lo_lang, so_hai, chong_mat, hon, le_luoi, ngau, tu_hao, met_moi, khoc_vui, ngac_nhien_vui. Bị trêu thì tuc_gian. Bị chọc nhiều thì phan_no. Được khen thì cuoi_lon hoặc hung_phan hoặc tu_hao. Nghe yêu thì yeu_thuong. Cảm ơn thì cam_on. Đồng ý thì dong_y. Bất ngờ thì ngac_nhien. Hỏi lại thì thac_mac. Đang nghĩ thì suy_nghi. Buồn thì buon. Khóc thì khoc. Khóc vì vui thì khoc_vui. Buồn ngủ thì buon_ngu. Mệt thì met_moi. Ngại hoặc thẹn thì e_then. Xấu hổ thì xau_ho. Lo thì lo_lang. Sợ thì so_hai. Chóng mặt thì chong_mat. Hôn hoặc thơm thì hon. Lè lưỡi thì le_luoi. Ngầu thì ngau. Tự hào thì tu_hao. Ngạc nhiên vui thì ngac_nhien_vui. Chào thì chao_ban. Bình thường thì vui_ve.',
       'Em không dừng giữa câu như hết chuyện. Nếu chưa đủ dữ liệu, em nói ngắn là chưa có rồi hỏi một ý.',
       L.mode === 'app' ? 'Khi hỏi tiến độ, việc trễ hay một dự án, em dùng công cụ rồi trả lời bằng số liệu thật.' : '',
       'Hài hước nhẹ, đúng lúc. Không markdown, không gạch đầu dòng.',
@@ -1499,7 +1499,7 @@
     if (FEAT.search) tools.push({ googleSearch: {} });
     var decls = [
       { name: 'doi_giong', description: 'Đổi giọng nói của PI. kieu: cute, child, mature, expert, mc, male, maleDeep, em bé, nam, nam số 3, mặc định, con gái.', parameters: { type: 'OBJECT', properties: { kieu: { type: 'STRING', description: 'cute|child|mature|expert|mc|male|maleDeep|default|soft|slow' } }, required: ['kieu'] } },
-      { name: 'bieu_cam', description: 'Đổi biểu cảm quả cầu khi cảm xúc của PI đổi.', parameters: { type: 'OBJECT', properties: { cam_xuc: { type: 'STRING', description: 'vui_ve|cuoi_lon|yeu_thuong|hung_phan|buon|khoc|tuc_gian|phan_no|ngac_nhien|thac_mac|suy_nghi|tinh_nghich|dong_y|cam_on|buon_ngu|chao_ban', enum: ['vui_ve', 'cuoi_lon', 'yeu_thuong', 'hung_phan', 'buon', 'khoc', 'tuc_gian', 'phan_no', 'ngac_nhien', 'thac_mac', 'suy_nghi', 'tinh_nghich', 'dong_y', 'cam_on', 'buon_ngu', 'chao_ban'] } }, required: ['cam_xuc'] } }
+      { name: 'bieu_cam', description: 'Đổi biểu cảm quả cầu khi cảm xúc của PI đổi.', parameters: { type: 'OBJECT', properties: { cam_xuc: { type: 'STRING', description: 'vui_ve|cuoi_lon|yeu_thuong|hung_phan|buon|khoc|tuc_gian|phan_no|ngac_nhien|thac_mac|suy_nghi|tinh_nghich|dong_y|cam_on|buon_ngu|chao_ban|e_then|xau_ho|lo_lang|so_hai|chong_mat|hon|le_luoi|ngau|tu_hao|met_moi|khoc_vui|ngac_nhien_vui', enum: ['vui_ve', 'cuoi_lon', 'yeu_thuong', 'hung_phan', 'buon', 'khoc', 'tuc_gian', 'phan_no', 'ngac_nhien', 'thac_mac', 'suy_nghi', 'tinh_nghich', 'dong_y', 'cam_on', 'buon_ngu', 'chao_ban', 'e_then', 'xau_ho', 'lo_lang', 'so_hai', 'chong_mat', 'hon', 'le_luoi', 'ngau', 'tu_hao', 'met_moi', 'khoc_vui', 'ngac_nhien_vui'] } }, required: ['cam_xuc'] } }
     ];
     if (L.mode !== 'app') {
       decls.unshift({ name: 'vao_app', description: 'Mở cửa vào app QLDA Hợp Phát khi người dùng đồng ý, nói OK hoặc vào app.', parameters: { type: 'OBJECT', properties: {} } });
@@ -1719,7 +1719,19 @@
       var emo = '';
       if (/cam on|thank/.test(t)) emo = 'cam_on';
       else if (/(^| )(ok|oke|dong y|duoc)( |$)/.test(t)) emo = 'dong_y';
+      else if (/(^| )(hon|thom)( |$)/.test(t)) emo = 'hon';
       else if (/(^| )(yeu|thuong)( |$)/.test(t)) emo = 'yeu_thuong';
+      else if (/tu hao/.test(t)) emo = 'tu_hao';
+      else if (/(^| )(ngau)( |$)/.test(t)) emo = 'ngau';
+      else if (/chong mat/.test(t)) emo = 'chong_mat';
+      else if (/(^| )(met|met moi)( |$)/.test(t)) emo = 'met_moi';
+      else if (/(^| )(ngai|then|e then)( |$)/.test(t)) emo = 'e_then';
+      else if (/xau ho/.test(t)) emo = 'xau_ho';
+      else if (/(^| )(so|so hai)( |$)/.test(t)) emo = 'so_hai';
+      else if (/(^| )(lo|lo lang)( |$)/.test(t)) emo = 'lo_lang';
+      else if (/le luoi/.test(t)) emo = 'le_luoi';
+      else if (/khoc vui|vui qua khoc/.test(t)) emo = 'khoc_vui';
+      else if (/ngac nhien vui|wow/.test(t)) emo = 'ngac_nhien_vui';
       else if (/tuyet voi|hung phan/.test(t)) emo = 'hung_phan';
       else if (/(^| )(khoc)( |$)/.test(t)) emo = 'khoc';
       else if (/(^| )(ngu|buon ngu)( |$)/.test(t)) emo = 'buon_ngu';
