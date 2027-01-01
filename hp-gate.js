@@ -705,7 +705,7 @@
     stopListen();
     stopBargeWatch();
     stopLive(true);
-    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
+    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(true); } catch (eW) {}
     stopPaint();
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
     clearPiVoice();
@@ -1059,7 +1059,7 @@
     stopListen();
     stopBargeWatch();
     stopLive();
-    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(); } catch (eW) {}
+    try { if (window.HPLive && HPLive.releaseAwake) HPLive.releaseAwake(true); } catch (eW) {}
     try { window.HPVoice && HPVoice.stop && HPVoice.stop(); } catch (e) {}
     clearPiVoice();
     setPhase('idle');
@@ -1296,7 +1296,10 @@
 
   document.addEventListener('visibilitychange', function () {
     if (!visible() || G.entered || G.ended) return;
-    if (document.hidden) return;
+    if (document.hidden) {
+      try { if (window.HPLive && HPLive.pauseForBackground) HPLive.pauseForBackground(); } catch (eH) {}
+      return;
+    }
     unlockCaptureFirst().then(function (cap) {
       if (!visible() || G.entered || G.ended) return;
       if (liveOn()) {
