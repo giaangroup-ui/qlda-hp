@@ -580,8 +580,8 @@
       size = Math.max(h <= 480 ? 176 : 240, Math.min(480, size));
       if (w >= 1100 && h >= 700) size = Math.max(400, Math.min(480, size));
     } else {
-      size = Math.floor(Math.min(w - 28, h * 0.46));
-      size = Math.max(280, Math.min(360, size));
+      size = Math.floor(Math.min(w - 12, h * 0.56));
+      size = Math.max(320, Math.min(560, size));
       if (w >= 768) size = Math.max(320, Math.min(420, Math.floor(Math.min(w * 0.5, h * 0.48))));
     }
     return size;
@@ -2014,7 +2014,11 @@
     }
 
     var vis = S.vis;
-    vis.energy = spring(vis.energy, raw, 7.2, dt);
+    var reduce = false;
+    try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (eM) {}
+    if (reduce) { raw = Math.min(raw, 0.28); dt = Math.min(dt, 0.033); }
+    var attack = raw > vis.energy ? 18 : 5.2;
+    vis.energy = spring(vis.energy, raw, attack, dt);
     vis.breath = spring(vis.breath, 0.18 + vis.energy * 0.55 + 0.08 * Math.sin(t * 1.35), 4.4, dt);
     var hueTarget = phase === 'thinking' ? 18 : phase === 'speaking' ? 42 : phase === 'listening' ? -28 : 0;
     vis.hueShift = spring(vis.hueShift, hueTarget, 3.2, dt);
@@ -2101,6 +2105,37 @@
     drawHudRing(ctx, Math.min(R * 1.42 * ringTight, maxR * 0.78), t, vis.ringSpeed, 1, energy, pal, 7, 48);
     drawHudRing(ctx, Math.min(R * 1.62 * ringTight, maxR * 0.86), t, vis.ringSpeed * 0.72, -1, energy, pal, 5, 36);
     drawHudRing(ctx, Math.min(R * 1.84 * ringTight, maxR * 0.92), t, vis.ringSpeed * 0.48, 1, energy, pal, 9, 60);
+    var bands = (levels && levels.bands) || null;
+    var specN = 48;
+    var specR = Math.min(R * 1.22, maxR * 0.72);
+    ctx.lineWidth = 2.2;
+    for (var sb = 0; sb < specN; sb++) {
+      var bv = bands && bands.length ? bands[sb % bands.length] : energy * (0.35 + 0.65 * Math.abs(Math.sin(t * 6 + sb)));
+      var bh = 4 + Math.min(1, bv * 3.2) * (phase === 'speaking' || phase === 'listening' ? 22 : 8) * (0.45 + energy);
+      var ang = (sb / specN) * Math.PI * 2 + t * (phase === 'thinking' ? 1.4 : 0.15);
+      var warm = phase === 'speaking';
+      ctx.strokeStyle = warm ? hsla(38, 96, 64, 0.35 + energy * 0.55) : hsla(186, 92, 62, 0.28 + energy * 0.6);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ang) * specR, Math.sin(ang) * specR);
+      ctx.lineTo(Math.cos(ang) * (specR + bh), Math.sin(ang) * (specR + bh));
+      ctx.stroke();
+    }
+    if (phase === 'thinking') {
+      ctx.strokeStyle = hsla(46, 96, 68, 0.85);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.min(R * 1.5, maxR * 0.8), t * 4.2, t * 4.2 + 1.1);
+      ctx.stroke();
+    }
+    if (levels && levels.interrupted) {
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.beginPath();
+      ctx.arc(0, 0, maxR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = hsla(phase === 'speaking' ? 36 : 188, 90, 70, 0.55);
+    ctx.font = '600 9px Inter, sans-serif';
+    ctx.fillText('PI', -7, Math.min(R * 1.95, maxR * 0.96));
 
     var coreR = R * (0.42 + energy * 0.08);
     var core = ctx.createRadialGradient(-coreR * 0.18, -coreR * 0.22, coreR * 0.04, 0, 0, coreR);
