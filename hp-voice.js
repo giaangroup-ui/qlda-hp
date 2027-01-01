@@ -483,13 +483,23 @@
     } catch (e) {}
   }
 
+  function liveOwnsAudio() {
+    try {
+      if (window.HPLive && HPLive.active && HPLive.active()) return true;
+      if (window.HPLive && HPLive.enabled && HPLive.enabled() && !(HPLive.gaveUp && HPLive.gaveUp())) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function listenMic() {
     unlocked = true;
     setMicSession();
     try {
-      var ctx = ensureCtx(true);
-      if (ctx && ctx.state !== 'running') {
-        try { ctx.resume(); } catch (e2) {}
+      if (!liveOwnsAudio()) {
+        var ctx = ensureCtx(true);
+        if (ctx && ctx.state !== 'running') {
+          try { ctx.resume(); } catch (e2) {}
+        }
       }
     } catch (e) {}
     releaseListenAudio();
@@ -512,6 +522,11 @@
 
   function unlock() {
     unlocked = true;
+    if (liveOwnsAudio()) {
+      setMicSession();
+      try { window.HPLive && HPLive.unlockAudio && HPLive.unlockAudio(); } catch (eL) {}
+      return;
+    }
     setPlaybackSession();
     try {
       var ctx = ensureCtx();

@@ -64,6 +64,9 @@ async function boot(page, role, extra) {
     }
     window.SpeechRecognition = FakeSR;
     window.webkitSpeechRecognition = FakeSR;
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia = window.__HP_TEST_GUM = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }] });
+    }
   }, {
     role,
     delayMs: extra.delayMs || 0,
@@ -124,7 +127,8 @@ async function shot(page, name) {
 function greetingBlob(page) {
   return page.evaluate(() => {
     const bits = [];
-    const ids = ['gate-cap', 'tet-greet', 'tet-ribbon', 'kv-jarvis-caption', 'hp-sleep-line', 'toast-t'];
+    const ids = ['tet-greet', 'tet-ribbon', 'kv-jarvis-caption', 'hp-sleep-line', 'toast-t'];
+    try { if (window.HPGate && HPGate.lastSay) bits.push(HPGate.lastSay() || ''); } catch (e) {}
     ids.forEach((id) => {
       const el = document.getElementById(id);
       if (el && !el.hidden) bits.push(el.innerText || el.textContent || '');
@@ -143,12 +147,11 @@ test.describe('greeting addressing', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await boot(page, 'owner');
     await expect(page.locator('#gate')).toBeVisible();
-    await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
-    await expect(page.locator('#gate-cap')).toContainText(/Anh|anh Gia Ân|anh/, { timeout: 8000 });
-    const cap = await page.locator('#gate-cap').innerText();
+    await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
+    const cap = await page.evaluate(() => (window.HPGate && HPGate.lastSay && HPGate.lastSay()) || '');
     expect(cap).toMatch(/Anh|anh Gia Ân|anh/);
     expect(cap).not.toMatch(/chị Thi|Bạn làm em|bạn làm em/i);
+    expect(await page.locator('#gate-cap').count()).toBe(0);
     const addr = await page.evaluate(() => window.__HP.myAddr());
     expect(addr.goi).toBe('anh Gia Ân');
     expect(addr.xung).toBe('anh');
@@ -158,11 +161,12 @@ test.describe('greeting addressing', () => {
     await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
     await boot(page, 'thi');
     await expect(page.locator('#gate')).toBeVisible();
-    await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
-    await expect(page.locator('#gate-cap')).toContainText(/[Cc]hị/);
-    await expect(page.locator('#gate-cap')).not.toContainText('Gia Ân');
-    await expect(page.locator('#gate-cap')).not.toContainText(/Anh làm em|anh Gia Ân/);
+    await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
+    const greetThi = await page.evaluate(() => (window.HPGate && HPGate.lastSay && HPGate.lastSay()) || '');
+    expect(greetThi).toMatch(/[Cc]hị/);
+    expect(greetThi).not.toContain('Gia Ân');
+    expect(greetThi).not.toMatch(/Anh làm em|anh Gia Ân/);
+    expect(await page.locator('#gate-cap').count()).toBe(0);
     if (browserName === 'chromium') await shot(page, 'gate-thi-talking.png');
 
     await enterApp(page);
@@ -217,10 +221,8 @@ test.describe('greeting addressing', () => {
   test('unclaimed member is greeted as bạn and never anh', async ({ page, browserName }) => {
     await page.setViewportSize(browserName === 'webkit' ? { width: 390, height: 844 } : { width: 1280, height: 800 });
     await boot(page, 'unclaimed');
-    await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
-    await expect(page.locator('#gate-cap')).toContainText(/[Bb]ạn/, { timeout: 8000 });
-    const cap = await page.locator('#gate-cap').innerText();
+    await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
+    const cap = await page.evaluate(() => (window.HPGate && HPGate.lastSay && HPGate.lastSay()) || '');
     expect(cap).toMatch(/[Bb]ạn/);
     expect(cap).not.toMatch(/\banh\b/i);
     expect(cap).not.toContain('Gia Ân');
@@ -252,7 +254,7 @@ test.describe('greeting addressing', () => {
     await boot(page, 'owner', { staleXung: 'anh' });
     await page.locator('#gate-orb').click();
     await page.waitForFunction(() => {
-      const cap = (document.getElementById('gate-cap') || {}).textContent || '';
+      const cap = (window.HPGate && HPGate.lastSay && HPGate.lastSay()) || '';
       const tts = (window.__HP_TTS_CALLS || []).join(' ');
       return /Anh|anh/.test(cap) || /Anh|anh/.test(tts);
     }, null, { timeout: 8000 });
@@ -276,9 +278,8 @@ test.describe('greeting addressing', () => {
       await page.locator('#gate-orb').click();
     }
     await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 8000 });
-    await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
-    await expect(page.locator('#gate-cap')).toContainText(/[Cc]hị/, { timeout: 8000 });
-    await expect(page.locator('#gate-cap')).not.toContainText('Gia Ân');
+    await page.waitForFunction(() => /[Cc]hị/.test((window.HPGate && HPGate.lastSay && HPGate.lastSay()) || ''), null, { timeout: 8000 });
+    expect(await page.evaluate(() => HPGate.lastSay() || '')).not.toContain('Gia Ân');
     const leftover = await page.evaluate(() => localStorage.getItem('hp-kvxung'));
     expect(leftover).toBeFalsy();
     const addr = await page.evaluate(() => window.__HP.myAddr());
@@ -291,7 +292,7 @@ test.describe('greeting addressing', () => {
     const early = await page.evaluate(() => ({
       ready: !!(window.__HP && window.__HP.identityReady && window.__HP.identityReady()),
       greeted: !!(window.HPGate && HPGate.greeted && HPGate.greeted()),
-      cap: (document.getElementById('gate-cap') || {}).textContent || ''
+      cap: (window.HPGate && HPGate.lastSay && HPGate.lastSay()) || ''
     }));
     expect(early.ready).toBeFalsy();
     expect(early.cap).not.toMatch(/Gia Ân|Anh làm em/);
@@ -299,12 +300,12 @@ test.describe('greeting addressing', () => {
     await page.waitForFunction(() => window.__HP && window.__HP.identityReady && window.__HP.identityReady(), null, { timeout: 10000 });
     await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
     await page.waitForFunction(() => {
-      const cap = (document.getElementById('gate-cap') || {}).textContent || '';
+      const cap = (window.HPGate && HPGate.lastSay && HPGate.lastSay()) || '';
       const tts = (window.__HP_TTS_CALLS || []).join(' ');
       return /[Cc]hị/.test(cap) || /[Cc]hị/.test(tts);
     }, null, { timeout: 10000 });
     const snap = await page.evaluate(() => ({
-      cap: (document.getElementById('gate-cap') || {}).textContent || '',
+      cap: (window.HPGate && HPGate.lastSay && HPGate.lastSay()) || '',
       tts: (window.__HP_TTS_CALLS || []).join(' '),
       addr: window.__HP.myAddr()
     }));
@@ -315,8 +316,8 @@ test.describe('greeting addressing', () => {
 
   test('member visible greeting text has no Gia Ân or leading Anh address', async ({ page }) => {
     await boot(page, 'thi');
-    await page.locator('#gate-orb').click();
-    await expect(page.locator('#gate-cap')).toBeVisible({ timeout: 8000 });
+    await page.waitForFunction(() => window.HPGate && HPGate.greeted(), null, { timeout: 10000 });
+    expect(await page.locator('#gate-cap').count()).toBe(0);
     let blob = await greetingBlob(page);
     expect(blob).not.toContain('Gia Ân');
     expect(blob).not.toMatch(/(^|\n)Anh /);

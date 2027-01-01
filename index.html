@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<script>window.__HP_APP_VER='2027-01-01.6';</script>
+<script>window.__HP_APP_VER='2027-01-01.7';</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>QLDA Hợp Phát</title>
 <meta name="theme-color" content="#fff7fa">
@@ -15,7 +15,7 @@ window.HP_THEME='tet2027';
  if(!off&&(on||season)) document.documentElement.classList.add('tet2027');
 }catch(e){}})();
 </script>
-<link rel="manifest" href="manifest.webmanifest?v=2027-01-01.6">
+<link rel="manifest" href="manifest.webmanifest?v=2027-01-01.7">
 <link rel="preload" as="image" href="assets/tet/petal-1.webp">
 <link rel="preload" as="image" href="assets/tet/petal-2.webp">
 <link rel="preload" as="image" href="assets/tet/petal-3.webp">
@@ -36,12 +36,12 @@ window.HP_THEME='tet2027';
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="firebase-config.js?v=2027-01-01.6"></script>
-<script src="app-shim.js?v=2027-01-01.6"></script>
-<script src="hp-voice.js?v=2027-01-01.6"></script>
-<script src="kv-jarvis.js?v=2027-01-01.6"></script>
-<script src="hp-live.js?v=2027-01-01.6"></script>
-<script src="hp-gate.js?v=2027-01-01.6"></script>
+<script src="firebase-config.js?v=2027-01-01.7"></script>
+<script src="app-shim.js?v=2027-01-01.7"></script>
+<script src="hp-voice.js?v=2027-01-01.7"></script>
+<script src="kv-jarvis.js?v=2027-01-01.7"></script>
+<script src="hp-live.js?v=2027-01-01.7"></script>
+<script src="hp-gate.js?v=2027-01-01.7"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -955,17 +955,17 @@ html.tet2027 .dot.xong,html.tet2027 .gb{background:var(--g2)}
 html.tet2027 .fin .fb i+i,html.tet2027 .bar3 i+i{background:var(--g2)}
 html.tet2027 .fin .fb i,html.tet2027 .bar3 i{background:#f6d98a}
 html.tet2027 .stage{background:radial-gradient(120% 80% at 50% 0%,#be185d 0%,#9f1239 55%,#6b1234 100%)}
-.gate-orb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;min-height:100dvh}
+.gate-orb-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:100vh;min-height:100dvh;padding:24px 20px calc(78px + env(safe-area-inset-bottom,0px))}
 #gate-orb{width:min(56vmin,380px);height:min(56vmin,380px);display:block;background:transparent;border:0;box-shadow:none;outline:none;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #gate-orb.squish{transform:scale(.92);transition:transform .12s ease}
-.gate-cap{margin:0;max-width:min(86vw,420px);padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);color:rgba(255,244,234,.82);font:500 13px/1.35 Inter,sans-serif;text-align:center;opacity:.86}
-.gate-cap[hidden]{display:none!important}
 .gate-hint{margin:0;font:500 12px/1.3 Inter,sans-serif;color:rgba(255,244,234,.42);letter-spacing:.01em;background:transparent;border:0;padding:0}
 .gate-hint[hidden]{display:none!important}
-.gate-ctl{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:2px}
-.gate-ctl button{min-width:44px;min-height:32px;padding:0 10px;border-radius:999px;border:1px solid rgba(255,244,234,.22);background:rgba(255,255,255,.08);color:rgba(255,244,234,.78);font:600 11px/1 Inter,sans-serif;letter-spacing:.01em}
-.gate-ctl button.off{opacity:.55}
-.gate-ctl button:focus-visible{outline:2px solid rgba(255,244,234,.45);outline-offset:2px}
+.gate-ctl{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:4;display:flex;align-items:center;justify-content:center;gap:28px;pointer-events:none}
+.gate-ctl button{pointer-events:auto;width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border:0;border-radius:0;background:transparent;color:rgba(255,244,234,.92);opacity:.46;display:grid;place-items:center}
+.gate-ctl button svg{width:28px;height:28px;display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.gate-ctl button.on{opacity:.7;box-shadow:inset 0 -1px 0 rgba(246,217,138,.78)}
+.gate-ctl button.off{opacity:.32}
+.gate-ctl button:focus-visible{outline:1px solid rgba(246,217,138,.55);outline-offset:3px}
 #tet-music-btn{flex:none;display:none;align-items:center;justify-content:center;min-width:40px;min-height:40px;padding:0 10px;border-radius:999px;border:1.5px solid rgba(159,18,57,.28);background:rgba(255,255,255,.82);color:#5b1230;font-size:16px;position:relative;z-index:3}
 html.tet2027 #tet-music-btn{display:inline-flex}
 html.tet2027[data-theme=dark] #tet-music-btn{border-color:rgba(246,217,138,.4);background:rgba(255,255,255,.08);color:#fff7ea}
@@ -998,7 +998,7 @@ html.gate-open .gate,html.tet2027.gate-open .gate,html.tet2027[data-theme=light]
   background-image:url(assets/tet/bg-landscape.webp)!important}
 }
 html.gate-open .gate .gbgx{background:radial-gradient(ellipse 46% 38% at 50% 48%,rgba(18,6,12,.58),rgba(18,6,12,.22) 52%,transparent 74%)!important;filter:none!important;animation:none!important}
-html.gate-open .gate-cap{background:rgba(255,255,255,.08)!important;color:rgba(255,244,234,.82)!important}
+html.gate-open .gate-ctl button{color:rgba(255,244,234,.92)}
 html.tet2027 .gate{background:transparent;color:#3f1224}
 html.tet2027 .gate .gbgx{background:
  radial-gradient(80% 60% at 50% 20%,rgba(255,255,255,.7),transparent 60%),
@@ -1281,13 +1281,12 @@ html.tet2027[data-theme=dark] .btn.line{border-color:rgba(246,217,138,.4);color:
  <div class="gbgx" aria-hidden="true"></div>
  <div class="gin gate-orb-wrap">
   <canvas id="gate-orb" width="320" height="320" aria-label="PI, trợ lý giọng nói"></canvas>
-  <p class="gate-cap" id="gate-cap" aria-live="polite" hidden></p>
-  <div class="gate-ctl" id="gate-ctl">
-   <button type="button" id="gate-mic" aria-label="Bật tắt micro PI" aria-pressed="true">Mic</button>
-   <button type="button" id="gate-mute" aria-label="Tắt tiếng PI" aria-pressed="false">Tiếng</button>
-   <button type="button" id="gate-end" aria-label="Kết thúc hội thoại với PI">Kết thúc</button>
-  </div>
   <p class="gate-hint" id="gate-hint" hidden>Chạm để trò chuyện với PI</p>
+ </div>
+ <div class="gate-ctl" id="gate-ctl">
+  <button type="button" id="gate-mic" aria-label="Bật tắt micro PI" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg></button>
+  <button type="button" id="gate-mute" aria-label="Tắt tiếng PI" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9.5a4 4 0 0 1 0 5"/><path d="M18.2 7.2a7 7 0 0 1 0 9.6"/></svg></button>
+  <button type="button" id="gate-end" aria-label="Kết thúc hội thoại với PI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M7.2 6.4a7 7 0 1 0 9.6 0"/></svg></button>
  </div>
 </div>
 <div class="lawd setd" id="setd" hidden role="dialog" aria-modal="true" aria-labelledby="setd-t"></div>
@@ -3034,8 +3033,8 @@ const start=d=>{if(d&&typeof d.open==='string'){S.open=d.open;S.opk=new Set(Arra
 h&&h.ready?h.ready(start):start(h&&h.data||{});
 }
 </script>
-<script src="hp-tet.js?v=2027-01-01.6"></script>
-<script src="hp-tet-music.js?v=2027-01-01.6"></script>
-<script src="hp-extra.js?v=2027-01-01.6"></script>
+<script src="hp-tet.js?v=2027-01-01.7"></script>
+<script src="hp-tet-music.js?v=2027-01-01.7"></script>
+<script src="hp-extra.js?v=2027-01-01.7"></script>
 </body>
 </html>

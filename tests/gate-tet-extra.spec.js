@@ -56,6 +56,9 @@ async function boot(page, role, extra) {
     }
     window.SpeechRecognition = FakeSR;
     window.webkitSpeechRecognition = FakeSR;
+    if (navigator.mediaDevices) {
+      navigator.mediaDevices.getUserMedia = window.__HP_TEST_GUM = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }], getAudioTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live' }] });
+    }
   }, { role, keepGate: extra.keepGate !== false, micDenied: !!extra.micDenied });
 
   await page.route('**/firebasejs/**', async (route) => {

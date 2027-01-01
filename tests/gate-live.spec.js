@@ -113,12 +113,24 @@ async function bootLive(page, role, extra) {
         return src;
       }
       createMediaStreamSource() { return { connect() { return this; }, disconnect() {} }; }
-      createScriptProcessor() { return { connect() {}, disconnect() {}, set onaudioprocess(fn) {} }; }
+      createAnalyser() { return { fftSize: 512, getByteTimeDomainData(a) { if (a) a.fill(132); }, connect() {}, disconnect() {} }; }
+      createScriptProcessor() {
+        const proc = { connect() {}, disconnect() {}, onaudioprocess: null };
+        proc._timer = setInterval(() => {
+          if (!proc.onaudioprocess) return;
+          const data = new Float32Array(4096);
+          for (let i = 0; i < data.length; i++) data[i] = 0.004;
+          proc.onaudioprocess({ inputBuffer: { getChannelData() { return data; } } });
+        }, 40);
+        const origDisc = proc.disconnect;
+        proc.disconnect = function () { clearInterval(proc._timer); origDisc.call(proc); };
+        return proc;
+      }
     };
     window.AudioContext = FakeAC;
     window.webkitAudioContext = FakeAC;
     if (navigator.mediaDevices) {
-      navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio' }], getAudioTracks: () => [{ stop() {} }] });
+      navigator.mediaDevices.getUserMedia = window.__HP_TEST_GUM = async () => ({ getTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live', enabled: true, muted: false }], getAudioTracks: () => [{ stop() {}, kind: 'audio', readyState: 'live', enabled: true, muted: false }] });
     }
     try {
       Object.defineProperty(navigator, 'wakeLock', {
@@ -170,8 +182,7 @@ async function bootLive(page, role, extra) {
 }
 
 async function startPi(page) {
-  await page.locator('#gate').click({ position: { x: 24, y: 24 } });
-  await page.waitForFunction(() => window.HPGate.greeted() && window.HPGate.engine() === 'live', null, { timeout: 10000 });
+  await page.waitForFunction(() => window.HPGate.greeted() && window.HPGate.engine() === 'live', null, { timeout: 12000 });
 }
 
 test.describe('PI Gemini Live', () => {
@@ -179,9 +190,8 @@ test.describe('PI Gemini Live', () => {
     test.skip(browserName !== 'chromium', 'chromium');
     await page.setViewportSize({ width: 390, height: 844 });
     await bootLive(page, 'owner');
-    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
     await startPi(page);
-    await expect(page.locator('#gate-cap')).toContainText(/Alooo! PI đây!/i);
+    await page.waitForFunction(() => /Alooo! PI đây!/i.test((window.HPGate && HPGate.lastSay && HPGate.lastSay()) || ''), null, { timeout: 8000 });
     const sent = await page.evaluate(() => window.__HP_LIVE_SENT || []);
     expect(JSON.stringify(sent)).toMatch(/Alooo! PI đây!/);
     const setup = await page.evaluate(() => (window.__HP_LIVE_SETUPS || [])[0] || {});
@@ -260,7 +270,7 @@ test.describe('PI Gemini Live', () => {
     await page.locator('#gate').click({ position: { x: 24, y: 24 } });
     await page.waitForFunction(() => window.HPGate.greeted(), null, { timeout: 12000 });
     expect(await page.evaluate(() => window.HPGate.engine())).toBe('legacy');
-    await expect(page.locator('#gate-cap')).toContainText(/Alooo! PI đây!/i);
+    await page.waitForFunction(() => /Alooo! PI đây!/i.test((window.HPGate && HPGate.lastSay && HPGate.lastSay()) || ''), null, { timeout: 8000 });
   });
 
   test('screenshots live gate iphone and desktop', async ({ page, browserName }) => {
