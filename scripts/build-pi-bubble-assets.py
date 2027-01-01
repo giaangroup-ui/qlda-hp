@@ -22,6 +22,8 @@ REF_BRANCH = "origin/ref/orb-emotions"
 GLASS_SIZE = 768
 PROP_MAX = 512
 WEBP_QUALITY = 85
+SPACE_MAX_BYTES = 250_000
+GLASS_MAX_BYTES = 200_000
 
 
 def fetch_ref(name: str) -> Path:
@@ -182,6 +184,280 @@ def key_glass(rgb: np.ndarray) -> np.ndarray:
     colour = np.where(bright[..., None], np.clip(colour / a, 0, 255), colour)
     colour = np.where(alpha[..., None] < 0.01, 0, colour)
     return np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+
+
+def estimate_glow_sphere(rgb: np.ndarray) -> tuple[float, float, float]:
+    """Fit the luminous soap bubble. The rim falls off sharply onto black."""
+    lum = rgb.max(axis=2).astype(np.float32)
+    mask = lum > 28
+    ys, xs = np.where(mask)
+    cx = float((xs.min() + xs.max()) / 2)
+    cy = float((ys.min() + ys.max()) / 2)
+    h, w = lum.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    best_r, best = 0.0, -1.0
+    span = min(xs.max() - xs.min(), ys.max() - ys.min()) / 2
+    for r in np.linspace(span * 0.90, span * 1.04, 48):
+        ring = (dist >= r - 1.2) & (dist <= r + 1.2)
+        mean_lum = float(lum[ring].mean()) if ring.any() else 0.0
+        if mean_lum > best:
+            best = mean_lum
+            best_r = float(r)
+    return cx, cy, best_r
+
+
+def key_glow_glass(rgb: np.ndarray) -> tuple[np.ndarray, tuple[float, float, float]]:
+    """Keep the luminous interior fully opaque. Key only the outer glow."""
+    h, w = rgb.shape[:2]
+    cx, cy, radius = estimate_glow_sphere(rgb)
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2)
+    lum = rgb.max(axis=2).astype(np.float32)
+    inside = dist <= radius * 0.985
+    rim = (dist > radius * 0.985) & (dist <= radius * 1.045)
+    glow = dist > radius * 1.045
+    alpha = np.zeros((h, w), dtype=np.float32)
+    alpha = np.where(inside, 1.0, alpha)
+    # Soft rim: stay opaque while the glass edge is bright, then fall with luminance.
+    rim_a = np.maximum(smoothstep(radius * 1.045, radius * 0.985, dist), smoothstep(10.0, 48.0, lum))
+    alpha = np.where(rim, np.clip(rim_a, 0.0, 1.0), alpha)
+    glow_a = smoothstep(8.0, 42.0, lum) * smoothstep(radius * 1.12, radius * 1.02, dist)
+    alpha = np.where(glow, glow_a, alpha)
+    alpha = np.where(dist > radius * 1.14, 0.0, alpha)
+    colour = rgb.astype(np.float32)
+    # Un-premultiply only the keyed fringe. The interior is already the lit bubble.
+    fringe = (alpha > 0.02) & (alpha < 0.98) & ~inside
+    a = np.clip(alpha, 1e-4, 1.0)[..., None]
+    colour = np.where(fringe[..., None], np.clip(colour / a, 0, 255), colour)
+    colour = np.where(alpha[..., None] < 0.01, 0, colour)
+    rgba = np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+    return rgba, (cx, cy, radius)
+
+
+def fit_glow_glass(src: Path) -> dict:
+    rgb = np.array(Image.open(src).convert("RGB"))
+    keyed, (cx, cy, radius) = key_glow_glass(rgb)
+    x0, y0, x1, y1 = content_bbox(keyed[:, :, 3], thr=8, pad=6)
+    crop = keyed[y0:y1, x0:x1]
+    im = Image.fromarray(crop, "RGBA")
+    scale = GLASS_SIZE / max(im.size)
+    nw, nh = max(1, round(im.size[0] * scale)), max(1, round(im.size[1] * scale))
+    im = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    canvas = Image.new("RGBA", (GLASS_SIZE, GLASS_SIZE), (0, 0, 0, 0))
+    ox = (GLASS_SIZE - nw) // 2
+    oy = (GLASS_SIZE - nh) // 2
+    canvas.paste(im, (ox, oy), im)
+    arr = np.array(canvas)
+    alpha = arr[:, :, 3]
+    solid = alpha > 80
+    ys, xs = np.where(solid)
+    cx2 = float((xs.min() + xs.max()) / 2)
+    cy2 = float((ys.min() + ys.max()) / 2)
+    radius2 = float(min(xs.max() - xs.min(), ys.max() - ys.min()) / 2)
+    shift_x = int(round(GLASS_SIZE / 2 - cx2))
+    shift_y = int(round(GLASS_SIZE / 2 - cy2))
+    if shift_x or shift_y:
+        shifted = Image.new("RGBA", (GLASS_SIZE, GLASS_SIZE), (0, 0, 0, 0))
+        shifted.paste(canvas, (shift_x, shift_y), canvas)
+        canvas = shifted
+        arr = np.array(canvas)
+        cx2 += shift_x
+        cy2 += shift_y
+    # Quality search so the luminous bubble stays under the ship budget.
+    arr = clean_glass_rim(arr)
+    quality = 86
+    path = OUT / "glass.webp"
+    while quality >= 62:
+        save_webp(arr, path, quality=quality)
+        if path.stat().st_size <= GLASS_MAX_BYTES:
+            break
+        quality -= 4
+    meta = {
+        "size": GLASS_SIZE,
+        "cx": round(cx2 / GLASS_SIZE, 4),
+        "cy": round(cy2 / GLASS_SIZE, 4),
+        "radius": round(radius2 / GLASS_SIZE, 4),
+    }
+    (OUT / "glass-meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    print("glow glass meta", meta, "q", quality)
+    return meta
+
+
+def key_glow_sprite(crop: np.ndarray, low: float = 10.0, high: float = 46.0) -> np.ndarray:
+    """Black surround drops out. Bright glass, eyes, and droplets stay."""
+    lum = crop.max(axis=2).astype(np.float32)
+    alpha = smoothstep(low, high, lum)
+    alpha = np.where(lum < low * 0.55, 0.0, alpha)
+    # Soften the matte without eating the bright core.
+    alpha_img = Image.fromarray(np.clip(alpha * 255.0, 0, 255).astype(np.uint8), "L")
+    alpha = np.array(alpha_img.filter(ImageFilter.GaussianBlur(0.6))).astype(np.float32) / 255.0
+    alpha = np.where(lum > high + 30, np.maximum(alpha, 0.96), alpha)
+    a = np.clip(alpha, 1e-4, 1.0)[..., None]
+    colour = crop.astype(np.float32)
+    fringe = (alpha > 0.03) & (alpha < 0.97)
+    colour = np.where(fringe[..., None], np.clip(colour / a, 0, 255), colour)
+    colour = np.where(alpha[..., None] < 0.015, 0, colour)
+    return np.dstack([colour, np.clip(alpha, 0.0, 1.0) * 255.0]).astype(np.uint8)
+
+
+def save_sprite(rgba: np.ndarray, path: Path, max_side: int, quality: int = 86) -> dict:
+    x0, y0, x1, y1 = content_bbox(rgba[:, :, 3], thr=10, pad=6)
+    sprite = rgba[y0:y1, x0:x1]
+    im = Image.fromarray(sprite, "RGBA")
+    scale = min(1.0, max_side / max(im.size))
+    if scale < 1:
+        im = im.resize(
+            (max(1, round(im.size[0] * scale)), max(1, round(im.size[1] * scale))),
+            Image.Resampling.LANCZOS,
+        )
+    arr = np.array(im)
+    save_webp(arr, path, quality=quality)
+    return {"w": int(arr.shape[1]), "h": int(arr.shape[0])}
+
+
+def split_droplets(rgb: np.ndarray) -> list[np.ndarray]:
+    """Cut each soap bubble on its own radius. Neighbours stay out of the crop."""
+    lum = rgb.max(axis=2).astype(np.float32)
+    mask = (lum > 18).astype(np.uint8)
+    dist = cv2.distanceTransform(mask, cv2.DIST_L2, 5)
+    kernel = np.ones((15, 15), np.uint8)
+    peaks = (dist >= cv2.dilate(dist, kernel) - 0.1) & (dist > 10)
+    n, lab, st, cent = cv2.connectedComponentsWithStats(peaks.astype(np.uint8), 8)
+    found = []
+    for i in range(1, n):
+        cx, cy = cent[i]
+        r = float(dist[int(round(cy)), int(round(cx))])
+        found.append((r, float(cx), float(cy)))
+    found.sort(reverse=True)
+    # Drop peaks that sit inside a larger bubble.
+    kept = []
+    for r, cx, cy in found:
+        if any((cx - kx) ** 2 + (cy - ky) ** 2 < (kr * 0.72) ** 2 for kr, kx, ky in kept):
+            continue
+        kept.append((r, cx, cy))
+    sprites = []
+    h, w = lum.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    for r, cx, cy in kept:
+        rad = r * 1.18
+        x0 = max(0, int(cx - rad - 4))
+        y0 = max(0, int(cy - rad - 4))
+        x1 = min(w, int(cx + rad + 5))
+        y1 = min(h, int(cy + rad + 5))
+        crop = rgb[y0:y1, x0:x1]
+        keyed = key_glow_sprite(crop, low=8.0, high=34.0)
+        ly, lx = np.mgrid[0 : crop.shape[0], 0 : crop.shape[1]]
+        d = np.sqrt((lx - (cx - x0)) ** 2 + (ly - (cy - y0)) ** 2)
+        fade = np.clip((rad - d) / 3.2, 0.0, 1.0)
+        drop_a = keyed[:, :, 3].astype(np.float32) * fade
+        lum_d = keyed[:, :, :3].max(axis=2).astype(np.float32)
+        drop_a = np.where(d > r * 0.92, drop_a * smoothstep(28.0, 78.0, lum_d), drop_a)
+        keyed[:, :, 3] = np.clip(drop_a, 0, 255).astype(np.uint8)
+        sprites.append(keyed)
+    return sprites
+
+
+def extract_face(src: Path) -> dict:
+    rgb = np.array(Image.open(src).convert("RGB"))
+    # Regions measured from eye-droplets.jpg (1280x720).
+    eye_crop = rgb[170:510, 110:460]
+    eye = key_glow_sprite(eye_crop, low=14.0, high=52.0)
+    eh, ew = eye.shape[:2]
+    ey, ex = np.mgrid[0:eh, 0:ew]
+    # Drop the dark blue halo outside the glass rim.
+    ecx, ecy, er = ew * 0.50, eh * 0.50, min(ew, eh) * 0.455
+    ed = np.sqrt((ex - ecx) ** 2 + (ey - ecy) ** 2)
+    eye_a = eye[:, :, 3].astype(np.float32) * np.clip((er + 3 - ed) / 4.0, 0, 1)
+    # The outer halo is a dark blue plate. Keep only the bright rim and its glow.
+    lum_e = eye[:, :, :3].max(axis=2).astype(np.float32)
+    outside = ed > er * 0.90
+    eye_a = np.where(outside, eye_a * smoothstep(36.0, 88.0, lum_e), eye_a)
+    eye[:, :, 3] = np.clip(eye_a, 0, 255).astype(np.uint8)
+    lid_l = key_glow_sprite(rgb[270:400, 520:690], low=12.0, high=50.0)
+    lid_r = key_glow_sprite(rgb[270:400, 670:840], low=12.0, high=50.0)
+    drops = split_droplets(rgb[200:470, 920:1160])
+    meta = {
+        "eye": save_sprite(eye, OUT / "eye-galaxy.webp", 384, 88),
+        "lidL": save_sprite(lid_l, OUT / "eye-lid-l.webp", 220, 88),
+        "lidR": save_sprite(lid_r, OUT / "eye-lid-r.webp", 220, 88),
+        "drops": [],
+    }
+    for i, drop in enumerate(drops[:6]):
+        meta["drops"].append(save_sprite(drop, OUT / f"drop-{i}.webp", 160, 86))
+    (OUT / "face-meta.json").write_text(json.dumps(meta, indent=2) + "\n")
+    print("face meta", meta)
+    return meta
+
+
+def clean_ear_sprite(rgba: np.ndarray) -> np.ndarray:
+    """Drop the dark outline and lift the glass toward the lavender bubble."""
+    out = rgba.copy()
+    rgb = out[:, :, :3].astype(np.float32)
+    lum = rgb.max(axis=2)
+    alpha = out[:, :, 3].astype(np.float32)
+    alpha = np.where(lum < 56.0, alpha * smoothstep(16.0, 56.0, lum), alpha)
+    rgb = np.clip(rgb * 1.22 + 26.0, 0, 255)
+    out[:, :, :3] = rgb.astype(np.uint8)
+    out[:, :, 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+    return out
+
+
+def clean_glass_rim(rgba: np.ndarray) -> np.ndarray:
+    """Fade the dark outer ring so the bubble blooms instead of sitting on a disc."""
+    out = rgba.copy()
+    h, w = out.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    dist = np.sqrt((xx - w / 2) ** 2 + (yy - h / 2) ** 2)
+    lum = out[:, :, :3].max(axis=2).astype(np.float32)
+    alpha = out[:, :, 3].astype(np.float32)
+    rim = dist > w * 0.455
+    alpha = np.where(rim & (lum < 90.0), alpha * smoothstep(28.0, 90.0, lum), alpha)
+    out[:, :, 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+    return out
+
+
+def tint_lavender(rgba: np.ndarray) -> np.ndarray:
+    """Shift glass ears toward the pink-lavender bubble."""
+    out = rgba.copy()
+    rgb = out[:, :, :3].astype(np.float32)
+    a = out[:, :, 3]
+    # Lift cyan glass toward lavender while leaving the pink inner ear.
+    r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]
+    pink = (r > g + 12) & (r > 80)
+    live = a > 8
+    nr = np.clip(r * 1.08 + 18, 0, 255)
+    ng = np.clip(g * 0.78 + 8, 0, 255)
+    nb = np.clip(b * 0.92 + 22, 0, 255)
+    rgb[:, :, 0] = np.where(live & ~pink, nr, r)
+    rgb[:, :, 1] = np.where(live & ~pink, ng, g)
+    rgb[:, :, 2] = np.where(live & ~pink, nb, b)
+    out[:, :, :3] = rgb.astype(np.uint8)
+    return out
+
+
+def retint_ears() -> None:
+    for name in ("up", "fold"):
+        path = OUT / f"ear-{name}.webp"
+        arr = np.array(Image.open(path).convert("RGBA"))
+        save_webp(tint_lavender(arr), path, quality=86)
+
+
+def build_space(src: Path) -> None:
+    im = Image.open(src).convert("RGB")
+    # Source is already 9:16. Keep a phone-sized plate.
+    target_w, target_h = 720, 1280
+    if im.size != (target_w, target_h):
+        im = im.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    path = OUT / "space-bg.webp"
+    quality = 78
+    while quality >= 52:
+        im.save(path, "WEBP", quality=quality, method=6)
+        print(f"{path.relative_to(ROOT)} {path.stat().st_size} bytes {im.size[0]}x{im.size[1]} q{quality}")
+        if path.stat().st_size <= SPACE_MAX_BYTES:
+            return
+        quality -= 4
+    raise SystemExit(f"space-bg.webp is {path.stat().st_size} bytes, over {SPACE_MAX_BYTES}")
 
 
 def fit_glass(src: Path) -> dict:
@@ -351,6 +627,7 @@ def extract_ears(src: Path) -> dict:
             )
         arr = np.array(im)
         ax, ay = ear_anchor(arr[:, :, 3])
+        arr = clean_ear_sprite(arr)
         save_webp(arr, OUT / f"ear-{name}.webp", quality=86)
         meta[name] = {
             "w": int(arr.shape[1]),
@@ -389,15 +666,23 @@ def extract_props(src: Path) -> None:
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    glass = fetch_ref("bubble-base-noring.jpg")
+    glass = fetch_ref("glow-bubble-base.jpg")
     props = fetch_ref("bubble-props.jpg")
     ears = fetch_ref("bunny-ears.jpg")
-    fit_glass(glass)
+    face = fetch_ref("eye-droplets.jpg")
+    space = fetch_ref("space-bg.jpg")
+    fit_glow_glass(glass)
     extract_props(props)
     extract_ears(ears)
+    retint_ears()
+    extract_face(face)
+    build_space(space)
     glass_size = (OUT / "glass.webp").stat().st_size
-    if glass_size > 150_000:
-        print(f"glass.webp is {glass_size} bytes, over 150KB", file=sys.stderr)
+    if glass_size > GLASS_MAX_BYTES:
+        print(f"glass.webp is {glass_size} bytes, over {GLASS_MAX_BYTES}", file=sys.stderr)
+        return 1
+    if not (OUT / "drop-0.webp").exists():
+        print("droplet sprites missing", file=sys.stderr)
         return 1
     return 0
 

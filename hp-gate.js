@@ -181,14 +181,20 @@
   function hint(on, text) {
     var el = $('gate-hint');
     if (!el) return;
-    if (text) el.textContent = text;
+    // The gate stays caption-free. Only the mic-denied escape hint may appear.
+    if (!text || /trò chuyện với PI/.test(text)) {
+      el.hidden = true;
+      el.classList.remove('gate-talk');
+      return;
+    }
+    el.textContent = text;
     el.hidden = !on;
     el.classList.remove('gate-talk');
   }
 
   function showTalkButton() {
     G.needGesture = true;
-    hint(true, 'Chạm để trò chuyện với PI');
+    hint(false);
     setPhase('idle');
   }
 

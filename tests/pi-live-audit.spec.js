@@ -304,7 +304,7 @@ test.describe('PI Live iOS audit', () => {
     await boot(page, 'owner', { gate: true, autoplay: true, denyMic: true });
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => window.HPGate.greeted())).toBeFalsy();
-    await expect(page.locator('#gate-hint')).toContainText('Chạm để trò chuyện với PI');
+    await expect(page.locator('#gate-hint')).toBeHidden();
     expect(await page.locator('#gate button').count()).toBeGreaterThanOrEqual(0);
     await page.locator('#gate').click({ position: { x: 18, y: 18 } });
     await page.evaluate(() => {
@@ -453,10 +453,10 @@ test.describe('PI Live iOS audit', () => {
       const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
       const j = await r.json();
       const sw = await fetch('sw.js?t=' + Date.now(), { cache: 'no-store' }).then((x) => x.text());
-      return { v: j.v, app: window.__HP_APP_VER, sw: /qlda-hp-v82/.test(sw) };
+      return { v: j.v, app: window.__HP_APP_VER, sw: /qlda-hp-v83/.test(sw) };
     });
-    expect(ver.v).toBe('2027-01-01.21');
-    expect(ver.app).toBe('2027-01-01.21');
+    expect(ver.v).toBe('2027-01-01.22');
+    expect(ver.app).toBe('2027-01-01.22');
     expect(ver.sw).toBeTruthy();
   });
 
