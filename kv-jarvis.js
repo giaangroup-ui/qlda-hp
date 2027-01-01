@@ -1893,6 +1893,40 @@
     return cur + (target - cur) * (1 - Math.exp(-k * dt));
   }
 
+  function agcSlot(key) {
+    if (!S.agc) S.agc = {};
+    if (!S.agc[key]) S.agc[key] = { floor: 0.002, peak: 0.012, smooth: 0, hist: [], histAt: 0 };
+    return S.agc[key];
+  }
+
+  function visualAgc(key, level, dt) {
+    var a = agcSlot(key);
+    var x = Math.max(0, +level || 0);
+    dt = Math.max(0.001, Math.min(0.05, dt || 0.016));
+    a.histAt += dt;
+    if (a.histAt >= 0.05) {
+      a.histAt = 0;
+      a.hist.push(x);
+      while (a.hist.length > 40) a.hist.shift();
+    }
+    var winMin = x;
+    for (var i = 0; i < a.hist.length; i++) if (a.hist[i] < winMin) winMin = a.hist[i];
+    if (winMin < a.floor) a.floor += (winMin - a.floor) * (1 - Math.exp(-dt / 0.35));
+    else a.floor += (winMin - a.floor) * (1 - Math.exp(-dt / 1.2));
+    if (x > a.peak) a.peak += (x - a.peak) * (1 - Math.exp(-dt / 0.03));
+    else a.peak += (x - a.peak) * (1 - Math.exp(-dt / 1.5));
+    var span = Math.max(0.006, a.peak - a.floor);
+    var gate = Math.max(0.0015, a.floor * 0.45);
+    var norm = x <= a.floor + gate ? 0 : (x - a.floor) / span;
+    if (norm < 0) norm = 0;
+    if (norm > 1) norm = 1;
+    norm = Math.sqrt(norm);
+    var k = norm > a.smooth ? 26 : 5.4;
+    a.smooth += (norm - a.smooth) * (1 - Math.exp(-k * dt));
+    a.gain = x > 0.0004 ? a.smooth / x : 0;
+    return a.smooth;
+  }
+
   function fibNodes() {
     if (S.nodes) return S.nodes;
     var N = 168;
@@ -2003,12 +2037,17 @@
     else if (phase === 'thinking') raw = 0.36 + 0.08 * Math.sin(t * 2.2);
     else if (phase === 'speaking') raw = 0.22;
     else raw = 0.14 + 0.05 * Math.sin(t * 1.15);
+    var bandGain = 1;
     if (levels) {
-      var micLv = Math.min(1, Math.max(0, (+levels.mic || 0) * 4.2));
-      var outLv = Math.min(1, Math.max(0, +levels.out || 0));
-      if (phase === 'listening') raw = 0.14 + micLv * 0.82;
-      else if (phase === 'speaking') raw = 0.18 + outLv * 0.78;
-      else raw = Math.max(raw, 0.14 + micLv * 0.25);
+      var micLv = visualAgc('mic', +levels.mic || 0, dt);
+      var outLv = visualAgc('out', +levels.out || 0, dt);
+      if (phase === 'listening') {
+        raw = 0.08 + micLv * 0.88;
+        bandGain = (S.agc && S.agc.mic && S.agc.mic.gain) || 1;
+      } else if (phase === 'speaking') {
+        raw = 0.08 + outLv * 0.88;
+        bandGain = (S.agc && S.agc.out && S.agc.out.gain) || 1;
+      } else raw = Math.max(raw, 0.12 + micLv * 0.2);
     } else if (phase === 'listening') {
       raw = listenLevel(t);
     }
@@ -2028,10 +2067,16 @@
     vis.ringSpeed = spring(vis.ringSpeed, phase === 'thinking' ? 1.15 : phase === 'speaking' ? 0.72 : phase === 'listening' ? 0.58 : 0.34, 3.6, dt);
 
     var energy = vis.energy;
-    try { canvas.dataset.amp = String(Math.round(energy * 100)); canvas.dataset.phase = phase; } catch (eAmp) {}
+    var coreScale = 1 + Math.max(0, energy - 0.12) * 0.38;
+    if (coreScale > 1.35) coreScale = 1.35;
+    try {
+      canvas.dataset.amp = String(Math.round(energy * 100));
+      canvas.dataset.phase = phase;
+      canvas.dataset.core = String(Math.round(coreScale * 100));
+    } catch (eAmp) {}
     var pal = phasePalette(phase, vis.hueShift);
     var maxR = css * 0.5 * 0.90;
-    var R = Math.min(css * 0.205 * (1 + vis.breath * 0.18), maxR * 0.42);
+    var R = Math.min(css * 0.205 * coreScale * (1 + vis.breath * 0.08), maxR * 0.48);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, css, css);
@@ -2110,8 +2155,8 @@
     var specR = Math.min(R * 1.22, maxR * 0.72);
     ctx.lineWidth = 2.2;
     for (var sb = 0; sb < specN; sb++) {
-      var bv = bands && bands.length ? bands[sb % bands.length] : energy * (0.35 + 0.65 * Math.abs(Math.sin(t * 6 + sb)));
-      var bh = 4 + Math.min(1, bv * 3.2) * (phase === 'speaking' || phase === 'listening' ? 22 : 8) * (0.45 + energy);
+      var bv = bands && bands.length ? Math.min(1, bands[sb % bands.length] * bandGain) : energy * (0.35 + 0.65 * Math.abs(Math.sin(t * 6 + sb)));
+      var bh = 4 + Math.min(1, bands && bands.length ? bv : bv * 3.2) * (phase === 'speaking' || phase === 'listening' ? 22 : 8) * (0.45 + energy);
       var ang = (sb / specN) * Math.PI * 2 + t * (phase === 'thinking' ? 1.4 : 0.15);
       var warm = phase === 'speaking';
       ctx.strokeStyle = warm ? hsla(38, 96, 64, 0.35 + energy * 0.55) : hsla(186, 92, 62, 0.28 + energy * 0.6);
@@ -2137,7 +2182,7 @@
     ctx.font = '600 9px Inter, sans-serif';
     ctx.fillText('PI', -7, Math.min(R * 1.95, maxR * 0.96));
 
-    var coreR = R * (0.42 + energy * 0.08);
+    var coreR = R * (0.42 + energy * 0.16);
     var core = ctx.createRadialGradient(-coreR * 0.18, -coreR * 0.22, coreR * 0.04, 0, 0, coreR);
     core.addColorStop(0, 'rgba(255,255,255,0.96)');
     core.addColorStop(0.22, hsla(pal.h1, 100, 78, 0.92));
